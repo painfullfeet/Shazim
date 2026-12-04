@@ -160,7 +160,11 @@ public sealed class PreviewPlayer : ObservableObject, IDisposable
             var reader = new MediaFoundationReader(url);
             var stage = new VolumeSampleProvider(reader.ToSampleProvider()) { Volume = (float)Gain };
             _volumeStage = stage;
-            var output = new WasapiOut(AudioClientShareMode.Shared, 200);
+            // The output chosen in the settings (else the Windows default device).
+            MMDevice? device = null;
+            var deviceId = _settings.GetSettings().Player.OutputDevice;
+            if (!string.IsNullOrEmpty(deviceId)) { try { device = new MMDeviceEnumerator().GetDevice(deviceId); } catch { device = null; } }
+            var output = device != null ? new WasapiOut(device, AudioClientShareMode.Shared, true, 200) : new WasapiOut(AudioClientShareMode.Shared, 200);
             output.Init(new SampleToWaveProvider(stage));
             output.PlaybackStopped += (_, e) => dispatcher.BeginInvoke(() =>
             {

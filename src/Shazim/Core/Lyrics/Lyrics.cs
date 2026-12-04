@@ -22,6 +22,9 @@ public sealed class TrackLyrics
 
     public bool IsEmpty => Lines.Count == 0;
 
+    /// <summary>Where the lyrics come from ("LRCLIB", "NetEase", "lyrics.ovh").</summary>
+    public string Source { get; init; } = "LRCLIB";
+
     /// <summary>Index of the line being sung at <paramref name="position"/>, -1 before the first one.</summary>
     public int IndexAt(TimeSpan position)
     {
@@ -35,15 +38,16 @@ public sealed class TrackLyrics
         return lo;
     }
 
-    public static TrackLyrics FromLrc(string? synced, string? plain, bool instrumental = false, double duration = 0)
+    public static TrackLyrics FromLrc(string? synced, string? plain, bool instrumental = false, double duration = 0, string source = "LRCLIB")
     {
         var lines = LrcParser.Parse(synced);
-        if (lines.Count > 0) return new TrackLyrics { IsSynced = true, Lines = lines, IsInstrumental = instrumental, DurationSeconds = duration };
+        if (lines.Count > 0) return new TrackLyrics { IsSynced = true, Lines = lines, IsInstrumental = instrumental, DurationSeconds = duration, Source = source };
         var text = (plain ?? "").Replace("\r", "").Split('\n').Select(l => l.Trim()).ToList();
+        while (text.Count > 0 && text[0].Length == 0) text.RemoveAt(0);
         while (text.Count > 0 && text[^1].Length == 0) text.RemoveAt(text.Count - 1);
         return new TrackLyrics
         {
-            IsSynced = false, IsInstrumental = instrumental, DurationSeconds = duration,
+            IsSynced = false, IsInstrumental = instrumental, DurationSeconds = duration, Source = source,
             Lines = text.Select(t => new LyricLine(TimeSpan.Zero, t)).ToList()
         };
     }
@@ -118,31 +122,50 @@ public sealed class LyricsService
     public LyricsService(IAppHttpClientFactory http, ILogger<LyricsService> logger)
         : this(http, logger, Path.Combine(AppPaths.DataDirectory, "lyrics")) { }
 
-    public LyricsService(IAppHttpClientFactory http, ILogger<LyricsService> logger, string cacheDir)
+    public LyricsService(IAppHttpClientFactory http, ILogger<LyricsService> logger, string cacheDir, Func<string>? provider = null)
     {
         _http = http;
         _logger = logger;
         _cacheDir = cacheDir;
+        _provider = provider ?? (() => Providers.Auto);
     }
 
-    /// <summary>Lyrics of the track, or null when LRCLIB has none (or is unreachable).</summary>
+    private readonly Func<string> _provider;
+
+    /// <summary>Lyrics sources the user can pick (settings).</summary>
+    public static class Providers
+    {
+        /// <summary>LRCLIB, then lyrics.ovh (both free and open).</summary>
+        public const string Auto = "auto";
+        public const string Lrclib = "lrclib";
+        /// <summary>Third-party (NetEase Cloud Music, unofficial): many synced lyrics, then LRCLIB.</summary>
+        public const string NetEase = "netease";
+        /// <summary>Auto plus NetEase when LRCLIB has no synced lyrics.</summary>
+        public const string Best = "best";
+        public static readonly string[] All = { Auto, Best, Lrclib, NetEase };
+    }
+
+    /// <summary>Lyrics of the track, or null when no source has any (or none is reachable).</summary>
     public async Task<TrackLyrics?> GetAsync(Track track, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(track.Title) || string.IsNullOrWhiteSpace(track.Artist)) return null;
-        lock (_memory) if (_memory.TryGetValue(track.Id, out var known)) return known;
+        var provider = _provider();
+        if (Array.IndexOf(Providers.All, provider) < 0) provider = Providers.Auto;
+        var key = provider == Providers.Auto ? track.Id : track.Id + "|" + provider;
+        lock (_memory) if (_memory.TryGetValue(key, out var known)) return known;
 
-        var cacheFile = Path.Combine(_cacheDir, CacheName(track.Id));
+        var cacheFile = Path.Combine(_cacheDir, CacheName(key));
         var cached = ReadCache(cacheFile);
         if (cached != null && (!cached.NotFound || DateTime.UtcNow - cached.FetchedAt < RetryMissingAfter))
-            return Remember(track.Id, cached.ToLyrics());
+            return Remember(key, cached.ToLyrics());
 
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var entry = await FetchAsync(track, ct).ConfigureAwait(false);
+            var entry = await FetchAllAsync(track, provider, ct).ConfigureAwait(false);
             if (entry == null) return null; // network trouble: try again next time
             WriteCache(cacheFile, entry);
-            return Remember(track.Id, entry.ToLyrics());
+            return Remember(key, entry.ToLyrics());
         }
         finally
         {
@@ -155,6 +178,120 @@ public sealed class LyricsService
         if (lyrics is { IsEmpty: true, IsInstrumental: false }) lyrics = null;
         lock (_memory) _memory[id] = lyrics;
         return lyrics;
+    }
+
+    /// <summary>
+    /// Asks the sources in the chosen order and keeps the first synced lyrics; plain lyrics are kept
+    /// as a fallback. Returns null only when every source was unreachable.
+    /// </summary>
+    private async Task<CacheEntry?> FetchAllAsync(Track track, string provider, CancellationToken ct)
+    {
+        var order = provider switch
+        {
+            Providers.Lrclib => new[] { Providers.Lrclib },
+            Providers.NetEase => new[] { Providers.NetEase, Providers.Lrclib, "ovh" },
+            Providers.Best => new[] { Providers.Lrclib, Providers.NetEase, "ovh" },
+            _ => new[] { Providers.Lrclib, "ovh" },
+        };
+        CacheEntry? plain = null;
+        bool anyAnswer = false;
+        foreach (var source in order)
+        {
+            CacheEntry? e = source switch
+            {
+                Providers.Lrclib => await FetchAsync(track, ct).ConfigureAwait(false),
+                Providers.NetEase => await FetchNetEaseAsync(track, ct).ConfigureAwait(false),
+                _ => await FetchOvhAsync(track, ct).ConfigureAwait(false),
+            };
+            if (e == null) continue;
+            anyAnswer = true;
+            if (e.NotFound) continue;
+            if (!string.IsNullOrWhiteSpace(e.Synced) || e.Instrumental) return e;
+            plain ??= e;
+        }
+        return plain ?? (anyAnswer ? CacheEntry.Missing() : null);
+    }
+
+    /// <summary>NetEase Cloud Music's public web API (no key): search, then the LRC. Only artist and title are sent.</summary>
+    private async Task<CacheEntry?> FetchNetEaseAsync(Track track, CancellationToken ct)
+    {
+        try
+        {
+            var client = _http.CreateClient();
+            var q = Uri.EscapeDataString($"{Services.TrackExtrasService.MainArtist(track.Artist)} {Services.TrackExtrasService.CleanTitle(track.Title)}");
+            var (code, json) = await GetAsync(client, $"https://music.163.com/api/search/get?s={q}&type=1&limit=8", ct).ConfigureAwait(false);
+            if (code != 200) return null;
+            var id = PickNetEase(json, track);
+            if (id == null) return CacheEntry.Missing();
+            var (c2, lrcJson) = await GetAsync(client, $"https://music.163.com/api/song/lyric?id={id}&lv=1&kv=1&tv=-1", ct).ConfigureAwait(false);
+            if (c2 != 200) return null;
+            var lrc = ParseNetEaseLyric(lrcJson);
+            if (string.IsNullOrWhiteSpace(lrc)) return CacheEntry.Missing();
+            return new CacheEntry { Synced = lrc, Source = "NetEase" };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException ||
+                                   ex is OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            _logger.LogInformation("NetEase lyrics unavailable: {Message}", ex.Message);
+            return null;
+        }
+    }
+
+    /// <summary>Best NetEase song id for the track (same title and artist), or null. Public for tests.</summary>
+    public static long? PickNetEase(string json, Track track)
+    {
+        string Fold(string? s) => Regex.Replace((s ?? "").ToLowerInvariant(), @"\(.*?\)|\[.*?\]|feat\..*$|[^\p{L}\p{N}]", "");
+        string title = Fold(Services.TrackExtrasService.CleanTitle(track.Title)), artist = Fold(Services.TrackExtrasService.MainArtist(track.Artist));
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("result", out var result) || result.ValueKind != JsonValueKind.Object ||
+            !result.TryGetProperty("songs", out var songs) || songs.ValueKind != JsonValueKind.Array) return null;
+        foreach (var s in songs.EnumerateArray())
+        {
+            if (!s.TryGetProperty("id", out var idEl) || idEl.ValueKind != JsonValueKind.Number) continue;
+            var name = s.TryGetProperty("name", out var n) && n.ValueKind == JsonValueKind.String ? n.GetString() : "";
+            bool sameArtist = s.TryGetProperty("artists", out var arts) && arts.ValueKind == JsonValueKind.Array &&
+                arts.EnumerateArray().Any(a => a.TryGetProperty("name", out var an) && an.ValueKind == JsonValueKind.String && Fold(an.GetString()) is { Length: > 0 } f &&
+                                               (f == artist || f.Contains(artist) || artist.Contains(f)));
+            var t = Fold(name);
+            if (sameArtist && t.Length > 0 && (t == title || t.StartsWith(title) || title.StartsWith(t))) return idEl.GetInt64();
+        }
+        return null;
+    }
+
+    /// <summary>The LRC of a NetEase answer, without the credit lines (作词 / 作曲…) NetEase puts at the top.</summary>
+    public static string? ParseNetEaseLyric(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("lrc", out var lrc) || lrc.ValueKind != JsonValueKind.Object ||
+            !lrc.TryGetProperty("lyric", out var text) || text.ValueKind != JsonValueKind.String) return null;
+        var credit = new Regex(@"^\s*(\[[^\]]*\])+\s*[\p{IsCJKUnifiedIdeographs}\s/]+\s*[:：]");
+        var lines = (text.GetString() ?? "").Replace("\r", "").Split('\n').Where(l => !credit.IsMatch(l));
+        var result = string.Join("\n", lines).Trim();
+        return LrcParser.Parse(result).Count > 0 ? result : null;
+    }
+
+    /// <summary>lyrics.ovh (free, no key): plain lyrics only, as a last resort.</summary>
+    private async Task<CacheEntry?> FetchOvhAsync(Track track, CancellationToken ct)
+    {
+        try
+        {
+            var url = $"https://api.lyrics.ovh/v1/{Uri.EscapeDataString(Services.TrackExtrasService.MainArtist(track.Artist))}/{Uri.EscapeDataString(Services.TrackExtrasService.CleanTitle(track.Title))}";
+            var (code, json) = await GetAsync(_http.CreateClient(), url, ct).ConfigureAwait(false);
+            if (code == 404) return CacheEntry.Missing();
+            if (code != 200) return null;
+            using var doc = JsonDocument.Parse(json);
+            var lyrics = doc.RootElement.TryGetProperty("lyrics", out var l) && l.ValueKind == JsonValueKind.String ? l.GetString() : null;
+            if (string.IsNullOrWhiteSpace(lyrics)) return CacheEntry.Missing();
+            // lyrics.ovh sometimes starts with "Paroles de la chanson … par …": drop that header line.
+            var text = Regex.Replace(lyrics.Replace("\r", ""), @"^Paroles de la chanson[^\n]*\n", "");
+            return new CacheEntry { Plain = text, Source = "lyrics.ovh" };
+        }
+        catch (Exception ex) when (ex is HttpRequestException or JsonException ||
+                                   ex is OperationCanceledException && !ct.IsCancellationRequested)
+        {
+            _logger.LogInformation("lyrics.ovh unavailable: {Message}", ex.Message);
+            return null;
+        }
     }
 
     private async Task<CacheEntry?> FetchAsync(Track track, CancellationToken ct)
@@ -272,15 +409,16 @@ public sealed class LyricsService
         public double Duration { get; set; }
         public bool NotFound { get; set; }
         public DateTime FetchedAt { get; set; } = DateTime.UtcNow;
+        public string? Source { get; set; }
 
         public static CacheEntry From(LrclibItem i) => new()
         {
-            Synced = i.SyncedLyrics, Plain = i.PlainLyrics, Instrumental = i.Instrumental, Duration = i.Duration
+            Synced = i.SyncedLyrics, Plain = i.PlainLyrics, Instrumental = i.Instrumental, Duration = i.Duration, Source = "LRCLIB"
         };
 
         public static CacheEntry Missing() => new() { NotFound = true };
 
-        public TrackLyrics? ToLyrics() => NotFound ? null : TrackLyrics.FromLrc(Synced, Plain, Instrumental, Duration);
+        public TrackLyrics? ToLyrics() => NotFound ? null : TrackLyrics.FromLrc(Synced, Plain, Instrumental, Duration, Source ?? "LRCLIB");
     }
 }
 

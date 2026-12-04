@@ -83,6 +83,24 @@ public sealed class TrackExtrasService
         return Remember(track.Id, result);
     }
 
+    /// <summary>The Deezer track (id and length) for the Deezer player, or null. Only artist and title are sent.</summary>
+    public async Task<(long Id, int DurationSeconds)?> FindDeezerTrackAsync(Track track, CancellationToken ct = default)
+    {
+        try
+        {
+            string artist = MainArtist(track.Artist), title = CleanTitle(track.Title);
+            var q = Uri.EscapeDataString($"{artist} {title}");
+            var search = await GetJsonAsync<SearchAnswer>($"{Api}search?q={q}&limit=8", ct).ConfigureAwait(false);
+            var hit = Pick(search?.Data, artist, title);
+            return hit == null ? null : (hit.Id, hit.Duration);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException or JsonException)
+        {
+            _logger.LogInformation("Deezer search unavailable: {Message}", ex.Message);
+            return null;
+        }
+    }
+
     private TrackExtras? Remember(string id, TrackExtras? e)
     {
         lock (_memory) _memory[id] = e;
@@ -176,6 +194,7 @@ public sealed class TrackExtrasService
         [JsonPropertyName("id")] public long Id { get; set; }
         [JsonPropertyName("title")] public string? Title { get; set; }
         [JsonPropertyName("artist")] public Named? Artist { get; set; }
+        [JsonPropertyName("duration")] public int Duration { get; set; }
     }
 
     internal sealed class Named { [JsonPropertyName("name")] public string? Name { get; set; } }

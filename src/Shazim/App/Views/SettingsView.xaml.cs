@@ -1,4 +1,4 @@
-using System.Diagnostics;
+﻿using System.Diagnostics;
 using System.IO;
 using System.Windows;
 using System.Windows.Controls;
@@ -268,6 +268,7 @@ public partial class SettingsView : UserControl, IRefreshable
             CloseToTraySwitch.IsChecked = s.General.CloseToTray;
             AutoUpdateSwitch.IsChecked = s.Updates.AutoCheck;
             var pl = s.Player;
+            LoadSourceSettings(s);
             AutoplaySwitch.IsChecked = pl.Autoplay;
             CrossfadeSwitch.IsChecked = pl.Crossfade;
             CrossfadeSlider.Value = pl.CrossfadeSeconds;
@@ -290,6 +291,92 @@ public partial class SettingsView : UserControl, IRefreshable
     }
 
     // ===== Lecture complète =====
+
+    // ===== Source et qualité =====
+
+    private bool _sourceBuilt;
+
+    private void LoadSourceSettings(AppSettings s)
+    {
+        var pl = s.Player;
+        if (!_sourceBuilt)
+        {
+            _sourceBuilt = true;
+            PlayOutputCombo.Items.Add(new ComboBoxItem { Content = Loc.T("settings.output_default"), Tag = "" });
+            foreach (var (id, name) in LocalAudioEngine.Devices()) PlayOutputCombo.Items.Add(new ComboBoxItem { Content = name, Tag = id });
+            foreach (var eq in EqPreset.All) EqCombo.Items.Add(new ComboBoxItem { Content = Loc.T("eq." + eq), Tag = eq, ToolTip = Loc.T("eq." + eq + "_tip") });
+            foreach (var p in Core.Lyrics.LyricsService.Providers.All)
+                LyricsSourceCombo.Items.Add(new ComboBoxItem { Content = Loc.T("lyrics.provider_" + p), Tag = p, ToolTip = Loc.T("lyrics.provider_" + p + "_tip") });
+            var local = App.Current.Services.GetRequiredService<Core.Local.LocalMusicLibrary>();
+            local.Changed += (_, _) => Dispatcher.BeginInvoke(UpdateLocalCount);
+        }
+        SourceYouTube.IsChecked = pl.Source != "deezer";
+        SourceDeezer.IsChecked = pl.Source == "deezer";
+        LocalSwitch.IsChecked = pl.UseLocalFiles;
+        NormalizeSwitch.IsChecked = pl.Normalize;
+        Select(PlayOutputCombo, pl.OutputDevice);
+        Select(EqCombo, pl.Equalizer);
+        Select(LyricsSourceCombo, s.Lyrics.Provider);
+        FoldersText.Text = string.Join("\n", App.MusicFolders(pl));
+        FoldersRow.IsEnabled = pl.UseLocalFiles;
+        FoldersRow.Opacity = pl.UseLocalFiles ? 1 : 0.5;
+        UpdateLocalCount();
+        UpdateGuide();
+    }
+
+    private static void Select(ComboBox combo, string tag) =>
+        combo.SelectedItem = combo.Items.Cast<ComboBoxItem>().FirstOrDefault(i => Equals(i.Tag, tag)) ?? combo.Items.Cast<ComboBoxItem>().FirstOrDefault();
+
+    private void UpdateLocalCount()
+    {
+        var local = App.Current.Services.GetRequiredService<Core.Local.LocalMusicLibrary>();
+        LocalCountText.Text = local.IsScanning ? Loc.T("settings.scanning") : Loc.F("settings.local_count", local.Count);
+        UpdateGuide();
+    }
+
+    /// <summary>Recommends the best way to listen with what the user has.</summary>
+    private void UpdateGuide()
+    {
+        var pl = _settings.GetSettings().Player;
+        int files = pl.UseLocalFiles ? App.Current.Services.GetRequiredService<Core.Local.LocalMusicLibrary>().Count : 0;
+        var lines = new List<string>
+        {
+            files > 0 ? Loc.F("settings.guide_files_yes", files) : Loc.T("settings.guide_files_no"),
+            Loc.T(pl.Source == "deezer" ? "settings.guide_deezer" : "settings.guide_youtube"),
+            Loc.T("settings.guide_spatial_text"),
+        };
+        GuideText.Text = "• " + string.Join("\n• ", lines);
+    }
+
+    private void Spatial_Click(object sender, RoutedEventArgs e) => OpenWindowsSettings("ms-settings:sound");
+    private void AppOutput_Click(object sender, RoutedEventArgs e) => OpenWindowsSettings("ms-settings:apps-volume");
+    private void DeezerLogin_Click(object sender, RoutedEventArgs e) => DeezerLoginWindow.Open();
+
+    private static void OpenWindowsSettings(string uri)
+    {
+        try { Process.Start(new ProcessStartInfo(uri) { UseShellExecute = true }); } catch { }
+    }
+
+    private void AddFolder_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new Microsoft.Win32.OpenFolderDialog { Title = Loc.T("settings.add_folder"), Multiselect = true };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+        var pl = _settings.GetSettings().Player;
+        if (pl.MusicFolders.Count == 0) pl.MusicFolders.AddRange(App.MusicFolders(pl));
+        foreach (var f in dialog.FolderNames)
+            if (!pl.MusicFolders.Contains(f, StringComparer.OrdinalIgnoreCase)) pl.MusicFolders.Add(f);
+        _settings.Save();
+        FoldersText.Text = string.Join("\n", App.MusicFolders(pl));
+        Rescan();
+    }
+
+    private void Rescan_Click(object sender, RoutedEventArgs e) => Rescan();
+
+    private void Rescan()
+    {
+        LocalCountText.Text = Loc.T("settings.scanning");
+        _ = App.Current.ScanMusicAsync(TimeSpan.Zero);
+    }
 
     private void Player_Click(object sender, RoutedEventArgs e) => SavePlayer();
     private void Player_Changed(object sender, SelectionChangedEventArgs e) => SavePlayer();
@@ -315,6 +402,17 @@ public partial class SettingsView : UserControl, IRefreshable
         pl.ExponentialVolume = ExpVolumeSwitch.IsChecked == true;
         if (WheelStepCombo.SelectedItem is ComboBoxItem { Tag: string step })
             pl.VolumeWheelStep = double.Parse(step, System.Globalization.CultureInfo.InvariantCulture);
+        bool localWasOn = pl.UseLocalFiles;
+        pl.Source = SourceDeezer.IsChecked == true ? "deezer" : "youtube";
+        pl.UseLocalFiles = LocalSwitch.IsChecked == true;
+        pl.Normalize = NormalizeSwitch.IsChecked == true;
+        if (PlayOutputCombo.SelectedItem is ComboBoxItem { Tag: string dev }) pl.OutputDevice = dev;
+        if (EqCombo.SelectedItem is ComboBoxItem { Tag: string eq }) pl.Equalizer = eq;
+        if (LyricsSourceCombo.SelectedItem is ComboBoxItem { Tag: string ly }) s.Lyrics.Provider = ly;
+        FoldersRow.IsEnabled = pl.UseLocalFiles;
+        FoldersRow.Opacity = pl.UseLocalFiles ? 1 : 0.5;
+        if (pl.UseLocalFiles && !localWasOn) _ = App.Current.ScanMusicAsync(TimeSpan.Zero);
+        UpdateGuide();
         CrossfadeRow.IsEnabled = pl.Crossfade;
         CrossfadeRow.Opacity = pl.Crossfade ? 1 : 0.5;
         _settings.Save();

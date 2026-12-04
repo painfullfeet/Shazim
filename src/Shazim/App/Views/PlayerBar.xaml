@@ -99,6 +99,9 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                 <Button x:Name="SpeedButton" Style="{StaticResource PillButton}" Content="1×" Margin="0,0,8,0" MinWidth="52" Height="32" Padding="10,0"
                         Click="Speed_Click" PreviewMouseWheel="Speed_Wheel" Visibility="Collapsed" AutomationProperties.Name="{infra:T player.speed}"/>
+                <Border x:Name="SourceBadge" Background="{DynamicResource InkBrush}" CornerRadius="6" Padding="7,2" Margin="0,0,10,0" VerticalAlignment="Center" Visibility="Collapsed">
+                    <TextBlock x:Name="SourceBadgeText" Style="{StaticResource MutedText}" FontSize="11" FontWeight="SemiBold"/>
+                </Border>
                 <infra:IconView x:Name="YouTubeMark" Data="{StaticResource IconYoutubeLogo}" Width="18" Height="18" Margin="0,0,10,0"
                                 Foreground="{DynamicResource MistBrush}" ToolTip="{infra:T player.via_youtube}" Visibility="Collapsed"/>
                 <local:VolumeButton VerticalAlignment="Center"/>

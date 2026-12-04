@@ -63,6 +63,15 @@ public partial class PlayerBar : UserControl
         NoticeText.ToolTip = string.IsNullOrEmpty(_player.Notice) ? null : _player.Notice + "\n" + Loc.T("player.notice_hint");
         LikeButton.IsChecked = _player.IsFavorite;
         YouTubeMark.Visibility = _player.IsVideo ? Visibility.Visible : Visibility.Collapsed;
+        bool badge = !_player.IsVideo && !string.IsNullOrEmpty(_player.SourceLabel);
+        SourceBadge.Visibility = badge ? Visibility.Visible : Visibility.Collapsed;
+        SourceBadgeText.Text = _player.SourceLabel;
+        SourceBadge.ToolTip = _player.Mode switch
+        {
+            PlayerMode.Local => Loc.F("player.source_file_tip", _player.LocalFile?.Path ?? ""),
+            PlayerMode.Deezer => Loc.T("player.deezer_notice"),
+            _ => null
+        };
         ShuffleButton.IsChecked = _player.Shuffle;
         UpdateModes();
         ExpandButton.Tag = IconView.Get(_player.IsExpanded ? "IconCornersIn" : "IconCornersOut");

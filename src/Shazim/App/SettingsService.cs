@@ -87,12 +87,28 @@ public class PlayerSettings
     public bool ExponentialVolume { get; set; } = true;
     /// <summary>How much one mouse-wheel notch changes the volume (0.01..0.1).</summary>
     public double VolumeWheelStep { get; set; } = 0.05;
+
+    /// <summary>Where full songs come from when the user has no file for them: "youtube" or "deezer".</summary>
+    public string Source { get; set; } = "youtube";
+    /// <summary>Play the user's own file first when one matches (best quality, all audio options).</summary>
+    public bool UseLocalFiles { get; set; } = true;
+    /// <summary>Folders searched for music files (empty: the Windows Music folder).</summary>
+    public List<string> MusicFolders { get; set; } = new();
+    /// <summary>Output device for files and previews (Windows device id), "" = default device.</summary>
+    public string OutputDevice { get; set; } = "";
+    /// <summary>Listening mode (equaliser preset) for files, see EqPreset.</summary>
+    public string Equalizer { get; set; } = "flat";
+    /// <summary>Same loudness for every file (ReplayGain tag, or measured once).</summary>
+    public bool Normalize { get; set; } = true;
 }
 
 public class LyricsSettings
 {
     /// <summary>Look up synced lyrics on LRCLIB for identified tracks.</summary>
     public bool Enabled { get; set; } = true;
+
+    /// <summary>Lyrics source: "auto" (LRCLIB + lyrics.ovh), "best" (+ NetEase), "lrclib", "netease".</summary>
+    public string Provider { get; set; } = "auto";
 }
 
 public static class ButtonEffect
@@ -345,6 +361,11 @@ public class SettingsService
         if (s.Player.Repeat is not ("off" or "all" or "one")) s.Player.Repeat = "off";
         s.Player.CrossfadeSeconds = Math.Clamp(double.IsFinite(s.Player.CrossfadeSeconds) ? s.Player.CrossfadeSeconds : 5, 1, 12);
         s.Player.Speed = Math.Clamp(double.IsFinite(s.Player.Speed) ? s.Player.Speed : 1, 0.5, 2);
+        if (s.Player.Source is not ("youtube" or "deezer")) s.Player.Source = "youtube";
+        s.Player.MusicFolders = (s.Player.MusicFolders ?? new()).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct(StringComparer.OrdinalIgnoreCase).Take(20).ToList();
+        s.Player.OutputDevice ??= "";
+        if (Array.IndexOf(Services.EqPreset.All, s.Player.Equalizer) < 0) s.Player.Equalizer = Services.EqPreset.Flat;
+        if (Array.IndexOf(Core.Lyrics.LyricsService.Providers.All, s.Lyrics.Provider) < 0) s.Lyrics.Provider = Core.Lyrics.LyricsService.Providers.Auto;
         s.Player.VolumeWheelStep = Math.Clamp(double.IsFinite(s.Player.VolumeWheelStep) ? s.Player.VolumeWheelStep : 0.05, 0.01, 0.1);
         s.Updates.SkippedVersion ??= "";
         if (s.Notifications.Style is not (NotificationStyle.Popup or NotificationStyle.Windows or NotificationStyle.None)) s.Notifications.Style = NotificationStyle.Popup;

@@ -49,8 +49,7 @@ public sealed class YouTubeHost : Border
             Directory.CreateDirectory(pageDir);
             await File.WriteAllTextAsync(Path.Combine(pageDir, "player.html"), Page);
 
-            var options = new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required");
-            var env = await CoreWebView2Environment.CreateAsync(null, dataDir, options);
+            var env = await SharedEnvironmentAsync();
             await _web.EnsureCoreWebView2Async(env);
             var core = _web.CoreWebView2;
             core.Settings.AreDefaultContextMenusEnabled = false;
@@ -65,6 +64,13 @@ public sealed class YouTubeHost : Border
             // Links in the player (YouTube logo, title) open in the user's browser, never inside Shazim.
             core.NewWindowRequested += (_, e) =>
             {
+                // Deezer's sign-in opens in a Shazim window that shares this player's cookies.
+                if (IsDeezer(e.Uri))
+                {
+                    e.Handled = true;
+                    DeezerLoginWindow.Open(e.Uri);
+                    return;
+                }
                 e.Handled = true;
                 if (IsYouTube(e.Uri)) Infrastructure.Shell.Open(e.Uri);
             };
@@ -88,6 +94,27 @@ public sealed class YouTubeHost : Border
         }
     }
 
+    private static Task<CoreWebView2Environment>? _environment;
+
+    /// <summary>One browser profile for the player and the Deezer sign-in window (same cookies).</summary>
+    public static Task<CoreWebView2Environment> SharedEnvironmentAsync() => _environment ??= CoreWebView2Environment.CreateAsync(null,
+        Path.Combine(Core.AppPaths.DataDirectory, "webview"), new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
+
+    internal static bool IsDeezer(string? url) =>
+        Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps &&
+        (u.Host.Equals("deezer.com", StringComparison.OrdinalIgnoreCase) || u.Host.EndsWith(".deezer.com", StringComparison.OrdinalIgnoreCase));
+
+    private long? _pendingDeezer;
+
+    public void LoadDeezer(long trackId)
+    {
+        _ = EnsureReadyAsync();
+        if (!_pageReady) { _pendingDeezer = trackId; return; }
+        Run(string.Create(CultureInfo.InvariantCulture, $"deezer({trackId})"));
+    }
+
+    public void StopDeezer() { _pendingDeezer = null; Run("stopDeezer()"); }
+
     private static bool IsYouTube(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps &&
         (u.Host.Equals("youtube.com", StringComparison.OrdinalIgnoreCase) || u.Host.EndsWith(".youtube.com", StringComparison.OrdinalIgnoreCase) ||
@@ -104,6 +131,7 @@ public sealed class YouTubeHost : Border
                 case "ready":
                     _pageReady = true;
                     if (_pending is { } p) { _pending = null; Load(p.Id, p.Start, p.Volume); }
+                    if (_pendingDeezer is { } dz) { _pendingDeezer = null; LoadDeezer(dz); }
                     break;
                 case "state": StateChanged?.Invoke(root.GetProperty("s").GetInt32()); break;
                 case "time": TimeChanged?.Invoke(root.GetProperty("p").GetDouble(), root.GetProperty("d").GetDouble()); break;
@@ -161,7 +189,7 @@ public sealed class YouTubeHost : Border
         <html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
         <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
         .w{position:absolute;inset:0;transition:opacity .7s ease}.w>*{width:100%;height:100%}</style></head>
-        <body><div class="w" id="w0"><div id="p0"></div></div><div class="w" id="w1" style="opacity:0"><div id="p1"></div></div>
+        <body><div class="w" id="w0"><div id="p0"></div></div><div class="w" id="w1" style="opacity:0"><div id="p1"></div></div><div class="w" id="w2" style="opacity:0;background:#121216"><iframe id="dz" src="about:blank" frameborder="0" allow="encrypted-media; autoplay; clipboard-write"></iframe></div>
         <script>
         // Two players: the active one plays, the other takes over during a crossfade.
         var P = [null, null], ok = [false, false], active = 0, timer = null, target = 50, speed = 1;
@@ -182,9 +210,18 @@ public sealed class YouTubeHost : Border
         }
         function onYouTubeIframeAPIReady() { make(0); make(1); }
         function show(i) {
-          var a = document.getElementById('w' + i).style, b = document.getElementById('w' + (1 - i)).style;
-          a.opacity = 1; a.pointerEvents = 'auto'; a.zIndex = 2; b.opacity = 0; b.pointerEvents = 'none'; b.zIndex = 1;
+          for (var k = 0; k < 3; k++) {
+            var st = document.getElementById('w' + k).style, on = k === i;
+            st.opacity = on ? 1 : 0; st.pointerEvents = on ? 'auto' : 'none'; st.zIndex = on ? 2 : 1;
+          }
         }
+        // Deezer's own widget (full songs when the user is signed in to Deezer, 30 s otherwise).
+        function deezer(id) {
+          stopAll();
+          document.getElementById('dz').src = 'https://widget.deezer.com/widget/dark/track/' + id + '?autoplay=true&tracklist=false';
+          show(2);
+        }
+        function stopDeezer() { var f = document.getElementById('dz'); if (f.getAttribute('src') !== 'about:blank') f.src = 'about:blank'; }
         function endFade() { if (timer) { clearInterval(timer); timer = null; P[1 - active].stopVideo(); } }
         function load(id, start, v) {
           endFade(); target = v; P[1 - active].stopVideo();

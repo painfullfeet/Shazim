@@ -10,7 +10,7 @@ using Shazim.Core.Video;
 
 namespace Shazim.App.Services;
 
-public enum PlayerMode { None, Video, Preview }
+public enum PlayerMode { None, Video, Preview, Local, Deezer }
 
 /// <summary>
 /// The bottom player: a queue of tracks played in full through the official YouTube player,
@@ -42,25 +42,52 @@ public sealed class PlayerService : ObservableObject
     private (string TrackId, VideoLookup Lookup)? _prefetched;
     private bool _prefetching;
 
+    private readonly Core.Local.LocalMusicLibrary _local;
+    private readonly TrackExtrasService _deezer;
+    private readonly LocalAudioEngine _engine = new();
+    private Core.Local.LocalFile? _localFile;
+    private DateTime _deezerStartUtc;
+    private double _deezerElapsed;
+    private string _sourceLabel = "";
+
     public PlayerService(PreviewPlayer preview, YouTubeVideoService videos, LibraryService library, SettingsService settings,
-        Core.Catalog.CatalogSearchService catalog)
+        Core.Catalog.CatalogSearchService catalog, Core.Local.LocalMusicLibrary local, TrackExtrasService deezer)
     {
         _preview = preview;
         _videos = videos;
         _library = library;
         _settings = settings;
         _catalog = catalog;
+        _local = local;
+        _deezer = deezer;
         var p = settings.GetSettings().Player;
         _queue.Shuffle = p.Shuffle;
         _queue.Repeat = p.Repeat switch { "all" => RepeatMode.All, "one" => RepeatMode.One, _ => RepeatMode.Off };
+        ApplyAudioSettings();
+        settings.Saved += (_, _) => Application.Current?.Dispatcher.BeginInvoke(ApplyAudioSettings);
+        _engine.Ended += () => { if (_mode == PlayerMode.Local) Next(auto: true); };
 
         _preview.Finished += (_, _) => { if (_ownsPreview && _mode == PlayerMode.Preview) Next(auto: true); };
         _preview.PropertyChanged += OnPreviewChanged;
         _previewClock.Tick += (_, _) =>
         {
-            if (_mode != PlayerMode.Preview || !_ownsPreview) return;
-            Duration = _preview.DurationSeconds;
-            Position = _preview.PositionSeconds;
+            switch (_mode)
+            {
+                case PlayerMode.Preview when _ownsPreview:
+                    Duration = _preview.DurationSeconds;
+                    Position = _preview.PositionSeconds;
+                    break;
+                case PlayerMode.Local:
+                    Duration = _engine.Duration;
+                    Position = _engine.Position;
+                    MaybeTransitionLocal();
+                    break;
+                case PlayerMode.Deezer when _isPlaying:
+                    // The Deezer widget cannot be driven: follow the clock and move on at the end.
+                    Position = _deezerElapsed + (DateTime.UtcNow - _deezerStartUtc).TotalSeconds;
+                    if (_duration > 0 && _position >= _duration + 1.5) Next(auto: true);
+                    break;
+            }
         };
         _library.Changed += (_, _) => Application.Current?.Dispatcher.BeginInvoke(RefreshFavorite);
     }
@@ -69,8 +96,23 @@ public sealed class PlayerService : ObservableObject
 
     public Track? Current { get => _current; private set { if (Set(ref _current, value)) { OnPropertyChanged(nameof(HasTrack)); OnPropertyChanged(nameof(IsFavorite)); } } }
     public bool HasTrack => _current != null;
-    public PlayerMode Mode { get => _mode; private set { if (Set(ref _mode, value)) OnPropertyChanged(nameof(IsVideo)); } }
+    public PlayerMode Mode { get => _mode; private set { if (Set(ref _mode, value)) { OnPropertyChanged(nameof(IsVideo)); OnPropertyChanged(nameof(ShowsWebPlayer)); } } }
     public bool IsVideo => _mode == PlayerMode.Video;
+    /// <summary>The WebView (YouTube video or Deezer widget) must be shown.</summary>
+    public bool ShowsWebPlayer => _mode is PlayerMode.Video || (_mode == PlayerMode.Deezer && _isExpanded);
+    /// <summary>"YouTube", "Deezer", "FLAC"… shown in the bar.</summary>
+    public string SourceLabel { get => _sourceLabel; private set => Set(ref _sourceLabel, value); }
+    /// <summary>The local file being played (for the settings guide), or null.</summary>
+    public Core.Local.LocalFile? LocalFile => _mode == PlayerMode.Local ? _localFile : null;
+
+    /// <summary>Volume, output device and listening mode for files and previews.</summary>
+    private void ApplyAudioSettings()
+    {
+        var p = _settings.GetSettings().Player;
+        _engine.SetVolume(_preview.Gain);
+        _engine.SetEq(p.Equalizer);
+        _engine.SetDevice(string.IsNullOrEmpty(p.OutputDevice) ? null : p.OutputDevice);
+    }
     public bool IsPlaying { get => _isPlaying; private set => Set(ref _isPlaying, value); }
     public bool IsLoading { get => _isLoading; private set => Set(ref _isLoading, value); }
     public double Position { get => _position; private set => Set(ref _position, value); }
@@ -84,7 +126,7 @@ public sealed class PlayerService : ObservableObject
     public IReadOnlyList<VideoCandidate> Candidates => _lookup?.Candidates ?? (IReadOnlyList<VideoCandidate>)Array.Empty<VideoCandidate>();
     public string? CurrentVideoId => _mode == PlayerMode.Video && _tryIndex < _tries.Count ? _tries[_tryIndex].Id : null;
 
-    public bool IsExpanded { get => _isExpanded; set => Set(ref _isExpanded, value && _current != null); }
+    public bool IsExpanded { get => _isExpanded; set { if (Set(ref _isExpanded, value && _current != null)) OnPropertyChanged(nameof(ShowsWebPlayer)); } }
 
     public bool Shuffle
     {
@@ -173,6 +215,12 @@ public sealed class PlayerService : ObservableObject
     {
         if (_mode == PlayerMode.Video) _host?.Pause();
         else if (_mode == PlayerMode.Preview && _ownsPreview) _preview.Pause();
+        else if (_mode == PlayerMode.Local) _engine.Pause();
+        else if (_mode == PlayerMode.Deezer)
+        {
+            _deezerElapsed += (DateTime.UtcNow - _deezerStartUtc).TotalSeconds;
+            _host?.StopDeezer();
+        }
         IsPlaying = false;
     }
 
@@ -181,14 +229,20 @@ public sealed class PlayerService : ObservableObject
         if (_current == null) return;
         if (_mode == PlayerMode.Video) { _host?.Play(); IsPlaying = true; }
         else if (_mode == PlayerMode.Preview && _ownsPreview && _preview.TrackId == _current.Id) { _preview.Resume(); IsPlaying = true; }
+        else if (_mode == PlayerMode.Local && _engine.IsActive) { _engine.Resume(); IsPlaying = true; }
         else StartTrack(_current);
     }
 
     public async void Next(bool auto = false)
     {
         var p = _settings.GetSettings().Player;
+        if (!auto && p.FadeOnSkip && _mode == PlayerMode.Local && _isPlaying && PeekNext() is { } n && FindLocal(n) is { } nf)
+        {
+            TransitionLocal(n, nf, Math.Min(p.CrossfadeSeconds, 2));
+            return;
+        }
         // "Fade on skip": the Next button crossfades too, when the next video is already known.
-        if (!auto && p.FadeOnSkip && _mode == PlayerMode.Video && _isPlaying && PrefetchedNext() is { } ready)
+        if (!auto && p.FadeOnSkip && _mode == PlayerMode.Video && _isPlaying && PrefetchedNext() is { } ready && FindLocal(ready.Track) == null)
         {
             Transition(ready, Math.Min(p.CrossfadeSeconds, 2.5));
             return;
@@ -275,6 +329,7 @@ public sealed class PlayerService : ObservableObject
     private void MaybeTransition()
     {
         if (_mode != PlayerMode.Video || !_isPlaying || _queue.Repeat == RepeatMode.One || _duration < 20) return;
+        if (PeekNext() is { } local && FindLocal(local) != null) return; // the user's file plays at the end instead
         var p = _settings.GetSettings().Player;
         double lead = p.Crossfade ? p.CrossfadeSeconds : p.Gapless ? 0.35 : -1;
         if (lead <= 0) return;
@@ -335,11 +390,17 @@ public sealed class PlayerService : ObservableObject
     {
         if (_mode == PlayerMode.Video) _host?.Seek(seconds);
         else if (_mode == PlayerMode.Preview && _preview.DurationSeconds > 0) _preview.Seek(seconds / _preview.DurationSeconds);
+        else if (_mode == PlayerMode.Local) _engine.Seek(seconds);
+        else if (_mode == PlayerMode.Deezer) return; // the Deezer widget cannot seek from outside
         Position = seconds;
     }
 
     /// <summary>Volume shared with previews (0..1, perceptual curve).</summary>
-    public void ApplyVolume() => _host?.SetVolume(VideoVolume);
+    public void ApplyVolume()
+    {
+        _host?.SetVolume(VideoVolume);
+        _engine.SetVolume(_preview.Gain);
+    }
     private int VideoVolume => (int)Math.Round(_preview.Gain * 100);
 
     public void Stop()
@@ -402,6 +463,32 @@ public sealed class PlayerService : ObservableObject
 
         IsLoading = true;
         IsPlaying = true;
+        var settings = _settings.GetSettings().Player;
+
+        // 1. The user's own file: best quality and every audio option.
+        if (settings.UseLocalFiles && FindLocal(track) is { } file && PlayLocal(file)) return;
+
+        // 2. Deezer, when chosen.
+        if (settings.Source == "deezer" && _host is { IsAvailable: true })
+        {
+            var dz = await _deezer.FindDeezerTrackAsync(track);
+            if (generation != _generation) return;
+            if (dz is { } d)
+            {
+                Mode = PlayerMode.Deezer;
+                SourceLabel = "Deezer";
+                Duration = d.DurationSeconds;
+                _deezerElapsed = 0;
+                _deezerStartUtc = DateTime.UtcNow;
+                _host.LoadDeezer(d.Id);
+                _previewClock.Start();
+                IsLoading = false;
+                Notice = Loc.T("player.deezer_notice");
+                return;
+            }
+        }
+
+        // 3. The official YouTube player.
         if (_host is { IsAvailable: true })
         {
             try
@@ -415,6 +502,7 @@ public sealed class PlayerService : ObservableObject
                 if (_tries.Count > 0)
                 {
                     Mode = PlayerMode.Video;
+                    SourceLabel = "YouTube";
                     _host.Load(_tries[0].Id, 0, VideoVolume);
                     OnPropertyChanged(nameof(CurrentVideoId));
                     return;
@@ -445,6 +533,7 @@ public sealed class PlayerService : ObservableObject
         if (track.HasPreview)
         {
             Mode = PlayerMode.Preview;
+            SourceLabel = Loc.T("player.source_preview");
             Notice = Loc.F("player.preview_only", reason);
             _ownsPreview = true;
             _preview.Play(track);
@@ -463,8 +552,86 @@ public sealed class PlayerService : ObservableObject
     private void StopOutputs()
     {
         _host?.Stop();
+        _host?.StopDeezer();
+        _engine.Stop();
         _previewClock.Stop();
+        SourceLabel = "";
         if (_ownsPreview) { _ownsPreview = false; _preview.Stop(); }
+    }
+
+    // ===== The user's own files =====
+
+    private Core.Local.LocalFile? FindLocal(Track t) =>
+        _settings.GetSettings().Player.UseLocalFiles ? _local.Find(t) : null;
+
+    private double GainOf(Core.Local.LocalFile f) => _settings.GetSettings().Player.Normalize ? f.GainDb ?? 0 : 0;
+
+    private bool PlayLocal(Core.Local.LocalFile file)
+    {
+        try
+        {
+            _engine.Play(file.Path, GainOf(file));
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Local file failed, falling back");
+            return false;
+        }
+        _localFile = file;
+        Mode = PlayerMode.Local;
+        SourceLabel = file.Format;
+        Duration = file.DurationMs / 1000.0;
+        IsLoading = false;
+        IsPlaying = true;
+        _previewClock.Start();
+        MeasureLater(file);
+        _ = PrefetchLocalGainAsync();
+        return true;
+    }
+
+    /// <summary>Measures the loudness of files without a ReplayGain tag once (used from the next play on).</summary>
+    private void MeasureLater(Core.Local.LocalFile file)
+    {
+        if (!_settings.GetSettings().Player.Normalize || file.GainDb != null) return;
+        _ = Task.Run(async () =>
+        {
+            if (await LocalAudioEngine.MeasureGainAsync(file.Path) is { } g) _local.SetGain(file, g);
+        });
+    }
+
+    private Task PrefetchLocalGainAsync()
+    {
+        if (PeekNext() is { } next && FindLocal(next) is { } f) MeasureLater(f);
+        return Task.CompletedTask;
+    }
+
+    private void MaybeTransitionLocal()
+    {
+        var p = _settings.GetSettings().Player;
+        if (!_isPlaying || !p.Crossfade || _queue.Repeat == RepeatMode.One || _duration < 20) return;
+        double remaining = _duration - _position;
+        if (remaining > p.CrossfadeSeconds) return;
+        if (PeekNext() is { } next && FindLocal(next) is { } file) TransitionLocal(next, file, Math.Max(0.3, remaining));
+    }
+
+    /// <summary>Real crossfade between two files: both are mixed while one fades out and the other in.</summary>
+    private void TransitionLocal(Track next, Core.Local.LocalFile file, double seconds)
+    {
+        if (_queue.Next(auto: false) is not { } t || t.Id != next.Id) { StartTrack(_queue.Current); return; }
+        int generation = ++_generation;
+        try { _engine.Crossfade(file.Path, GainOf(file), seconds); }
+        catch (Exception ex) { Log.LogError(ex, "Crossfade failed"); StartTrack(t); return; }
+        _localFile = file;
+        Current = t;
+        SourceLabel = file.Format;
+        Duration = file.DurationMs / 1000.0;
+        Position = 0;
+        Notice = "";
+        IsPlaying = true;
+        OnPropertyChanged(nameof(Upcoming));
+        OnPropertyChanged(nameof(HasNext));
+        _ = RefreshLikeAsync(t, generation);
+        MeasureLater(file);
     }
 
     private void OnVideoState(int state)

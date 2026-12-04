@@ -34,7 +34,7 @@ public partial class MainWindow : Window
         _player.Attach(Video);
         _player.PropertyChanged += (_, e) =>
         {
-            if (e.PropertyName is nameof(PlayerService.HasTrack) or nameof(PlayerService.IsExpanded) or nameof(PlayerService.Mode)) UpdatePlayerLayout();
+            if (e.PropertyName is nameof(PlayerService.HasTrack) or nameof(PlayerService.IsExpanded) or nameof(PlayerService.Mode) or nameof(PlayerService.ShowsWebPlayer)) UpdatePlayerLayout();
         };
         LayoutUpdated += (_, _) => PlaceVideo();
         UpdatePlayerLayout();
@@ -204,7 +204,7 @@ public partial class MainWindow : Window
     private void PlaceVideo()
     {
         FrameworkElement slot = _player.IsExpanded ? Expanded.VideoArea : Bar.VideoArea;
-        bool show = _player.IsVideo && slot.IsVisible && slot.ActualWidth > 4 &&
+        bool show = _player.ShowsWebPlayer && slot.IsVisible && slot.ActualWidth > 4 &&
                     DialogLayer.Visibility != Visibility.Visible && UpdateLayer.Visibility != Visibility.Visible &&
                     WindowState != WindowState.Minimized;
         if (show)

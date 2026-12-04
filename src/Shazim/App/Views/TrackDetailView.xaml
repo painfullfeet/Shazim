@@ -103,7 +103,7 @@
                             <StackPanel x:Name="LyricsLines"/>
                         </ScrollViewer>
                     </Border>
-                    <TextBlock Text="{infra:T lyrics.source}" Style="{StaticResource MutedText}" FontSize="11" Margin="2,6,0,0"/>
+                    <TextBlock x:Name="LyricsSourceText" Text="{infra:T lyrics.source}" Style="{StaticResource MutedText}" FontSize="11" Margin="2,6,0,0"/>
                 </StackPanel>
 
                 <!-- Informations -->

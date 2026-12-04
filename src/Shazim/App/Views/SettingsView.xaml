@@ -166,6 +166,87 @@
                 </StackPanel>
             </Border>
 
+            <!-- Source et qualité -->
+            <TextBlock Text="{infra:T settings.source_title}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+            <Border Style="{StaticResource Panel}" Margin="0,0,0,22">
+                <StackPanel>
+                    <!-- Guide: the best way to listen with what the user has -->
+                    <Border Background="{DynamicResource InkBrush}" CornerRadius="12" Padding="14,12" Margin="0,8,0,10">
+                        <StackPanel>
+                            <StackPanel Orientation="Horizontal">
+                                <infra:IconView Data="{StaticResource IconHeadphones}" Width="18" Height="18" Foreground="{DynamicResource WaveBrush}" Margin="0,0,8,0"/>
+                                <TextBlock Text="{infra:T settings.guide_title}" Style="{StaticResource RowLabel}" FontWeight="SemiBold"/>
+                            </StackPanel>
+                            <TextBlock x:Name="GuideText" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,8,0,10"/>
+                            <WrapPanel>
+                                <Button Style="{StaticResource SecondaryButton}" Content="{infra:T settings.guide_spatial}" Margin="0,0,8,6" Click="Spatial_Click" ToolTip="{infra:T settings.guide_spatial_tip}"/>
+                                <Button Style="{StaticResource SecondaryButton}" Content="{infra:T settings.guide_app_output}" Margin="0,0,8,6" Click="AppOutput_Click" ToolTip="{infra:T settings.guide_app_output_tip}"/>
+                                <Button Style="{StaticResource SecondaryButton}" Content="{infra:T settings.deezer_login}" Margin="0,0,8,6" Click="DeezerLogin_Click" ToolTip="{infra:T settings.deezer_login_tip}"/>
+                            </WrapPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T settings.source}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.source_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <Border Background="{DynamicResource InkBrush}" CornerRadius="8" Padding="3" HorizontalAlignment="Right" VerticalAlignment="Center" Height="40">
+                            <StackPanel Orientation="Horizontal">
+                                <RadioButton x:Name="SourceYouTube" Style="{StaticResource SegmentItem}" Content="YouTube" GroupName="playsource" Click="Player_Click" ToolTip="{infra:T settings.source_youtube_tip}"/>
+                                <RadioButton x:Name="SourceDeezer" Style="{StaticResource SegmentItem}" Content="Deezer" GroupName="playsource" Click="Player_Click" ToolTip="{infra:T settings.source_deezer_tip}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+
+                    <ToggleButton x:Name="LocalSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.local_files}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.local_files_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <Grid Style="{StaticResource Row}" x:Name="FoldersRow">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T settings.music_folders}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="FoldersText" Style="{StaticResource RowHint}" TextWrapping="Wrap"/>
+                            <TextBlock x:Name="LocalCountText" Style="{StaticResource RowHint}" Foreground="{DynamicResource WaveBrush}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <Button Style="{StaticResource SecondaryButton}" Content="{infra:T settings.add_folder}" Click="AddFolder_Click" Margin="0,0,8,0"/>
+                            <Button Style="{StaticResource SecondaryButton}" Content="{infra:T settings.rescan}" Click="Rescan_Click" ToolTip="{infra:T settings.rescan_tip}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T settings.output_device}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.output_device_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="PlayOutputCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Player_Changed"/>
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T settings.listening_mode}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.listening_mode_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="EqCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Player_Changed"/>
+                    </Grid>
+                    <ToggleButton x:Name="NormalizeSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.normalize}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.normalize_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T settings.lyrics_source}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.lyrics_source_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="LyricsSourceCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Player_Changed"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
             <!-- Lecture complète (YouTube) -->
             <TextBlock Text="{infra:T settings.full_playback}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
             <Border Style="{StaticResource Panel}" Margin="0,0,0,22">

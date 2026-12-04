@@ -172,7 +172,27 @@ public partial class App : Application
 
         _logger.LogInformation("Shazim started");
         _ = CheckUpdatesLaterAsync();
+        _ = ScanMusicAsync(TimeSpan.FromSeconds(12));
     }
+
+    /// <summary>Indexes the user's music folders in the background (only new or changed files are read).</summary>
+    public async Task ScanMusicAsync(TimeSpan delay)
+    {
+        try
+        {
+            var p = Services.GetRequiredService<SettingsService>().GetSettings().Player;
+            if (!p.UseLocalFiles) return;
+            await Task.Delay(delay);
+            await Services.GetRequiredService<Core.Local.LocalMusicLibrary>().ScanAsync(MusicFolders(p));
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Music scan skipped: {Message}", ex.Message);
+        }
+    }
+
+    public static IReadOnlyList<string> MusicFolders(PlayerSettings p) =>
+        p.MusicFolders.Count > 0 ? p.MusicFolders : new[] { Environment.GetFolderPath(Environment.SpecialFolder.MyMusic) };
 
     /// <summary>Once a day, a little after start-up (never slows the first window down).</summary>
     private async Task CheckUpdatesLaterAsync()
@@ -241,12 +261,15 @@ public partial class App : Application
                 services.AddSingleton<PreviewPlayer>();
                 services.AddSingleton<MusicVisualizer>();
                 services.AddSingleton<UpdateService>();
-                services.AddSingleton<Core.Lyrics.LyricsService>();
+                services.AddSingleton(sp => new Core.Lyrics.LyricsService(sp.GetRequiredService<IAppHttpClientFactory>(),
+                    sp.GetRequiredService<ILogger<Core.Lyrics.LyricsService>>(), System.IO.Path.Combine(Core.AppPaths.DataDirectory, "lyrics"),
+                    () => sp.GetRequiredService<SettingsService>().GetSettings().Lyrics.Provider));
                 services.AddSingleton<Core.Services.TrackExtrasService>();
                 services.AddSingleton<NowPlayingService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
                 services.AddSingleton(sp => new Core.Video.YouTubeVideoService(sp.GetRequiredService<IAppHttpClientFactory>(),
                     sp.GetRequiredService<ILogger<Core.Video.YouTubeVideoService>>(), () => sp.GetRequiredService<SettingsService>().GetSettings().Player.YouTubeApiKey));
+                services.AddSingleton<Core.Local.LocalMusicLibrary>();
                 services.AddSingleton<PlayerService>();
                 services.AddSingleton<AutoShazamService>();
                 services.AddHostedService(sp => sp.GetRequiredService<AutoShazamService>());

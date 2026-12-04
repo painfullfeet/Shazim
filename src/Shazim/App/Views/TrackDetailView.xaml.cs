@@ -148,6 +148,7 @@ public partial class TrackDetailView : UserControl
     private void ShowLyrics(Core.Lyrics.TrackLyrics? lyrics)
     {
         _lyrics = lyrics;
+        LyricsSourceText.Text = Loc.F("lyrics.source_named", lyrics?.Source ?? "LRCLIB");
         _currentLine = -2;
         LyricsLines.Children.Clear();
         if (lyrics == null || (lyrics.IsEmpty && !lyrics.IsInstrumental))
