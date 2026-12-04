@@ -35,7 +35,8 @@ public partial class ExpandedPlayerView : UserControl
         VideoPopup.Opened += (_, _) => { VideoChoice.IsHitTestVisible = false; VideoList.ItemsSource = _player.Candidates; };
         VideoPopup.Closed += (_, _) => VideoChoice.IsHitTestVisible = true;
         IsVisibleChanged += (_, _) => { if (IsVisible) { UpdateAll(); _lyricsClock.Start(); } else _lyricsClock.Stop(); };
-        SizeChanged += (_, _) => LyricsColumn.Width = new GridLength(ActualWidth < 900 ? 0 : 340);
+        // Lyrics beside the video when there is room (from the default window size up).
+        SizeChanged += (_, _) => LyricsColumn.Width = new GridLength(ActualWidth < 760 ? 0 : ActualWidth < 1100 ? 290 : 360);
     }
 
     /// <summary>Where MainWindow lays the video in this view.</summary>
@@ -142,8 +143,10 @@ public partial class ExpandedPlayerView : UserControl
     {
         if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(VideoList, d) is ListBoxItem { DataContext: VideoCandidate v })
         {
-            VideoChoice.IsChecked = false;
+            VideoPopup.IsOpen = false;
             _player.ChooseVideo(v);
         }
     }
+
+    private void VideoChoice_Click(object sender, RoutedEventArgs e) => VideoPopup.IsOpen = !VideoPopup.IsOpen;
 }

@@ -283,8 +283,18 @@ public partial class SettingsView : UserControl, IRefreshable
         bool ok = Core.Video.YouTubeVideoService.IsPlausibleKey(key);
         KeyStatus.Text = Loc.T(string.IsNullOrWhiteSpace(key) ? "settings.key_none" : ok ? "settings.key_ok" : "settings.key_bad");
         KeyStatus.Foreground = (System.Windows.Media.Brush)FindResource(string.IsNullOrWhiteSpace(key) ? "MistBrush" : ok ? "WaveBrush" : "SignalBrush");
-        if (string.IsNullOrWhiteSpace(key) && KeyGuide.IsExpanded == false && !_loading) KeyGuide.IsExpanded = true;
+        if (string.IsNullOrWhiteSpace(key)) KeyGuide.IsExpanded = true;
     }
+
+    /// <summary>Scrolls to the YouTube key (from the player's "add a key" notice).</summary>
+    public void FocusPlayback()
+    {
+        KeyGuide.IsExpanded = !YouTubeVideoServiceKeyOk();
+        KeyBox.BringIntoView(new Rect(0, -160, 10, 420));
+        KeyBox.Focus();
+    }
+
+    private bool YouTubeVideoServiceKeyOk() => Core.Video.YouTubeVideoService.IsPlausibleKey(_settings.GetSettings().Player.YouTubeApiKey);
 
     private void Key_Changed(object sender, RoutedEventArgs e)
     {

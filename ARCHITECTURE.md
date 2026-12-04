@@ -107,3 +107,18 @@ sont des ressources intégrées : aucun fichier n'est nécessaire à côté de l
 | `Core/Services/TrackExtrasService` | Date de sortie exacte, BPM, durée, crédits depuis l'API publique Deezer, en cache disque |
 | `IAudioCaptureService.FindPlayingApp` | Application qui joue le son (sessions audio Windows), affichée par Auto Shazim |
 | `IdentifyRequest.IgnoreTrack` | Auto Shazim ignore les extraits joués par Shazim lui-même |
+## Version 3.0.0
+
+| Élément | Rôle |
+|---|---|
+| `Core/Player/PlayQueue` | File de lecture : ordre, aléatoire (le morceau cliqué reste premier), répétition (non / liste / morceau) |
+| `Core/Catalog/CatalogSearchService` | Recherche de morceaux dans le catalogue public iTunes (sans clé) ; résultats en `Track` de source `search` |
+| `Core/Video/YouTubeVideoService` | Trouve la vidéo officielle d'un morceau avec la YouTube Data API (clé de l'utilisateur), classe les candidats, cache disque `videos\` (une recherche par morceau) et choix « Pas la bonne vidéo ? » |
+| `LibraryService.LikeAsync` | « J'aime » depuis n'importe où : ajoute le morceau à la bibliothèque s'il n'y est pas (ou réutilise la copie Shazimée, même artiste et titre) |
+| `Services/PlayerService` | Lecteur unique : file, état, position, volume partagé avec les extraits ; morceau entier via YouTube, sinon extrait de 30 s avec la raison |
+| `Views/YouTubeHost` | Lecteur YouTube officiel (IFrame API) dans une WebView2, page servie par un hôte virtuel `player.shazim.localhost` ; aucun téléchargement de l'audio |
+| `Views/PlayerBar`, `ExpandedPlayerView` | Barre du lecteur en bas de chaque page ; grande vue avec la vidéo et les paroles synchronisées sur la vraie position |
+| `Views/SearchView` | Page Rechercher : résultats, écoute en entier, file d'attente, ❤ |
+| `MainWindow.PlaceVideo` | La vidéo est une fenêtre native : posée au-dessus de son emplacement (barre ou grande vue) et masquée quand une fiche ou une carte s'affiche par-dessus |
+
+Auto Shazim se met en pause tant que le lecteur joue, pour ne pas reconnaître la musique lue par Shazim lui-même.

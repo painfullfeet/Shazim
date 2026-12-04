@@ -21,7 +21,7 @@
                     <RowDefinition Height="Auto"/>
                 </Grid.RowDefinitions>
                 <!-- 16:9 slot; the WebView2 video is laid over it by MainWindow -->
-                <Viewbox Stretch="Uniform" VerticalAlignment="Top">
+                <Viewbox Stretch="Uniform" VerticalAlignment="Center">
                     <Grid Width="1600" Height="900">
                         <Border x:Name="BigArt" CornerRadius="24" Background="{DynamicResource ArtPlaceholderBrush}"/>
                     </Grid>
@@ -41,10 +41,10 @@
                         <ToggleButton x:Name="LikeButton" Style="{StaticResource FavoriteToggle}" Click="Like_Click" Margin="0,0,6,0"
                                       AutomationProperties.Name="{infra:T player.like}" ToolTip="{infra:T player.like}"/>
                         <Grid>
-                            <ToggleButton x:Name="VideoChoice" Style="{StaticResource PillButton}" Content="{infra:T player.wrong_video}" Margin="0,0,8,0"/>
+                            <Button x:Name="VideoChoice" Style="{StaticResource PillButton}" Content="{infra:T player.wrong_video}" Margin="0,0,8,0"
+                                    Click="VideoChoice_Click"/>
                             <Popup x:Name="VideoPopup" PlacementTarget="{Binding ElementName=VideoChoice}" Placement="Top" VerticalOffset="-8"
-                                   AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade"
-                                   IsOpen="{Binding IsChecked, ElementName=VideoChoice, Mode=TwoWay}">
+                                   AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade">
                                 <Border Background="{DynamicResource NightBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
                                         CornerRadius="16" Padding="8" Margin="0,0,12,12" Width="420">
                                     <Border.Effect><DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.5"/></Border.Effect>

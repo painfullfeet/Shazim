@@ -49,6 +49,9 @@ También puede usar el micrófono para reconocer la música de la habitación, o
 | 🌊 **Botón vivo** | El botón reacciona a la música con 5 efectos: Aura, Pulso, Ondas, Partículas y Neón. Y un tema ASCII. |
 | 🎨 **Temas y colores** | 4 temas (*Noche*, *Medianoche* negro puro para OLED, *Claro*, *Seguir a Windows*), 5 colores o el tuyo propio (tono + código hexadecimal). |
 | 🎤 **Letras sincronizadas** | Estilo karaoke en la ficha: la línea que se canta se ilumina y se desplaza sola, con un ajuste ± si hace falta. Fuente: [LRCLIB](https://lrclib.net). |
+| ▶️ **Canciones enteras** *(nuevo en 3.0)* | Escucha cualquier canción entera, con su vídeo, gracias al reproductor oficial de YouTube (clave gratuita de YouTube, creada una vez en 5 minutos). Sin clave: el fragmento de 30 s. |
+| 🔎 **Búsqueda** *(nuevo en 3.0)* | Encuentra cualquier canción (catálogo de iTunes), escúchala entera y toca ❤ para añadirla a tu biblioteca. |
+| 🎬 **Reproductor abajo** *(nuevo en 3.0)* | En todas las páginas: vídeo, reproducir/pausa, siguiente, aleatorio, repetir, cola, volumen y una vista grande con la letra sincronizada junto al vídeo. |
 | 🪟 **Widget compacto** | Pequeña tarjeta siempre visible: carátula, título, artista, Auto Shazim, botón Shazimear y la línea de la letra. |
 | 📊 **Estadísticas** | Canciones y shazims, gráfico de 30 días, canción del mes, la más shazimeada, la primera, artistas y géneros, PC / micro / Auto. |
 | 🔔 **Pop-up Shazim** | Cuando Auto Shazim encuentra una canción aparece una tarjetita sobre la barra de tareas, sin robar el foco. O una notificación de Windows, con o sin sonido. |
@@ -130,7 +133,7 @@ cd Shazim
 
 Creado por **Painfullfeet**, con la ayuda de **[Claude](https://claude.ai)**, el asistente de IA de Anthropic.
 
-Algoritmo de firma: portado de [SongRec](https://github.com/marin-m/SongRec) (GPL-3.0) · Audio: [NAudio](https://github.com/naudio/NAudio) (MIT) · Fuente: [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL OFL) · Iconos: [Phosphor](https://phosphoricons.com) (MIT). · Letras: [LRCLIB](https://lrclib.net) · Logos: [Simple Icons](https://simpleicons.org) (CC0) · Datos: [Deezer API](https://developers.deezer.com)
+Algoritmo de firma: portado de [SongRec](https://github.com/marin-m/SongRec) (GPL-3.0) · Audio: [NAudio](https://github.com/naudio/NAudio) (MIT) · Fuente: [Outfit](https://github.com/Outfitio/Outfit-Fonts) (SIL OFL) · Iconos: [Phosphor](https://phosphoricons.com) (MIT). · Letras: [LRCLIB](https://lrclib.net) · Logos: [Simple Icons](https://simpleicons.org) (CC0) · Datos: [Deezer API](https://developers.deezer.com) · Canciones enteras: reproductor oficial de YouTube (IFrame API) y YouTube Data API con tu clave, en WebView2 · Búsqueda: iTunes Search API (Apple)
 
 Shazim es software libre bajo la licencia **[GNU GPL v3](LICENSE)**.
 

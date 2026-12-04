@@ -138,6 +138,56 @@ public static class DevSnapshot
                 else main?.ShowTrack(t);
                 break;
             }
+            case "play":
+            {
+                var lib = (Core.Services.LibraryService)App.Current.Services.GetService(typeof(Core.Services.LibraryService))!;
+                var player = (Services.PlayerService)App.Current.Services.GetService(typeof(Services.PlayerService))!;
+                var all = await lib.SearchAsync(null);
+                if (all.Count > 0) player.PlayList(all, int.TryParse(arg, out int k) && k < all.Count ? k : 0);
+                break;
+            }
+            case "player":
+            {
+                var player = (Services.PlayerService)App.Current.Services.GetService(typeof(Services.PlayerService))!;
+                switch (arg)
+                {
+                    case "expand": player.IsExpanded = true; break;
+                    case "collapse": player.IsExpanded = false; break;
+                    case "next": player.Next(); break;
+                    case "pause": player.Pause(); break;
+                    case "resume": player.Resume(); break;
+                    case "stop": player.Stop(); break;
+                    case var s when s.StartsWith("seek:"): player.Seek(double.Parse(s[5..], System.Globalization.CultureInfo.InvariantCulture)); break;
+                }
+                break;
+            }
+            case "playerstate":
+            {
+                var player = (Services.PlayerService)App.Current.Services.GetService(typeof(Services.PlayerService))!;
+                var dir = Environment.GetEnvironmentVariable("SHAZIM_SNAPSHOT_DIR")!;
+                File.WriteAllText(Path.Combine(dir, "playerstate.txt"),
+                    $"track={player.Current?.Artist} - {player.Current?.Title}\nmode={player.Mode}\nplaying={player.IsPlaying}\nloading={player.IsLoading}\n" +
+                    $"pos={player.Position:0.0}/{player.Duration:0.0}\nvideo={player.CurrentVideoId}\nnotice={player.Notice}\nupcoming={player.Upcoming.Count}\nexpanded={player.IsExpanded}");
+                if (main != null && FindChild<Views.YouTubeHost>(main) is { } host)
+                {
+                    try
+                    {
+                        using var fs = File.Create(Path.Combine(dir, "video.png"));
+                        await host.CaptureAsync(fs);
+                    }
+                    catch (Exception ex) { File.AppendAllText(Path.Combine(dir, "playerstate.txt"), "\ncapture: " + ex.Message); }
+                }
+                break;
+            }
+            case "playsettings": main?.ShowPlaybackSettings(); break;
+            case "playresult":
+                if (main != null && FindChild<Views.SearchView>(main) is { } sv3) sv3.DevPlay(int.TryParse(arg, out int r) ? r : 0);
+                break;
+            case "search":
+                main?.Navigate("search");
+                main?.UpdateLayout();
+                if (main != null && FindChild<Views.SearchView>(main) is { } sv2) sv2.DevSearch(arg);
+                break;
             case "scroll":
                 if (main != null && FindScroller(main) is { } sv)
                 {

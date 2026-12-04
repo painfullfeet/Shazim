@@ -165,7 +165,7 @@ public partial class PlayerBar : UserControl
     private void Notice_Click(object sender, MouseButtonEventArgs e)
     {
         // The notice usually means "add a YouTube key": go to the settings.
-        (Window.GetWindow(this) as MainWindow)?.Navigate("settings");
+        (Window.GetWindow(this) as MainWindow)?.ShowPlaybackSettings();
     }
 
     private void TopLine_MouseDown(object sender, MouseButtonEventArgs e)

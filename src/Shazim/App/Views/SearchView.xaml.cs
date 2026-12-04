@@ -47,6 +47,19 @@ public partial class SearchView : UserControl, IRefreshable
         return Task.CompletedTask;
     }
 
+    /// <summary>Dev tool: types a query and searches.</summary>
+    internal async void DevSearch(string query)
+    {
+        QueryBox.Text = query;
+        _debounce.Stop();
+        await SearchAsync(query, remember: false);
+    }
+
+    internal void DevPlay(int index)
+    {
+        if (index < _items.Count) Play(_items[index]);
+    }
+
     private void UpdateRecent()
     {
         var recent = _settings.GetSettings().Player.RecentSearches;

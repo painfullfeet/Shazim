@@ -10,11 +10,13 @@
     <AssemblyName>Shazim</AssemblyName>
     <ApplicationIcon>..\..\..\assets\icon.ico</ApplicationIcon>
     <ApplicationManifest>app.manifest</ApplicationManifest>
-    <Version>2.3.0</Version>
+    <Version>3.0.0</Version>
     <Product>Shazim</Product>
     <Description>Shazim reconnaÃ®t la musique jouÃ©e sur ton PC ou autour de toi.</Description>
     <SatelliteResourceLanguages>fr</SatelliteResourceLanguages>
     <TieredPGO>true</TieredPGO>
+    <!-- WebView2 ships XML docs: keep them out of the published folder. -->
+    <PublishReferencesDocumentationFiles>false</PublishReferencesDocumentationFiles>
     <!-- WPF reads DPI awareness from app.manifest; this WinForms-only analyzer does not apply. -->
     <NoWarn>$(NoWarn);WFAC010;WFO0003</NoWarn>
   </PropertyGroup>

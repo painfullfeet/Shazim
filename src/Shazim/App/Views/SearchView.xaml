@@ -14,7 +14,7 @@
 
         <!-- Big search field -->
         <Grid Grid.Row="1" MaxWidth="760" HorizontalAlignment="Stretch" Margin="0,0,8,12">
-            <TextBox x:Name="QueryBox" Height="52" FontSize="17" Padding="48,0,48,0" TextChanged="Query_TextChanged" KeyDown="Query_KeyDown"
+            <TextBox x:Name="QueryBox" Height="52" FontSize="17" Padding="24,0,44,0" TextChanged="Query_TextChanged" KeyDown="Query_KeyDown"
                      AutomationProperties.Name="{infra:T search.placeholder}"/>
             <infra:IconView Data="{StaticResource IconMagnifyingGlass}" Width="20" Height="20" Foreground="{DynamicResource MistBrush}" VerticalAlignment="Center"
                             HorizontalAlignment="Left" Margin="16,0,0,0" IsHitTestVisible="False"/>

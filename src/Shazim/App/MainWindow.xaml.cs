@@ -172,6 +172,15 @@ public partial class MainWindow : Window
 
     // ===== Lecteur =====
 
+    /// <summary>Opens the settings at the YouTube key.</summary>
+    public void ShowPlaybackSettings()
+    {
+        _player.IsExpanded = false;
+        Navigate("settings");
+        if (_views.TryGetValue("settings", out var v) && v is SettingsView sv)
+            Dispatcher.BeginInvoke(sv.FocusPlayback, System.Windows.Threading.DispatcherPriority.Loaded);
+    }
+
     private void UpdatePlayerLayout()
     {
         Bar.Visibility = _player.HasTrack ? Visibility.Visible : Visibility.Collapsed;
@@ -199,7 +208,7 @@ public partial class MainWindow : Window
                     WindowState != WindowState.Minimized;
         if (show)
         {
-            var r = slot.TransformToAncestor(VideoCanvas).TransformBounds(new Rect(slot.RenderSize));
+            var r = slot.TransformToVisual(VideoCanvas).TransformBounds(new Rect(slot.RenderSize));
             if (r != _videoRect)
             {
                 _videoRect = r;

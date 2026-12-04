@@ -62,6 +62,9 @@ It can also use your microphone to recognise the music in the room, or both at t
 | 🌊 **Living button** | The listen button reacts to the music, with 5 effects: Aura, Pulse, Waves, Particles and Neon. |
 | 💻 **ASCII theme** | A terminal look: ASCII logo and a character background that beats with the music. |
 | 🎤 **Synced lyrics** | Karaoke-style lyrics that follow the song, with smooth animations, on the track page and in the widget. |
+| ▶️ **Full songs** *(new in 3.0)* | Play any track in full, with its video, through the official YouTube player (a free YouTube key, made once in 5 minutes). Without a key: the 30 s preview. |
+| 🔎 **Search** *(new in 3.0)* | Find any song (iTunes catalogue), play it in full and ❤ it to add it to your library. |
+| 🎬 **Player bar** *(new in 3.0)* | At the bottom of every page: video, play/pause, next, shuffle, repeat, queue, volume, and a big view with the synced lyrics beside the video. |
 | 🔎 **Where it came from** | Auto Shazim tells you which app was playing the song (Spotify, Chrome, Discord…). |
 | 🥚 **A hidden surprise** | Click the logo in *About* a few times… |
 | 🎨 **Themes and colours** | 4 themes (*Night*, *Midnight* pure black for OLED, *Light*, *Follow Windows*), 5 accent colours or your own (hue + hex code). |
@@ -181,6 +184,7 @@ Turn on the **Auto Shazim** switch in the sidebar: Shazim listens in a loop and 
 - **Filtered links**: only web and Spotify/Deezer links received from online services can be opened.
 - Your data stays on your PC, in `%LOCALAPPDATA%\Shazim`: library (`shazim.db`), settings, cached artwork, log.
 - Lyrics are requested from [LRCLIB](https://lrclib.net) with only the artist, title, album and length of the track, then cached. The update check asks GitHub without sending anything personal. Both can be turned off in the settings.
+- Full songs: Shazim sends YouTube only the artist and title to look for, with **your own** API key (kept on your PC), and remembers the answer. The video is streamed by YouTube's official embedded player: Shazim never downloads or records it. The Search page sends Apple's iTunes catalogue only the words you type.
 
 ## FAQ
 
@@ -260,6 +264,8 @@ Made by **Painfullfeet**, with the help of **[Claude](https://claude.ai)**, Anth
 | Design inspiration | [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | — |
 | Metadata and previews | Shazam recognition service | — |
 | Synced lyrics | [LRCLIB](https://lrclib.net) (free and open database) | — |
+| Full songs | [YouTube IFrame Player](https://developers.google.com/youtube/iframe_api_reference) and [YouTube Data API](https://developers.google.com/youtube/v3) (your own key), shown in [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | YouTube Terms of Service |
+| Search | [iTunes Search API](https://performance-partners.apple.com/search-api) (Apple, free, no key) | — |
 
 Shazim is free software released under the **[GNU GPL v3](LICENSE)**.
 

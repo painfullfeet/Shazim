@@ -129,6 +129,13 @@ public sealed class YouTubeHost : Border
     public void Seek(double seconds) => Run(string.Create(CultureInfo.InvariantCulture, $"player&&player.seekTo({Math.Max(0, seconds):0.##},true)"));
     public void SetVolume(int volume) => Run($"player&&player.setVolume({Math.Clamp(volume, 0, 100)})");
 
+    /// <summary>Dev tool: the current picture of the player (the WebView2 is not in WPF snapshots).</summary>
+    public async Task CaptureAsync(Stream stream)
+    {
+        if (_web.CoreWebView2 == null) throw new InvalidOperationException("player not started");
+        await _web.CoreWebView2.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png, stream);
+    }
+
     private async void Run(string script)
     {
         if (_web.CoreWebView2 == null || !_pageReady) return;
