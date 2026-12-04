@@ -23,6 +23,22 @@ public partial class VolumeButton : UserControl
         // Avoid the popup closing and reopening when its own button is clicked.
         Panel.Opened += (_, _) => Toggle.IsHitTestVisible = false;
         Panel.Closed += (_, _) => { Toggle.IsHitTestVisible = true; _player.SaveVolume(); };
+
+        // Hover the speaker (or its slider) and turn the wheel: no click needed.
+        _saveLater.Tick += (_, _) => { _saveLater.Stop(); _player.SaveVolume(); };
+        PreviewMouseWheel += OnWheel;
+        if (Panel.Child is UIElement panelContent) panelContent.PreviewMouseWheel += OnWheel;
+        VolumeSlider.Tag = WheelSliders.Custom; // the generic slider wheel would ignore the step setting
+    }
+
+    private readonly System.Windows.Threading.DispatcherTimer _saveLater = new() { Interval = TimeSpan.FromMilliseconds(700) };
+
+    private void OnWheel(object sender, System.Windows.Input.MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        _player.Nudge(e.Delta);
+        _saveLater.Stop();
+        _saveLater.Start();
     }
 
     private void Sync()
@@ -36,7 +52,7 @@ public partial class VolumeButton : UserControl
         var icon = IconView.Get(v <= 0.001 ? "IconSpeakerX" : v < 0.5 ? "IconSpeakerLow" : "IconSpeakerHigh");
         Toggle.Tag = icon;
         MuteButton.Tag = icon;
-        Toggle.ToolTip = Loc.F("volume.tooltip", Math.Round(v * 100));
+        Toggle.ToolTip = Loc.F("volume.tooltip_wheel", Math.Round(v * 100));
     }
 
     private void Volume_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)

@@ -78,6 +78,8 @@
                             Click="Next_Click" ToolTip="{infra:T player.next}" AutomationProperties.Name="{infra:T player.next}"/>
                     <Button x:Name="RepeatButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconRepeat}" Width="34" Height="34" FontSize="16"
                             Margin="6,0,0,0" Click="Repeat_Click" AutomationProperties.Name="{infra:T player.repeat}"/>
+                    <Button x:Name="AutoplayButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconInfinity}" Width="34" Height="34" FontSize="17"
+                            Click="Autoplay_Click" AutomationProperties.Name="{infra:T player.autoplay}"/>
                 </StackPanel>
                 <Grid Margin="0,4,0,0">
                     <Grid.ColumnDefinitions>
@@ -87,6 +89,7 @@
                     </Grid.ColumnDefinitions>
                     <TextBlock x:Name="PosText" Style="{StaticResource MutedText}" FontSize="11" TextAlignment="Right" VerticalAlignment="Center" Text="0:00"/>
                     <Slider x:Name="Timeline" Grid.Column="1" Minimum="0" Maximum="1" Margin="10,0" VerticalAlignment="Center" IsMoveToPointEnabled="True"
+                            Tag="wheel:custom" PreviewMouseWheel="Timeline_Wheel" ToolTip="{infra:T player.seek_wheel}"
                             PreviewMouseLeftButtonDown="Timeline_Down" PreviewMouseLeftButtonUp="Timeline_Up" AutomationProperties.Name="{infra:T player.seek}"/>
                     <TextBlock x:Name="DurText" Grid.Column="2" Style="{StaticResource MutedText}" FontSize="11" VerticalAlignment="Center" Text="0:00"/>
                 </Grid>
@@ -94,20 +97,36 @@
 
             <!-- Right: volume, queue, expand -->
             <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button x:Name="SpeedButton" Style="{StaticResource PillButton}" Content="1×" Margin="0,0,8,0" MinWidth="52" Height="32" Padding="10,0"
+                        Click="Speed_Click" PreviewMouseWheel="Speed_Wheel" Visibility="Collapsed" AutomationProperties.Name="{infra:T player.speed}"/>
                 <infra:IconView x:Name="YouTubeMark" Data="{StaticResource IconYoutubeLogo}" Width="18" Height="18" Margin="0,0,10,0"
                                 Foreground="{DynamicResource MistBrush}" ToolTip="{infra:T player.via_youtube}" Visibility="Collapsed"/>
                 <local:VolumeButton VerticalAlignment="Center"/>
                 <Grid>
                     <ToggleButton x:Name="QueueButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconQueue}" Margin="4,0,0,0"
                                   ToolTip="{infra:T player.queue}" AutomationProperties.Name="{infra:T player.queue}"/>
-                    <Popup x:Name="QueuePopup" PlacementTarget="{Binding ElementName=QueueButton}" Placement="Top" VerticalOffset="-8" HorizontalOffset="-300"
+                    <Popup x:Name="QueuePopup" PlacementTarget="{Binding ElementName=QueueButton}" Placement="Top" VerticalOffset="-8" HorizontalOffset="-340"
                            AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade"
                            IsOpen="{Binding IsChecked, ElementName=QueueButton, Mode=TwoWay}">
                         <Border Background="{DynamicResource NightBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1"
-                                CornerRadius="16" Padding="8" Margin="0,0,12,12" Width="340">
+                                CornerRadius="16" Padding="8" Margin="0,0,12,12" Width="380">
                             <Border.Effect><DropShadowEffect BlurRadius="20" ShadowDepth="4" Opacity="0.5"/></Border.Effect>
                             <StackPanel>
-                                <TextBlock Text="{infra:T player.up_next}" Style="{StaticResource SectionTitle}" FontSize="14" Margin="8,4,8,8"/>
+                                <Grid Margin="8,4,4,8">
+                                    <TextBlock Text="{infra:T player.up_next}" Style="{StaticResource SectionTitle}" FontSize="14" VerticalAlignment="Center"/>
+                                    <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                                        <Border Background="{DynamicResource InkBrush}" CornerRadius="16" Padding="2">
+                                            <StackPanel Orientation="Horizontal">
+                                                <Button x:Name="QShuffle" Style="{StaticResource IconButton}" Tag="{StaticResource IconShuffle}" Width="30" Height="30" FontSize="14" Click="Shuffle_Click"/>
+                                                <Button x:Name="QRepeat" Style="{StaticResource IconButton}" Tag="{StaticResource IconRepeat}" Width="30" Height="30" FontSize="14" Click="Repeat_Click"/>
+                                                <Button x:Name="QAutoplay" Style="{StaticResource IconButton}" Tag="{StaticResource IconInfinity}" Width="30" Height="30" FontSize="15" Click="Autoplay_Click"/>
+                                            </StackPanel>
+                                        </Border>
+                                        <Border Background="{DynamicResource InkBrush}" CornerRadius="16" Padding="12,0" Margin="8,0,0,0" Height="34">
+                                            <TextBlock x:Name="QueueCount" Style="{StaticResource BodyText}" FontSize="12" VerticalAlignment="Center"/>
+                                        </Border>
+                                    </StackPanel>
+                                </Grid>
                                 <TextBlock x:Name="QueueEmpty" Text="{infra:T player.queue_empty}" Style="{StaticResource MutedText}" Margin="8,0,8,8"/>
                                 <ListBox x:Name="QueueList" Style="{StaticResource RowList}" MaxHeight="360" PreviewMouseLeftButtonUp="QueueList_Click">
                                     <ListBox.ItemTemplate>

@@ -58,7 +58,7 @@
                             <Button x:Name="PlayButton" Style="{StaticResource PrimaryButton}" Padding="18,10" Margin="0,0,10,8" Click="Play_Click">
                                 <StackPanel Orientation="Horizontal">
                                     <infra:IconView x:Name="PlayIcon" Data="{StaticResource IconPlayFill}" Width="15" Height="15" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
-                                    <TextBlock x:Name="PlayText" Text="{infra:T library.ecouter_l_extrait}"/>
+                                    <TextBlock x:Name="PlayText" Text="{infra:T library.play_full}"/>
                                 </StackPanel>
                             </Button>
                             <local:VolumeButton Margin="0,0,4,8" VerticalAlignment="Center"/>

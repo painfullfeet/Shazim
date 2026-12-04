@@ -171,6 +171,65 @@
             <Border Style="{StaticResource Panel}" Margin="0,0,0,22">
                 <StackPanel>
                     <TextBlock Text="{infra:T settings.full_playback_hint}" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,6,0,12"/>
+
+                    <ToggleButton x:Name="AutoplaySwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.autoplay}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.autoplay_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="CrossfadeSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.crossfade}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.crossfade_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <Grid Style="{StaticResource Row}" x:Name="CrossfadeRow">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T settings.crossfade_length}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="CrossfadeText" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <Slider x:Name="CrossfadeSlider" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" Minimum="1" Maximum="12"
+                                SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight"
+                                ValueChanged="Crossfade_Changed" AutomationProperties.Name="{infra:T settings.crossfade_length}"/>
+                    </Grid>
+                    <ToggleButton x:Name="FadeSkipSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.fade_skip}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.fade_skip_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="GaplessSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.gapless}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.gapless_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="SpeedSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.speed}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.speed_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="ExpVolumeSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.exp_volume}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.exp_volume_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T settings.wheel_step}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.wheel_step_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="WheelStepCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Player_Changed">
+                            <ComboBoxItem Content="1 %" Tag="0.01"/>
+                            <ComboBoxItem Content="2 %" Tag="0.02"/>
+                            <ComboBoxItem Content="5 %" Tag="0.05"/>
+                            <ComboBoxItem Content="10 %" Tag="0.1"/>
+                        </ComboBox>
+                    </Grid>
+
                     <Grid Style="{StaticResource Row}">
                         <StackPanel Margin="0,0,24,0">
                             <TextBlock Text="{infra:T settings.youtube_key}" Style="{StaticResource RowLabel}"/>

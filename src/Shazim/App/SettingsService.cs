@@ -70,6 +70,23 @@ public class PlayerSettings
     public string Repeat { get; set; } = "off";
     /// <summary>Last searches typed in the Search page, newest first.</summary>
     public List<string> RecentSearches { get; set; } = new();
+
+    /// <summary>When the list ends, keep playing similar tracks (∞).</summary>
+    public bool Autoplay { get; set; } = true;
+    public bool Crossfade { get; set; } = true;
+    /// <summary>Crossfade length in seconds (1..12).</summary>
+    public double CrossfadeSeconds { get; set; } = 5;
+    /// <summary>Also fade when skipping to another track.</summary>
+    public bool FadeOnSkip { get; set; } = true;
+    /// <summary>Gapless: the next video is started right when the current one ends.</summary>
+    public bool Gapless { get; set; } = true;
+    /// <summary>Shows a speed button in the player (0.5x..2x, full songs only).</summary>
+    public bool SpeedControl { get; set; }
+    public double Speed { get; set; } = 1;
+    /// <summary>Volume follows a curve (fine control at low levels) instead of a straight line.</summary>
+    public bool ExponentialVolume { get; set; } = true;
+    /// <summary>How much one mouse-wheel notch changes the volume (0.01..0.1).</summary>
+    public double VolumeWheelStep { get; set; } = 0.05;
 }
 
 public class LyricsSettings
@@ -326,6 +343,9 @@ public class SettingsService
         s.Player.YouTubeApiKey = (s.Player.YouTubeApiKey ?? "").Trim();
         s.Player.RecentSearches = (s.Player.RecentSearches ?? new()).Where(q => !string.IsNullOrWhiteSpace(q)).Take(8).ToList();
         if (s.Player.Repeat is not ("off" or "all" or "one")) s.Player.Repeat = "off";
+        s.Player.CrossfadeSeconds = Math.Clamp(double.IsFinite(s.Player.CrossfadeSeconds) ? s.Player.CrossfadeSeconds : 5, 1, 12);
+        s.Player.Speed = Math.Clamp(double.IsFinite(s.Player.Speed) ? s.Player.Speed : 1, 0.5, 2);
+        s.Player.VolumeWheelStep = Math.Clamp(double.IsFinite(s.Player.VolumeWheelStep) ? s.Player.VolumeWheelStep : 0.05, 0.01, 0.1);
         s.Updates.SkippedVersion ??= "";
         if (s.Notifications.Style is not (NotificationStyle.Popup or NotificationStyle.Windows or NotificationStyle.None)) s.Notifications.Style = NotificationStyle.Popup;
         s.Notifications.Enabled = s.Notifications.Style != NotificationStyle.None;

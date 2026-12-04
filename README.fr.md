@@ -62,7 +62,7 @@ Il peut aussi utiliser ton micro pour reconnaître la musique de la pièce, ou l
 | 🌊 **Bouton vivant** | Le bouton d'écoute réagit à la musique, avec 5 effets : Aura, Pulsation, Ondes, Particules et Néon. |
 | 💻 **Thème ASCII** | Un look terminal : logo en ASCII et fond en caractères qui bat avec la musique. |
 | 🎤 **Paroles synchronisées** | Façon karaoké, elles suivent la chanson avec des animations fluides, sur la fiche et dans le widget. |
-| ▶️ **Morceaux en entier** *(nouveau en 3.0)* | Écoutez n'importe quel morceau en entier, avec son clip, grâce au lecteur YouTube officiel (clé YouTube gratuite, créée une fois en 5 minutes). Sans clé : l'extrait de 30 s. |
+| ▶️ **Morceaux en entier** *(nouveau en 3.0)* | Écoutez n'importe quel morceau en entier, avec son clip, grâce au lecteur YouTube officiel. Rien à configurer : Shazim trouve la vidéo tout seul. Fondu enchaîné, lecture sans interruption, lecture automatique (∞), vitesse, molette sur tous les curseurs. |
 | 🔎 **Recherche** *(nouveau en 3.0)* | Trouvez n'importe quel titre (catalogue iTunes), écoutez-le en entier et touchez ❤ pour l'ajouter à votre bibliothèque. |
 | 🎬 **Lecteur en bas** *(nouveau en 3.0)* | Sur toutes les pages : vidéo, lecture/pause, suivant, aléatoire, répétition, file d'attente, volume, et une grande vue avec les paroles synchronisées à côté de la vidéo. |
 | 🔎 **D'où vient le son** | Auto Shazim indique l'application qui jouait le morceau (Spotify, Chrome, Discord…). |
@@ -189,7 +189,7 @@ Active l'interrupteur **Auto Shazim** dans la barre latérale : Shazim écoute e
 - **Liens filtrés** : seuls les liens web et Spotify/Deezer reçus des services en ligne peuvent être ouverts.
 - Tes données restent chez toi, dans `%LOCALAPPDATA%\Shazim` : bibliothèque (`shazim.db`), réglages, pochettes en cache, journal.
 - Les paroles sont demandées à [LRCLIB](https://lrclib.net) avec seulement l'artiste, le titre, l'album et la durée du morceau, puis gardées en cache. La recherche de mises à jour interroge GitHub sans rien envoyer de personnel. Les deux se désactivent dans les réglages.
-- Morceaux en entier : Shazim n'envoie à YouTube que l'artiste et le titre à trouver, avec **votre** clé d'API (gardée sur votre PC), et retient la réponse. La vidéo est diffusée par le lecteur YouTube officiel intégré : Shazim ne la télécharge ni ne l'enregistre jamais. La page Rechercher n'envoie au catalogue iTunes d'Apple que les mots tapés.
+- Morceaux en entier : Shazim demande la vidéo au service vidéo public de Shazam (ou à YouTube avec votre clé facultative), en n'envoyant que l'artiste et le titre, et retient la réponse. La vidéo est diffusée par le lecteur YouTube officiel intégré : Shazim ne la télécharge ni ne l'enregistre jamais. La page Rechercher n'envoie au catalogue iTunes d'Apple que les mots tapés.
 
 ## Questions fréquentes
 

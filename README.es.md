@@ -49,7 +49,7 @@ También puede usar el micrófono para reconocer la música de la habitación, o
 | 🌊 **Botón vivo** | El botón reacciona a la música con 5 efectos: Aura, Pulso, Ondas, Partículas y Neón. Y un tema ASCII. |
 | 🎨 **Temas y colores** | 4 temas (*Noche*, *Medianoche* negro puro para OLED, *Claro*, *Seguir a Windows*), 5 colores o el tuyo propio (tono + código hexadecimal). |
 | 🎤 **Letras sincronizadas** | Estilo karaoke en la ficha: la línea que se canta se ilumina y se desplaza sola, con un ajuste ± si hace falta. Fuente: [LRCLIB](https://lrclib.net). |
-| ▶️ **Canciones enteras** *(nuevo en 3.0)* | Escucha cualquier canción entera, con su vídeo, gracias al reproductor oficial de YouTube (clave gratuita de YouTube, creada una vez en 5 minutos). Sin clave: el fragmento de 30 s. |
+| ▶️ **Canciones enteras** *(nuevo en 3.0)* | Escucha cualquier canción entera, con su vídeo, gracias al reproductor oficial de YouTube. Nada que configurar: Shazim encuentra el vídeo solo. Fundido, sin pausas, reproducción automática (∞), velocidad, rueda del ratón en todos los controles. |
 | 🔎 **Búsqueda** *(nuevo en 3.0)* | Encuentra cualquier canción (catálogo de iTunes), escúchala entera y toca ❤ para añadirla a tu biblioteca. |
 | 🎬 **Reproductor abajo** *(nuevo en 3.0)* | En todas las páginas: vídeo, reproducir/pausa, siguiente, aleatorio, repetir, cola, volumen y una vista grande con la letra sincronizada junto al vídeo. |
 | 🪟 **Widget compacto** | Pequeña tarjeta siempre visible: carátula, título, artista, Auto Shazim, botón Shazimear y la línea de la letra. |

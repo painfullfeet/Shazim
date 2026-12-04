@@ -267,6 +267,19 @@ public partial class SettingsView : UserControl, IRefreshable
             StartMinimizedSwitch.IsEnabled = s.General.StartWithWindows;
             CloseToTraySwitch.IsChecked = s.General.CloseToTray;
             AutoUpdateSwitch.IsChecked = s.Updates.AutoCheck;
+            var pl = s.Player;
+            AutoplaySwitch.IsChecked = pl.Autoplay;
+            CrossfadeSwitch.IsChecked = pl.Crossfade;
+            CrossfadeSlider.Value = pl.CrossfadeSeconds;
+            CrossfadeText.Text = Loc.F("settings.seconds", pl.CrossfadeSeconds);
+            CrossfadeRow.IsEnabled = pl.Crossfade;
+            CrossfadeRow.Opacity = pl.Crossfade ? 1 : 0.5;
+            FadeSkipSwitch.IsChecked = pl.FadeOnSkip;
+            GaplessSwitch.IsChecked = pl.Gapless;
+            SpeedSwitch.IsChecked = pl.SpeedControl;
+            ExpVolumeSwitch.IsChecked = pl.ExponentialVolume;
+            WheelStepCombo.SelectedItem = WheelStepCombo.Items.Cast<ComboBoxItem>()
+                .OrderBy(i => Math.Abs(double.Parse((string)i.Tag, System.Globalization.CultureInfo.InvariantCulture) - pl.VolumeWheelStep)).First();
             if (KeyBox.Password != s.Player.YouTubeApiKey) KeyBox.Password = s.Player.YouTubeApiKey;
             UpdateKeyStatus(s.Player.YouTubeApiKey);
         }
@@ -278,23 +291,50 @@ public partial class SettingsView : UserControl, IRefreshable
 
     // ===== Lecture complète =====
 
+    private void Player_Click(object sender, RoutedEventArgs e) => SavePlayer();
+    private void Player_Changed(object sender, SelectionChangedEventArgs e) => SavePlayer();
+
+    private void Crossfade_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        CrossfadeText.Text = Loc.F("settings.seconds", Math.Round(e.NewValue));
+        SavePlayer();
+    }
+
+    private void SavePlayer()
+    {
+        if (_loading || !IsLoaded) return;
+        var s = _settings.GetSettings();
+        var pl = s.Player;
+        bool curveChanged = pl.ExponentialVolume != (ExpVolumeSwitch.IsChecked == true);
+        pl.Autoplay = AutoplaySwitch.IsChecked == true;
+        pl.Crossfade = CrossfadeSwitch.IsChecked == true;
+        pl.CrossfadeSeconds = Math.Round(CrossfadeSlider.Value);
+        pl.FadeOnSkip = FadeSkipSwitch.IsChecked == true;
+        pl.Gapless = GaplessSwitch.IsChecked == true;
+        pl.SpeedControl = SpeedSwitch.IsChecked == true;
+        pl.ExponentialVolume = ExpVolumeSwitch.IsChecked == true;
+        if (WheelStepCombo.SelectedItem is ComboBoxItem { Tag: string step })
+            pl.VolumeWheelStep = double.Parse(step, System.Globalization.CultureInfo.InvariantCulture);
+        CrossfadeRow.IsEnabled = pl.Crossfade;
+        CrossfadeRow.Opacity = pl.Crossfade ? 1 : 0.5;
+        _settings.Save();
+        if (curveChanged) App.Current.Services.GetRequiredService<Services.PreviewPlayer>().ReapplyVolume();
+        if (!pl.SpeedControl) App.Current.Services.GetRequiredService<Services.PlayerService>().SetSpeed(1);
+        ShowSaved(Loc.T("settings.saved"));
+    }
+
     private void UpdateKeyStatus(string key)
     {
         bool ok = Core.Video.YouTubeVideoService.IsPlausibleKey(key);
         KeyStatus.Text = Loc.T(string.IsNullOrWhiteSpace(key) ? "settings.key_none" : ok ? "settings.key_ok" : "settings.key_bad");
         KeyStatus.Foreground = (System.Windows.Media.Brush)FindResource(string.IsNullOrWhiteSpace(key) ? "MistBrush" : ok ? "WaveBrush" : "SignalBrush");
-        if (string.IsNullOrWhiteSpace(key)) KeyGuide.IsExpanded = true;
     }
 
     /// <summary>Scrolls to the YouTube key (from the player's "add a key" notice).</summary>
     public void FocusPlayback()
     {
-        KeyGuide.IsExpanded = !YouTubeVideoServiceKeyOk();
-        KeyBox.BringIntoView(new Rect(0, -160, 10, 420));
-        KeyBox.Focus();
+        AutoplaySwitch.BringIntoView(new Rect(0, -120, 10, 600));
     }
-
-    private bool YouTubeVideoServiceKeyOk() => Core.Video.YouTubeVideoService.IsPlausibleKey(_settings.GetSettings().Player.YouTubeApiKey);
 
     private void Key_Changed(object sender, RoutedEventArgs e)
     {

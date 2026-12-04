@@ -181,21 +181,52 @@ public class YouTubeVideoTests
             var first = await service.FindAsync(track);
             Assert.Equal("bbbbbbbbbbb", first.PlayOrder.First().Id);
             service.Choose(track, "ccccccccccc");
+            int requests = handler.Requests.Count;
 
             var again = new YouTubeVideoService(http, new NullLogger<YouTubeVideoService>(), () => Key, dir);
             var cached = await again.FindAsync(track);
             Assert.Equal("ccccccccccc", cached.PlayOrder.First().Id);
-            Assert.Single(handler.Requests);
+            Assert.Equal(requests, handler.Requests.Count); // served from the cache
+        }
+        finally { try { Directory.Delete(dir, true); } catch { } }
+    }
+
+    private const string ShazamAnswer = """
+        {"caption":"Stromae - Alors on danse (Official Video)","image":{"url":"https://i.ytimg.com/vi/VHoT4N43jK8/maxresdefault.jpg"},
+         "actions":[{"name":"video:youtube","type":"webview","uri":"https://youtu.be/VHoT4N43jK8?autoplay=1"}]}
+        """;
+
+    [Fact]
+    public void ParseShazam_ReadsTheVideoId_AndRejectsOtherLinks()
+    {
+        var v = YouTubeVideoService.ParseShazam(ShazamAnswer)!;
+        Assert.Equal("VHoT4N43jK8", v.Id);
+        Assert.Equal("Stromae - Alors on danse (Official Video)", v.Title);
+        Assert.Null(YouTubeVideoService.ParseShazam("""{"actions":[{"uri":"https://evil.example/VHoT4N43jK8"}]}"""));
+        Assert.Null(YouTubeVideoService.ParseShazam("{}"));
+    }
+
+    [Fact]
+    public async Task FindAsync_WithoutKey_UsesShazam()
+    {
+        var dir = Path.Combine(Path.GetTempPath(), "shazim-videos-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            var handler = new FakeHandler(r => r.RequestUri!.Host == "cdn.shazam.com" ? (HttpStatusCode.OK, ShazamAnswer) : (HttpStatusCode.Forbidden, ""));
+            var service = new YouTubeVideoService(new FakeHttpFactory(handler), new NullLogger<YouTubeVideoService>(), () => "", dir);
+            var lookup = await service.FindAsync(TestDb.Track("x:1", "Alors on danse", "Stromae"));
+            Assert.Equal("VHoT4N43jK8", Assert.Single(lookup.Candidates).Id);
+            Assert.All(handler.Requests, r => Assert.Equal("cdn.shazam.com", r.RequestUri!.Host)); // no key: Google is never called
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
     }
 
     [Fact]
-    public async Task FindAsync_WithoutKey_SaysSo()
+    public async Task FindAsync_NothingFound_SaysSo()
     {
         var service = new YouTubeVideoService(new FakeHttpFactory(new FakeHandler(_ => (HttpStatusCode.OK, "{}"))),
-            new NullLogger<YouTubeVideoService>(), () => "", Path.GetTempPath());
+            new NullLogger<YouTubeVideoService>(), () => "", Path.Combine(Path.GetTempPath(), "shazim-none-" + Guid.NewGuid().ToString("N")));
         var ex = await Assert.ThrowsAsync<YouTubeLookupException>(() => service.FindAsync(TestDb.Track("x:" + Guid.NewGuid())));
-        Assert.Equal(YouTubeProblem.NoKey, ex.Problem);
+        Assert.Equal(YouTubeProblem.None, ex.Problem);
     }
 }

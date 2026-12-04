@@ -176,6 +176,7 @@ public partial class MainWindow : Window
     public void ShowPlaybackSettings()
     {
         _player.IsExpanded = false;
+        CloseTrack();
         Navigate("settings");
         if (_views.TryGetValue("settings", out var v) && v is SettingsView sv)
             Dispatcher.BeginInvoke(sv.FocusPlayback, System.Windows.Threading.DispatcherPriority.Loaded);

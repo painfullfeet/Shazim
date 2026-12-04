@@ -49,7 +49,7 @@ Es kann auch das Mikrofon nutzen, um die Musik im Raum zu erkennen – oder beid
 | 🌊 **Lebendige Taste** | Die Hör-Taste reagiert auf die Musik, mit 5 Effekten: Aura, Puls, Wellen, Partikel und Neon. Dazu ein ASCII-Theme. |
 | 🎨 **Designs und Farben** | 4 Designs (*Nacht*, *Mitternacht* reines Schwarz für OLED, *Hell*, *Wie Windows*), 5 Akzentfarben oder deine eigene (Farbton + Hex-Code). |
 | 🎤 **Synchronisierte Songtexte** | Karaoke-Stil auf der Titelseite: Die gesungene Zeile leuchtet und scrollt von selbst, mit ±-Korrektur. Quelle: [LRCLIB](https://lrclib.net). |
-| ▶️ **Ganze Titel** *(neu in 3.0)* | Jeden Titel vollständig hören, mit Video, über den offiziellen YouTube-Player (kostenloser YouTube-Schlüssel, einmal in 5 Minuten erstellt). Ohne Schlüssel: der 30-s-Ausschnitt. |
+| ▶️ **Ganze Titel** *(neu in 3.0)* | Jeden Titel vollständig hören, mit Video, über den offiziellen YouTube-Player. Nichts einzurichten: Shazim findet das Video selbst. Überblenden, lückenlos, automatische Wiedergabe (∞), Tempo, Mausrad auf allen Reglern. |
 | 🔎 **Suche** *(neu in 3.0)* | Jeden Titel finden (iTunes-Katalog), ganz anhören und mit ❤ zur Bibliothek hinzufügen. |
 | 🎬 **Player unten** *(neu in 3.0)* | Auf jeder Seite: Video, Wiedergabe/Pause, Weiter, Zufall, Wiederholen, Warteschlange, Lautstärke und eine große Ansicht mit synchronisiertem Songtext neben dem Video. |
 | 🪟 **Kompaktes Widget** | Kleine, immer sichtbare Karte: Cover, Titel, Künstler, Auto Shazim, Shazim-Taste und die aktuelle Textzeile. |

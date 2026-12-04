@@ -123,11 +123,24 @@ public sealed class YouTubeHost : Border
         Run(string.Create(CultureInfo.InvariantCulture, $"load('{videoId}',{Math.Max(0, startSeconds):0.##},{Math.Clamp(volume, 0, 100)})"));
     }
 
-    public void Play() => Run("player&&player.playVideo()");
-    public void Pause() => Run("player&&player.pauseVideo()");
-    public void Stop() { _pending = null; Run("player&&player.stopVideo&&player.stopVideo()"); }
-    public void Seek(double seconds) => Run(string.Create(CultureInfo.InvariantCulture, $"player&&player.seekTo({Math.Max(0, seconds):0.##},true)"));
-    public void SetVolume(int volume) => Run($"player&&player.setVolume({Math.Clamp(volume, 0, 100)})");
+    /// <summary>
+    /// Starts <paramref name="videoId"/> in the second player and crossfades to it over
+    /// <paramref name="seconds"/> (a very short fade = gapless).
+    /// </summary>
+    public void Fade(string videoId, double seconds, int volume)
+    {
+        if (!YouTubeVideoService.IsVideoId(videoId)) { Failed?.Invoke(2); return; }
+        if (!_pageReady) { Load(videoId, 0, volume); return; }
+        Run(string.Create(CultureInfo.InvariantCulture, $"fade('{videoId}',{Math.Clamp(seconds, 0.1, 15):0.##},{Math.Clamp(volume, 0, 100)})"));
+    }
+
+    public void Play() => Run("play()");
+    public void Pause() => Run("pause()");
+    public void Stop() { _pending = null; Run("stopAll()"); }
+    public void Seek(double seconds) => Run(string.Create(CultureInfo.InvariantCulture, $"seek({Math.Max(0, seconds):0.##})"));
+    public void SetVolume(int volume) => Run($"vol({Math.Clamp(volume, 0, 100)})");
+    /// <summary>Playback speed, 0.5..2 (YouTube's own control).</summary>
+    public void SetRate(double rate) => Run(string.Create(CultureInfo.InvariantCulture, $"rate({Math.Clamp(rate, 0.5, 2):0.##})"));
 
     /// <summary>Dev tool: the current picture of the player (the WebView2 is not in WPF snapshots).</summary>
     public async Task CaptureAsync(Stream stream)
@@ -146,25 +159,57 @@ public sealed class YouTubeHost : Border
     private const string Page = """
         <!doctype html>
         <html><head><meta charset="utf-8"><meta name="referrer" content="strict-origin-when-cross-origin">
-        <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}#p{position:absolute;inset:0;width:100%;height:100%}</style></head>
-        <body><div id="p"></div>
+        <style>html,body{margin:0;height:100%;background:#000;overflow:hidden}
+        .w{position:absolute;inset:0;transition:opacity .7s ease}.w>*{width:100%;height:100%}</style></head>
+        <body><div class="w" id="w0"><div id="p0"></div></div><div class="w" id="w1" style="opacity:0"><div id="p1"></div></div>
         <script>
-        var player = null, ready = false, pending = null;
+        // Two players: the active one plays, the other takes over during a crossfade.
+        var P = [null, null], ok = [false, false], active = 0, timer = null, target = 50, speed = 1;
         function post(o) { window.chrome.webview.postMessage(JSON.stringify(o)); }
-        function onYouTubeIframeAPIReady() {
-          player = new YT.Player('p', {
+        function make(i) {
+          P[i] = new YT.Player('p' + i, {
             width: '100%', height: '100%',
             playerVars: { autoplay: 1, playsinline: 1, rel: 0, fs: 0, iv_load_policy: 3, disablekb: 1, origin: location.origin },
             events: {
-              onReady: function () { ready = true; post({ t: 'ready' }); },
-              onStateChange: function (e) { post({ t: 'state', s: e.data }); },
-              onError: function (e) { post({ t: 'error', c: e.data }); }
+              onReady: function () { ok[i] = true; if (ok[0] && ok[1]) post({ t: 'ready' }); },
+              onStateChange: function (e) {
+                if (e.data === 1 && speed !== 1) P[i].setPlaybackRate(speed);
+                if (i === active) post({ t: 'state', s: e.data });
+              },
+              onError: function (e) { if (i === active) post({ t: 'error', c: e.data }); }
             }
           });
         }
-        function load(id, start, vol) { player.setVolume(vol); player.unMute(); player.loadVideoById({ videoId: id, startSeconds: start }); }
+        function onYouTubeIframeAPIReady() { make(0); make(1); }
+        function show(i) {
+          var a = document.getElementById('w' + i).style, b = document.getElementById('w' + (1 - i)).style;
+          a.opacity = 1; a.pointerEvents = 'auto'; a.zIndex = 2; b.opacity = 0; b.pointerEvents = 'none'; b.zIndex = 1;
+        }
+        function endFade() { if (timer) { clearInterval(timer); timer = null; P[1 - active].stopVideo(); } }
+        function load(id, start, v) {
+          endFade(); target = v; P[1 - active].stopVideo();
+          P[active].setVolume(v); P[active].unMute(); P[active].loadVideoById({ videoId: id, startSeconds: start }); show(active);
+        }
+        function fade(id, secs, v) {
+          endFade(); target = v;
+          var from = active, to = 1 - active; active = to;
+          P[to].setVolume(0); P[to].unMute(); P[to].loadVideoById({ videoId: id, startSeconds: 0 }); show(to);
+          var t0 = Date.now(), ms = secs * 1000;
+          timer = setInterval(function () {
+            var k = Math.min(1, (Date.now() - t0) / ms);
+            P[to].setVolume(Math.round(target * k)); P[from].setVolume(Math.round(target * (1 - k)));
+            if (k >= 1) endFade();
+          }, 50);
+        }
+        function play() { P[active].playVideo(); }
+        function pause() { endFade(); P[active].pauseVideo(); }
+        function stopAll() { endFade(); if (P[0]) P[0].stopVideo(); if (P[1]) P[1].stopVideo(); }
+        function seek(s) { P[active].seekTo(s, true); }
+        function vol(v) { target = v; if (!timer) P[active].setVolume(v); }
+        function rate(r) { speed = r; P[0].setPlaybackRate(r); P[1].setPlaybackRate(r); }
         setInterval(function () {
-          if (ready && player && player.getCurrentTime) post({ t: 'time', p: player.getCurrentTime() || 0, d: player.getDuration() || 0 });
+          var p = P[active];
+          if (ok[active] && p && p.getCurrentTime) post({ t: 'time', p: p.getCurrentTime() || 0, d: p.getDuration() || 0 });
         }, 250);
         var s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api';
         s.onerror = function () { post({ t: 'error', c: -1 }); };

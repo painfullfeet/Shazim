@@ -57,9 +57,29 @@ public sealed class PreviewPlayer : ObservableObject, IDisposable
             value = Math.Clamp(value, 0, 1);
             if (!Set(ref _volume, value)) return;
             var stage = _volumeStage;
-            if (stage != null) stage.Volume = (float)(value * value); // perceptual curve: fine control at low levels
+            if (stage != null) stage.Volume = (float)Gain;
             _settings.GetSettings().General.PreviewVolume = value;
         }
+    }
+
+    /// <summary>
+    /// Loudness actually applied (0..1): an exponential curve by default (fine control at low
+    /// levels), or a straight line (setting).
+    /// </summary>
+    public double Gain => _settings.GetSettings().Player.ExponentialVolume ? _volume * _volume : _volume;
+
+    /// <summary>Re-applies the volume after the curve setting changed.</summary>
+    public void ReapplyVolume()
+    {
+        if (_volumeStage is { } stage) stage.Volume = (float)Gain;
+        OnPropertyChanged(nameof(Volume));
+    }
+
+    /// <summary>One mouse-wheel notch: up or down by the step chosen in the settings.</summary>
+    public void Nudge(int wheelDelta)
+    {
+        double step = _settings.GetSettings().Player.VolumeWheelStep;
+        Volume = Math.Round(Volume + Math.Sign(wheelDelta) * step, 3);
     }
 
     /// <summary>Saves the volume (called when the user lets go of the slider).</summary>
@@ -138,7 +158,7 @@ public sealed class PreviewPlayer : ObservableObject, IDisposable
         {
             // Network and COM work stay off the UI thread; WASAPI objects live on the thread pool (MTA).
             var reader = new MediaFoundationReader(url);
-            var stage = new VolumeSampleProvider(reader.ToSampleProvider()) { Volume = (float)(_volume * _volume) };
+            var stage = new VolumeSampleProvider(reader.ToSampleProvider()) { Volume = (float)Gain };
             _volumeStage = stage;
             var output = new WasapiOut(AudioClientShareMode.Shared, 200);
             output.Init(new SampleToWaveProvider(stage));

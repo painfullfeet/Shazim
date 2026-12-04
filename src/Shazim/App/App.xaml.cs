@@ -36,6 +36,7 @@ public partial class App : Application
     {
         base.OnStartup(e);
         Infrastructure.DevSnapshot.Start(Dispatcher);
+        Infrastructure.WheelSliders.Register();
 
         // The same exe is also the installer (Shazim-Setup*.exe / --setup) and the uninstaller (--uninstall).
         var setupMode = Setup.Installer.ModeFor(e.Args);

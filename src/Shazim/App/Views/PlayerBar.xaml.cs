@@ -29,6 +29,7 @@ public partial class PlayerBar : UserControl
         TopLine.MouseEnter += (_, _) => AnimateTopLine(6);
         TopLine.MouseLeave += (_, _) => AnimateTopLine(3);
         TopLine.SizeChanged += (_, _) => UpdateTime();
+        App.Current.Services.GetRequiredService<SettingsService>().Saved += (_, _) => Dispatcher.BeginInvoke(UpdateModes);
         UpdateAll();
     }
 
@@ -63,15 +64,36 @@ public partial class PlayerBar : UserControl
         LikeButton.IsChecked = _player.IsFavorite;
         YouTubeMark.Visibility = _player.IsVideo ? Visibility.Visible : Visibility.Collapsed;
         ShuffleButton.IsChecked = _player.Shuffle;
-        ShuffleButton.Foreground = (Brush)FindResource(_player.Shuffle ? "SignalBrush" : "MistBrush");
-        RepeatButton.Tag = IconView.Get(_player.Repeat == RepeatMode.One ? "IconRepeatOnce" : "IconRepeat");
-        RepeatButton.Foreground = (Brush)FindResource(_player.Repeat == RepeatMode.Off ? "MistBrush" : "SignalBrush");
-        RepeatButton.ToolTip = Loc.T(_player.Repeat switch { RepeatMode.All => "player.repeat_all", RepeatMode.One => "player.repeat_one", _ => "player.repeat_off" });
+        UpdateModes();
         ExpandButton.Tag = IconView.Get(_player.IsExpanded ? "IconCornersIn" : "IconCornersOut");
         ExpandButton.ToolTip = Loc.T(_player.IsExpanded ? "player.collapse" : "player.expand");
         UpdateButtons();
         UpdatePlayState();
         UpdateTime();
+    }
+
+    /// <summary>Shuffle, repeat, autoplay and speed, in the bar and in the queue panel.</summary>
+    private void UpdateModes()
+    {
+        Brush On(bool on) => (Brush)FindResource(on ? "SignalBrush" : "MistBrush");
+        string shuffleTip = Loc.T(_player.Shuffle ? "player.shuffle_off" : "player.shuffle_on");
+        string repeatTip = Loc.T(_player.Repeat switch { RepeatMode.All => "player.repeat_all", RepeatMode.One => "player.repeat_one", _ => "player.repeat_off" });
+        string autoTip = Loc.T(_player.Autoplay ? "player.autoplay_off" : "player.autoplay_on");
+        var repeatIcon = IconView.Get(_player.Repeat == RepeatMode.One ? "IconRepeatOnce" : "IconRepeat");
+        foreach (var (b, on, tip) in new[] { (ShuffleButton as Control, _player.Shuffle, shuffleTip), (QShuffle, _player.Shuffle, shuffleTip),
+                     (RepeatButton, _player.Repeat != RepeatMode.Off, repeatTip), (QRepeat, _player.Repeat != RepeatMode.Off, repeatTip),
+                     (AutoplayButton, _player.Autoplay, autoTip), (QAutoplay, _player.Autoplay, autoTip) })
+        {
+            b.Foreground = On(on);
+            b.ToolTip = tip;
+        }
+        RepeatButton.Tag = QRepeat.Tag = repeatIcon;
+
+        var p = App.Current.Services.GetRequiredService<SettingsService>().GetSettings().Player;
+        SpeedButton.Visibility = p.SpeedControl ? Visibility.Visible : Visibility.Collapsed;
+        SpeedButton.Content = _player.Speed.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) + "×";
+        SpeedButton.ToolTip = Loc.T(_player.IsVideo ? "player.speed_tip" : "player.speed_video_only");
+        SpeedButton.IsEnabled = _player.IsVideo;
     }
 
     private void UpdateButtons()
@@ -127,6 +149,8 @@ public partial class PlayerBar : UserControl
     private void FillQueue()
     {
         var upcoming = _player.Upcoming;
+        QueueCount.Text = Loc.F(upcoming.Count == 1 ? "player.items_one" : "player.items_many", upcoming.Count);
+        UpdateModes();
         QueueList.ItemsSource = upcoming;
         QueueEmpty.Visibility = upcoming.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         QueueList.Visibility = upcoming.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
@@ -137,9 +161,41 @@ public partial class PlayerBar : UserControl
     private void Play_Click(object sender, RoutedEventArgs e) => _player.TogglePlay();
     private void Next_Click(object sender, RoutedEventArgs e) => _player.Next();
     private void Prev_Click(object sender, RoutedEventArgs e) => _player.Previous();
-    private void Shuffle_Click(object sender, RoutedEventArgs e) => _player.Shuffle = !_player.Shuffle;
-    private void Repeat_Click(object sender, RoutedEventArgs e) =>
+    private void Shuffle_Click(object sender, RoutedEventArgs e) { _player.Shuffle = !_player.Shuffle; UpdateModes(); }
+    private void Repeat_Click(object sender, RoutedEventArgs e)
+    {
         _player.Repeat = _player.Repeat switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off };
+        UpdateModes();
+    }
+    private void Autoplay_Click(object sender, RoutedEventArgs e) { _player.Autoplay = !_player.Autoplay; UpdateModes(); }
+
+    private static readonly double[] Speeds = { 0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2 };
+
+    private void StepSpeed(int direction)
+    {
+        int i = Array.FindIndex(Speeds, s => s >= _player.Speed - 0.001);
+        if (i < 0) i = Array.IndexOf(Speeds, 1.0);
+        i = Math.Clamp(i + direction, 0, Speeds.Length - 1);
+        _player.SetSpeed(Speeds[i]);
+        UpdateModes();
+    }
+
+    /// <summary>Click: back to normal speed (or to 1.25× from normal). Wheel: step by step.</summary>
+    private void Speed_Click(object sender, RoutedEventArgs e) { _player.SetSpeed(Math.Abs(_player.Speed - 1) < 0.01 ? 1.25 : 1); UpdateModes(); }
+
+    private void Speed_Wheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        if (_player.IsVideo) StepSpeed(Math.Sign(e.Delta));
+    }
+
+    /// <summary>Wheel over the timeline: 5 seconds forward or back.</summary>
+    private void Timeline_Wheel(object sender, MouseWheelEventArgs e)
+    {
+        e.Handled = true;
+        if (_player.Duration > 0) _player.Seek((_player.Position + Math.Sign(e.Delta) * 5) / _player.Duration);
+    }
+
     private void Expand_Click(object sender, RoutedEventArgs e) => _player.IsExpanded = !_player.IsExpanded;
     private void Art_Click(object sender, MouseButtonEventArgs e) => _player.IsExpanded = true;
     private void Close_Click(object sender, RoutedEventArgs e) => _player.Stop();

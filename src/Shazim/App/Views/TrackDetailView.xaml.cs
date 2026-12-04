@@ -365,21 +365,37 @@ public partial class TrackDetailView : UserControl
 
     private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e) => UpdatePlayer();
 
+    private PlayerService Full => _full ??= Subscribe(App.Current.Services.GetRequiredService<PlayerService>());
+    private PlayerService? _full;
+
+    private PlayerService Subscribe(PlayerService p)
+    {
+        p.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(PlayerService.Current) or nameof(PlayerService.IsPlaying) or nameof(PlayerService.IsLoading) or nameof(PlayerService.Position))
+                Dispatcher.BeginInvoke(UpdatePlayer);
+        };
+        return p;
+    }
+
+    /// <summary>The big button plays the whole song in the bottom player (or pauses it).</summary>
     private void UpdatePlayer()
     {
-        bool mine = _track != null && _player.TrackId == _track.Id;
-        bool playing = mine && _player.IsPlaying;
-        PlayIcon.Data = IconView.Get(playing ? "IconStopFill" : "IconPlayFill");
-        PlayText.Text = playing ? Loc.T(_player.IsLoading ? "detail.loading" : "detail.stop_preview") : Loc.T("library.ecouter_l_extrait");
-        PreviewTrack.Visibility = playing ? Visibility.Visible : Visibility.Hidden;
-        PreviewBar.Width = PreviewTrack.Width * (playing ? _player.Progress : 0);
-        if (_track != null && _player.ErrorTrackId == _track.Id) StatusText.Text = Loc.T("detail.preview_unavailable");
-        else if (StatusText.Text == Loc.T("detail.preview_unavailable")) StatusText.Text = "";
+        var full = Full;
+        bool mine = _track != null && full.Current != null && full.Current.Id == _track.Id;
+        bool playing = mine && full.IsPlaying;
+        PlayIcon.Data = IconView.Get(playing ? "IconPauseFill" : "IconPlayFill");
+        PlayText.Text = playing ? Loc.T(full.IsLoading ? "detail.loading" : "player.pause") : Loc.T("library.play_full");
+        PreviewTrack.Visibility = mine ? Visibility.Visible : Visibility.Hidden;
+        PreviewBar.Width = PreviewTrack.Width * (mine && full.Duration > 0 ? Math.Clamp(full.Position / full.Duration, 0, 1) : 0);
+        if (StatusText.Text == Loc.T("detail.preview_unavailable")) StatusText.Text = "";
     }
 
     private void Play_Click(object sender, RoutedEventArgs e)
     {
-        if (_track != null) _player.Toggle(_track);
+        if (_track == null) return;
+        if (Full.Current?.Id == _track.Id) Full.TogglePlay();
+        else Full.PlayList(new[] { _track });
     }
 
     // ===== Actions =====

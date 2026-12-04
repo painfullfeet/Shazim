@@ -4,7 +4,8 @@
              xmlns:infra="clr-namespace:Shazim.App.Infrastructure">
     <Grid>
         <ToggleButton x:Name="Toggle" Style="{StaticResource IconButton}" Tag="{StaticResource IconSpeakerLow}"
-                      ToolTip="{infra:T volumebutton.volume_des_extraits}" AutomationProperties.Name="{infra:T volumebutton.volume_des_extraits}"/>
+                      ToolTip="{infra:T volumebutton.volume_des_extraits}" AutomationProperties.Name="{infra:T volumebutton.volume_des_extraits}"
+                      ToolTipService.ShowOnDisabled="True" ToolTipService.InitialShowDelay="200"/>
         <Popup x:Name="Panel" PlacementTarget="{Binding ElementName=Toggle}" Placement="Top" VerticalOffset="-6"
                HorizontalOffset="-90" AllowsTransparency="True" StaysOpen="False" PopupAnimation="Fade"
                IsOpen="{Binding IsChecked, ElementName=Toggle, Mode=TwoWay}">

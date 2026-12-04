@@ -38,12 +38,18 @@ public sealed class PlayerService : ObservableObject
     private string _notice = "";
     private VideoLookup? _lookup;
 
-    public PlayerService(PreviewPlayer preview, YouTubeVideoService videos, LibraryService library, SettingsService settings)
+    private readonly Core.Catalog.CatalogSearchService _catalog;
+    private (string TrackId, VideoLookup Lookup)? _prefetched;
+    private bool _prefetching;
+
+    public PlayerService(PreviewPlayer preview, YouTubeVideoService videos, LibraryService library, SettingsService settings,
+        Core.Catalog.CatalogSearchService catalog)
     {
         _preview = preview;
         _videos = videos;
         _library = library;
         _settings = settings;
+        _catalog = catalog;
         var p = settings.GetSettings().Player;
         _queue.Shuffle = p.Shuffle;
         _queue.Repeat = p.Repeat switch { "all" => RepeatMode.All, "one" => RepeatMode.One, _ => RepeatMode.Off };
@@ -125,6 +131,7 @@ public sealed class PlayerService : ObservableObject
             if (_mode != PlayerMode.Video) return;
             if (d > 0) Duration = d;
             Position = p;
+            MaybeTransition();
         };
         host.Failed += OnVideoFailed;
     }
@@ -177,12 +184,132 @@ public sealed class PlayerService : ObservableObject
         else StartTrack(_current);
     }
 
-    public void Next(bool auto = false)
+    public async void Next(bool auto = false)
     {
+        var p = _settings.GetSettings().Player;
+        // "Fade on skip": the Next button crossfades too, when the next video is already known.
+        if (!auto && p.FadeOnSkip && _mode == PlayerMode.Video && _isPlaying && PrefetchedNext() is { } ready)
+        {
+            Transition(ready, Math.Min(p.CrossfadeSeconds, 2.5));
+            return;
+        }
+        if (!_queue.HasNext && _queue.Repeat == RepeatMode.Off && p.Autoplay) await AddSimilarAsync();
         var next = _queue.Next(auto);
         if (next == null) { if (auto) { StopOutputs(); IsPlaying = false; Position = 0; } return; }
         StartTrack(next);
         OnPropertyChanged(nameof(Upcoming));
+    }
+
+    // ===== Autoplay (∞), crossfade, gapless =====
+
+    public bool Autoplay
+    {
+        get => _settings.GetSettings().Player.Autoplay;
+        set
+        {
+            var p = _settings.GetSettings().Player;
+            if (p.Autoplay == value) return;
+            p.Autoplay = value;
+            _settings.Save();
+            OnPropertyChanged();
+            if (value) _ = PrefetchNextAsync();
+        }
+    }
+
+    public double Speed => _settings.GetSettings().Player.Speed;
+
+    /// <summary>Playback speed of full songs (0.5..2).</summary>
+    public void SetSpeed(double speed)
+    {
+        speed = Math.Round(Math.Clamp(speed, 0.5, 2), 2);
+        _settings.GetSettings().Player.Speed = speed;
+        _settings.Save();
+        _host?.SetRate(speed);
+        OnPropertyChanged(nameof(Speed));
+    }
+
+    /// <summary>The list is about to end: add tracks of the same artist (iTunes), not already queued.</summary>
+    private async Task AddSimilarAsync()
+    {
+        if (_current is not { } seed) return;
+        try
+        {
+            var artist = TrackExtrasService.MainArtist(seed.Artist);
+            var found = await _catalog.SearchAsync(artist);
+            var known = new HashSet<string>(_queue.Items.Select(t => Key(t)));
+            var picks = found.Where(t => !known.Contains(Key(t))).OrderBy(_ => Random.Shared.Next()).Take(8).ToList();
+            foreach (var t in picks) _queue.Enqueue(t);
+            if (picks.Count > 0) { OnPropertyChanged(nameof(Upcoming)); OnPropertyChanged(nameof(HasNext)); }
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            Log.LogInformation("Autoplay: no similar tracks ({Message})", ex.Message);
+        }
+        static string Key(Track t) => (t.Artist + "\u0001" + TrackExtrasService.CleanTitle(t.Title)).ToLowerInvariant();
+    }
+
+    private Track? PeekNext() => _queue.Upcoming.FirstOrDefault() ?? (_queue.Repeat == RepeatMode.All && _queue.Count > 1 ? _queue.Items[0] : null);
+
+    private (Track Track, VideoLookup Lookup, VideoCandidate Video)? PrefetchedNext()
+    {
+        if (PeekNext() is not { } next || _prefetched is not { } pre || pre.TrackId != next.Id) return null;
+        return pre.Lookup.PlayOrder.FirstOrDefault() is { } v ? (next, pre.Lookup, v) : null;
+    }
+
+    /// <summary>Finds the next track's video ahead of time, so the crossfade can start on time.</summary>
+    private async Task PrefetchNextAsync()
+    {
+        if (_prefetching || _current == null) return;
+        _prefetching = true;
+        try
+        {
+            if (!_queue.HasNext && _queue.Repeat == RepeatMode.Off && Autoplay) await AddSimilarAsync();
+            if (PeekNext() is not { } next || _prefetched?.TrackId == next.Id) return;
+            var lookup = await _videos.FindAsync(next);
+            _prefetched = (next.Id, lookup);
+        }
+        catch (YouTubeLookupException) { }
+        finally { _prefetching = false; }
+    }
+
+    private void MaybeTransition()
+    {
+        if (_mode != PlayerMode.Video || !_isPlaying || _queue.Repeat == RepeatMode.One || _duration < 20) return;
+        var p = _settings.GetSettings().Player;
+        double lead = p.Crossfade ? p.CrossfadeSeconds : p.Gapless ? 0.35 : -1;
+        if (lead <= 0) return;
+        double remaining = (_duration - _position) / Math.Max(0.5, p.Speed);
+        if (remaining <= lead + 25 && _prefetched?.TrackId != PeekNext()?.Id) _ = PrefetchNextAsync();
+        if (remaining > lead) return;
+        if (PrefetchedNext() is { } ready) Transition(ready, Math.Max(0.2, Math.Min(lead, remaining)));
+    }
+
+    /// <summary>Moves to the next track while the current one fades out (both videos play for a moment).</summary>
+    private void Transition((Track Track, VideoLookup Lookup, VideoCandidate Video) next, double seconds)
+    {
+        if (_queue.Next(auto: false) is not { } t || t.Id != next.Track.Id) { StartTrack(_queue.Current); return; }
+        int generation = ++_generation;
+        _prefetched = null;
+        _lookup = next.Lookup;
+        _tries = next.Lookup.PlayOrder.ToList();
+        _tryIndex = 0;
+        Current = t;
+        Position = Duration = 0;
+        Notice = "";
+        Mode = PlayerMode.Video;
+        IsPlaying = true;
+        _host?.Fade(next.Video.Id, seconds, VideoVolume);
+        OnPropertyChanged(nameof(Candidates));
+        OnPropertyChanged(nameof(CurrentVideoId));
+        OnPropertyChanged(nameof(Upcoming));
+        OnPropertyChanged(nameof(HasNext));
+        _ = RefreshLikeAsync(t, generation);
+    }
+
+    private async Task RefreshLikeAsync(Track t, int generation)
+    {
+        if (await _library.FindSameAsync(t) is { } saved && generation == _generation) t.IsFavorite = saved.IsFavorite;
+        OnPropertyChanged(nameof(IsFavorite));
     }
 
     public void Previous()
@@ -213,7 +340,7 @@ public sealed class PlayerService : ObservableObject
 
     /// <summary>Volume shared with previews (0..1, perceptual curve).</summary>
     public void ApplyVolume() => _host?.SetVolume(VideoVolume);
-    private int VideoVolume => (int)Math.Round(_preview.Volume * _preview.Volume * 100);
+    private int VideoVolume => (int)Math.Round(_preview.Gain * 100);
 
     public void Stop()
     {
@@ -303,6 +430,7 @@ public sealed class PlayerService : ObservableObject
                     YouTubeProblem.NoKey => Loc.T("player.need_key"),
                     YouTubeProblem.BadKey => Loc.T("player.bad_key"),
                     YouTubeProblem.Quota => Loc.T("player.quota"),
+                    YouTubeProblem.None => Loc.T("player.no_video"),
                     _ => Loc.T("player.offline")
                 });
                 return;
@@ -344,7 +472,12 @@ public sealed class PlayerService : ObservableObject
         if (_mode != PlayerMode.Video) return;
         switch (state)
         {
-            case 1: IsLoading = false; IsPlaying = true; break;
+            case 1:
+                IsLoading = false;
+                IsPlaying = true;
+                if (Math.Abs(Speed - 1) > 0.01) _host?.SetRate(Speed);
+                _ = PrefetchNextAsync();
+                break;
             case 3: IsLoading = true; break;
             case 2: IsLoading = false; IsPlaying = false; break;
             case 0: Next(auto: true); break;

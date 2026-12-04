@@ -90,12 +90,78 @@ public sealed class YouTubeVideoService
         }
         catch (Exception ex) when (ex is IOException or JsonException) { }
 
-        var key = _apiKey()?.Trim();
-        if (!IsPlausibleKey(key)) throw new YouTubeLookupException(YouTubeProblem.NoKey, "No YouTube API key");
+        // 1. Shazam's public video service (no key): the official video, plus an "audio" variant.
+        var candidates = new List<VideoCandidate>();
+        string q = $"{Services.TrackExtrasService.MainArtist(track.Artist)} {Services.TrackExtrasService.CleanTitle(track.Title)}".Trim();
+        var shazam = await Task.WhenAll(ShazamVideoAsync(q, ct), ShazamVideoAsync(q + " audio", ct)).ConfigureAwait(false);
+        foreach (var v in shazam) if (v != null && candidates.All(c => c.Id != v.Id)) candidates.Add(v);
 
-        var lookup = new VideoLookup { Candidates = await SearchAsync(track, key!, ct).ConfigureAwait(false), FetchedUtc = DateTime.UtcNow };
-        if (lookup.Candidates.Count > 0) Save(track.Id, lookup);
+        // 2. With the user's own key (optional): more choices for "not the right video?".
+        var key = _apiKey()?.Trim();
+        YouTubeLookupException? apiProblem = null;
+        if (IsPlausibleKey(key))
+        {
+            try
+            {
+                foreach (var v in await SearchAsync(track, key!, ct).ConfigureAwait(false))
+                    if (candidates.All(c => c.Id != v.Id)) candidates.Add(v);
+            }
+            catch (YouTubeLookupException ex) { apiProblem = ex; }
+        }
+
+        if (candidates.Count == 0)
+            throw apiProblem ?? new YouTubeLookupException(_shazamReachable ? YouTubeProblem.None : YouTubeProblem.Offline, "No video found");
+        var lookup = new VideoLookup { Candidates = candidates, FetchedUtc = DateTime.UtcNow };
+        Save(track.Id, lookup);
         return Remember(track.Id, lookup);
+    }
+
+    private volatile bool _shazamReachable = true;
+
+    /// <summary>Asks Shazam's public video service (the one its own app uses) for the YouTube video of a search.</summary>
+    private async Task<VideoCandidate?> ShazamVideoAsync(string query, CancellationToken ct)
+    {
+        string country;
+        try { country = RegionInfo.CurrentRegion.TwoLetterISORegionName; } catch (ArgumentException) { country = "FR"; }
+        if (country.Length != 2 || !country.All(char.IsLetter)) country = "FR";
+        var url = $"https://cdn.shazam.com/video/v3/-/{country}/web/0/youtube/video?q={Uri.EscapeDataString(query)}";
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            timeout.CancelAfter(TimeSpan.FromSeconds(10));
+            using var r = await _http.CreateClient().GetAsync(url, timeout.Token).ConfigureAwait(false);
+            _shazamReachable = true;
+            if (!r.IsSuccessStatusCode) return null;
+            return ParseShazam(await r.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false));
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException && !ct.IsCancellationRequested)
+        {
+            _shazamReachable = false;
+            _logger.LogInformation("Shazam video service unavailable: {Message}", ex.Message);
+            return null;
+        }
+        catch (JsonException) { return null; }
+    }
+
+    private static readonly Regex YouTubeLink = new(@"^https://(?:youtu\.be/|(?:www\.|m\.)?youtube\.com/(?:watch\?v=|embed/))([A-Za-z0-9_-]{11})(?:[?&#].*)?$", RegexOptions.Compiled);
+
+    /// <summary>Reads Shazam's video answer: {"caption", "image":{"url"}, "actions":[{"uri":"https://youtu.be/ID"}]}. Untrusted.</summary>
+    public static VideoCandidate? ParseShazam(string json)
+    {
+        if (string.IsNullOrWhiteSpace(json) || json.Length > 200_000) return null;
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("actions", out var actions) || actions.ValueKind != JsonValueKind.Array) return null;
+        foreach (var a in actions.EnumerateArray())
+        {
+            if (a.ValueKind != JsonValueKind.Object || !a.TryGetProperty("uri", out var u) || u.ValueKind != JsonValueKind.String) continue;
+            var m = YouTubeLink.Match(u.GetString() ?? "");
+            if (!m.Success) continue;
+            string caption = root.TryGetProperty("caption", out var c) && c.ValueKind == JsonValueKind.String ? c.GetString() ?? "" : "";
+            string thumb = $"https://i.ytimg.com/vi/{m.Groups[1].Value}/mqdefault.jpg";
+            return new VideoCandidate { Id = m.Groups[1].Value, Title = caption, Channel = "YouTube", ThumbnailUrl = thumb };
+        }
+        return null;
     }
 
     /// <summary>Remembers the video the user picked for this track ("not the right video?").</summary>

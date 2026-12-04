@@ -140,7 +140,7 @@ public sealed class TrackExtrasService
     }
 
     /// <summary>"Daft Punk, Pharrell Williams &amp; Nile Rodgers" → "Daft Punk".</summary>
-    internal static string MainArtist(string artist)
+    public static string MainArtist(string artist)
     {
         foreach (var sep in new[] { " feat", " ft.", ",", " & ", " x ", " / " })
         {
@@ -151,7 +151,7 @@ public sealed class TrackExtrasService
     }
 
     /// <summary>"Levitating (feat. DaBaby)" → "Levitating".</summary>
-    internal static string CleanTitle(string title)
+    public static string CleanTitle(string title)
     {
         int i = title.IndexOfAny(new[] { '(', '[' });
         if (i > 0) title = title[..i];
