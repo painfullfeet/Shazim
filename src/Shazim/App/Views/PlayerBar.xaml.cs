@@ -1,0 +1,193 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Media.Animation;
+using Microsoft.Extensions.DependencyInjection;
+using Shazim.App.Infrastructure;
+using Shazim.App.Services;
+using Shazim.Core.Models;
+using Shazim.Core.Player;
+
+namespace Shazim.App.Views;
+
+/// <summary>The player bar at the bottom of the window, on every page.</summary>
+public partial class PlayerBar : UserControl
+{
+    private readonly PlayerService _player;
+    private bool _dragging;
+    private Storyboard? _loadingPulse;
+
+    public PlayerBar()
+    {
+        InitializeComponent();
+        _player = App.Current.Services.GetRequiredService<PlayerService>();
+        _player.PropertyChanged += OnPlayerChanged;
+        QueuePopup.Opened += (_, _) => { QueueButton.IsHitTestVisible = false; FillQueue(); };
+        QueuePopup.Closed += (_, _) => QueueButton.IsHitTestVisible = true;
+        TopLine.MouseEnter += (_, _) => AnimateTopLine(6);
+        TopLine.MouseLeave += (_, _) => AnimateTopLine(3);
+        TopLine.SizeChanged += (_, _) => UpdateTime();
+        UpdateAll();
+    }
+
+    /// <summary>Where MainWindow lays the video when the player is not expanded.</summary>
+    public FrameworkElement VideoArea => VideoSlot;
+
+    private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        switch (e.PropertyName)
+        {
+            case nameof(PlayerService.Position):
+            case nameof(PlayerService.Duration): UpdateTime(); break;
+            case nameof(PlayerService.IsPlaying):
+            case nameof(PlayerService.IsLoading): UpdatePlayState(); break;
+            case nameof(PlayerService.IsFavorite): LikeButton.IsChecked = _player.IsFavorite; break;
+            case nameof(PlayerService.Upcoming): if (QueuePopup.IsOpen) FillQueue(); UpdateButtons(); break;
+            default: UpdateAll(); break;
+        }
+    }
+
+    private void UpdateAll()
+    {
+        var t = _player.Current;
+        TitleText.Text = t?.DisplayTitle ?? "";
+        ArtistText.Text = t?.DisplayArtist ?? "";
+        ArtImage.Background = t is { HasArtwork: true }
+            ? new ImageBrush { ImageSource = (ImageSource?)new ArtworkConverter().Convert(t.AlbumArtUrl, typeof(ImageSource), "128", System.Globalization.CultureInfo.InvariantCulture), Stretch = Stretch.UniformToFill }
+            : null;
+        NoticeText.Text = _player.Notice;
+        NoticeText.Visibility = string.IsNullOrEmpty(_player.Notice) ? Visibility.Collapsed : Visibility.Visible;
+        NoticeText.ToolTip = string.IsNullOrEmpty(_player.Notice) ? null : _player.Notice + "\n" + Loc.T("player.notice_hint");
+        LikeButton.IsChecked = _player.IsFavorite;
+        YouTubeMark.Visibility = _player.IsVideo ? Visibility.Visible : Visibility.Collapsed;
+        ShuffleButton.IsChecked = _player.Shuffle;
+        ShuffleButton.Foreground = (Brush)FindResource(_player.Shuffle ? "SignalBrush" : "MistBrush");
+        RepeatButton.Tag = IconView.Get(_player.Repeat == RepeatMode.One ? "IconRepeatOnce" : "IconRepeat");
+        RepeatButton.Foreground = (Brush)FindResource(_player.Repeat == RepeatMode.Off ? "MistBrush" : "SignalBrush");
+        RepeatButton.ToolTip = Loc.T(_player.Repeat switch { RepeatMode.All => "player.repeat_all", RepeatMode.One => "player.repeat_one", _ => "player.repeat_off" });
+        ExpandButton.Tag = IconView.Get(_player.IsExpanded ? "IconCornersIn" : "IconCornersOut");
+        ExpandButton.ToolTip = Loc.T(_player.IsExpanded ? "player.collapse" : "player.expand");
+        UpdateButtons();
+        UpdatePlayState();
+        UpdateTime();
+    }
+
+    private void UpdateButtons()
+    {
+        NextButton.IsEnabled = _player.HasNext;
+        NextButton.Opacity = _player.HasNext ? 1 : 0.4;
+    }
+
+    private void UpdatePlayState()
+    {
+        PlayGlyph.Data = IconView.Get(_player.IsPlaying ? "IconPauseFill" : "IconPlayFill");
+        bool pulse = _player.IsLoading && !Shell.ReduceMotion;
+        if (pulse && _loadingPulse == null)
+        {
+            _loadingPulse = new Storyboard { RepeatBehavior = RepeatBehavior.Forever, AutoReverse = true };
+            var a = new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(600));
+            Storyboard.SetTarget(a, PlayGlyph);
+            Storyboard.SetTargetProperty(a, new PropertyPath(OpacityProperty));
+            _loadingPulse.Children.Add(a);
+            _loadingPulse.Begin(this, true);
+        }
+        else if (!pulse && _loadingPulse != null)
+        {
+            _loadingPulse.Stop(this);
+            _loadingPulse = null;
+            PlayGlyph.Opacity = 1;
+        }
+    }
+
+    private void UpdateTime()
+    {
+        double d = _player.Duration, p = Math.Min(_player.Position, d > 0 ? d : _player.Position);
+        PosText.Text = Clock(p);
+        DurText.Text = Clock(d);
+        double f = d > 0 ? Math.Clamp(p / d, 0, 1) : 0;
+        if (!_dragging) Timeline.Value = f;
+        TopFill.Width = TopLine.ActualWidth * f;
+    }
+
+    public static string Clock(double seconds)
+    {
+        if (!double.IsFinite(seconds) || seconds < 0) seconds = 0;
+        var t = TimeSpan.FromSeconds(Math.Floor(seconds));
+        return t.TotalHours >= 1 ? t.ToString(@"h\:mm\:ss") : $"{(int)t.TotalMinutes}:{t.Seconds:00}";
+    }
+
+    private void AnimateTopLine(double height)
+    {
+        if (Shell.ReduceMotion) { TopLine.Height = height; return; }
+        TopLine.BeginAnimation(HeightProperty, new DoubleAnimation(height, TimeSpan.FromMilliseconds(150)) { EasingFunction = new CubicEase() });
+    }
+
+    private void FillQueue()
+    {
+        var upcoming = _player.Upcoming;
+        QueueList.ItemsSource = upcoming;
+        QueueEmpty.Visibility = upcoming.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        QueueList.Visibility = upcoming.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    // ===== Events =====
+
+    private void Play_Click(object sender, RoutedEventArgs e) => _player.TogglePlay();
+    private void Next_Click(object sender, RoutedEventArgs e) => _player.Next();
+    private void Prev_Click(object sender, RoutedEventArgs e) => _player.Previous();
+    private void Shuffle_Click(object sender, RoutedEventArgs e) => _player.Shuffle = !_player.Shuffle;
+    private void Repeat_Click(object sender, RoutedEventArgs e) =>
+        _player.Repeat = _player.Repeat switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off };
+    private void Expand_Click(object sender, RoutedEventArgs e) => _player.IsExpanded = !_player.IsExpanded;
+    private void Art_Click(object sender, MouseButtonEventArgs e) => _player.IsExpanded = true;
+    private void Close_Click(object sender, RoutedEventArgs e) => _player.Stop();
+
+    private async void Like_Click(object sender, RoutedEventArgs e)
+    {
+        await _player.ToggleFavoriteAsync();
+        LikeButton.IsChecked = _player.IsFavorite;
+        if (_player.IsFavorite && !Shell.ReduceMotion) Pop(LikeButton);
+    }
+
+    /// <summary>The heart grows a little then settles back.</summary>
+    internal static void Pop(UIElement element)
+    {
+        var scale = new ScaleTransform(1, 1);
+        element.RenderTransformOrigin = new Point(0.5, 0.5);
+        element.RenderTransform = scale;
+        var a = new DoubleAnimation(1.35, 1, TimeSpan.FromMilliseconds(320)) { EasingFunction = new BackEase { Amplitude = 0.5, EasingMode = EasingMode.EaseOut } };
+        scale.BeginAnimation(ScaleTransform.ScaleXProperty, a);
+        scale.BeginAnimation(ScaleTransform.ScaleYProperty, a);
+    }
+
+    private void Notice_Click(object sender, MouseButtonEventArgs e)
+    {
+        // The notice usually means "add a YouTube key": go to the settings.
+        (Window.GetWindow(this) as MainWindow)?.Navigate("settings");
+    }
+
+    private void TopLine_MouseDown(object sender, MouseButtonEventArgs e)
+    {
+        if (TopLine.ActualWidth > 0) _player.Seek(e.GetPosition(TopLine).X / TopLine.ActualWidth);
+    }
+
+    private void Timeline_Down(object sender, MouseButtonEventArgs e) => _dragging = true;
+
+    private void Timeline_Up(object sender, MouseButtonEventArgs e)
+    {
+        _dragging = false;
+        // Let the slider move to the click point first.
+        Dispatcher.BeginInvoke(() => _player.Seek(Timeline.Value), System.Windows.Threading.DispatcherPriority.Input);
+    }
+
+    private void QueueList_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(QueueList, d) is ListBoxItem { DataContext: Track t })
+        {
+            QueueButton.IsChecked = false;
+            _player.JumpTo(t);
+        }
+    }
+}

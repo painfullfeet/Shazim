@@ -17,7 +17,7 @@ namespace Shazim.App.Views;
 public partial class LibraryView : UserControl, IRefreshable
 {
     private readonly LibraryService _library;
-    private readonly PreviewPlayer _player;
+    private readonly PlayerService _player;
     private readonly DispatcherTimer _searchDebounce;
     private List<TrackItem> _items = new();
     private bool _dirty = true;
@@ -26,7 +26,7 @@ public partial class LibraryView : UserControl, IRefreshable
     public LibraryView(IServiceProvider services)
     {
         _library = services.GetRequiredService<LibraryService>();
-        _player = services.GetRequiredService<PreviewPlayer>();
+        _player = services.GetRequiredService<PlayerService>();
         InitializeComponent();
 
         _searchDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
@@ -53,9 +53,13 @@ public partial class LibraryView : UserControl, IRefreshable
         var query = SearchBox.Text;
         var tracks = await _library.SearchAsync(query, CurrentSort);
         if (FavoritesOnly) tracks = tracks.Where(t => t.IsFavorite).ToList();
+        else if (FilterShazimed.IsChecked == true) tracks = tracks.Where(t => t.DetectionCount > 0).ToList();
+        else if (FilterLiked.IsChecked == true) tracks = tracks.Where(t => t.Source == Core.Catalog.CatalogSearchService.SourceName).ToList();
         if (version != _loadVersion) return; // a newer load started meanwhile
 
-        _items = tracks.Select(t => new TrackItem(t) { IsPlaying = _player.IsPlayingTrack(t.Id) }).ToList();
+        _items = tracks.Select(t => new TrackItem(t)).ToList();
+        foreach (var i in _items) i.SyncWith(_player);
+        PlayAllPanel.Visibility = _items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         TrackList.ItemsSource = _items;
         _dirty = false;
 
@@ -91,6 +95,12 @@ public partial class LibraryView : UserControl, IRefreshable
             EmptyTitle.Text = Loc.T("lib.no_fav_title");
             EmptyText.Text = Loc.T("lib.no_fav_text");
         }
+        else if (FilterLiked.IsChecked == true || FilterShazimed.IsChecked == true)
+        {
+            EmptyIcon.Data = IconView.Get(FilterLiked.IsChecked == true ? "IconMagnifyingGlass" : "IconWaveform");
+            EmptyTitle.Text = Loc.T("lib.no_filter_title");
+            EmptyText.Text = Loc.T(FilterLiked.IsChecked == true ? "lib.no_liked_text" : "lib.no_shazimed_text");
+        }
         else
         {
             EmptyIcon.Data = IconView.Get("IconMusicNotes");
@@ -102,8 +112,24 @@ public partial class LibraryView : UserControl, IRefreshable
 
     private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
     {
-        if (e.PropertyName is not (nameof(PreviewPlayer.IsPlaying) or nameof(PreviewPlayer.TrackId))) return;
-        foreach (var item in _items) item.IsPlaying = _player.IsPlayingTrack(item.Track.Id);
+        if (e.PropertyName is not (nameof(PlayerService.IsPlaying) or nameof(PlayerService.Current))) return;
+        foreach (var item in _items) item.SyncWith(_player);
+    }
+
+    private void PlayAll_Click(object sender, RoutedEventArgs e)
+    {
+        if (_items.Count == 0) return;
+        _player.Shuffle = false;
+        _player.PlayList(_items.Select(i => i.Track).ToList());
+    }
+
+    private void ShuffleAll_Click(object sender, RoutedEventArgs e) => _player.ShuffleAll(_items.Select(i => i.Track).ToList());
+
+    /// <summary>Plays the row in full, then the rest of the list as shown.</summary>
+    private void PlayFrom(TrackItem item)
+    {
+        if (item.IsCurrent) { _player.TogglePlay(); return; }
+        _player.PlayList(_items.Select(i => i.Track).ToList(), _items.IndexOf(item));
     }
 
     private void Search_TextChanged(object sender, TextChangedEventArgs e)
@@ -125,7 +151,7 @@ public partial class LibraryView : UserControl, IRefreshable
     private void Play_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;
-        if ((sender as FrameworkElement)?.Tag is TrackItem item) _player.Toggle(item.Track);
+        if ((sender as FrameworkElement)?.Tag is TrackItem item) PlayFrom(item);
     }
 
     private async void Favorite_Click(object sender, RoutedEventArgs e)
@@ -150,7 +176,7 @@ public partial class LibraryView : UserControl, IRefreshable
     {
         if (TrackList.SelectedItem is not TrackItem item) return;
         if (e.Key == Key.Enter) { Open(item); e.Handled = true; }
-        else if (e.Key == Key.Space) { _player.Toggle(item.Track); e.Handled = true; }
+        else if (e.Key == Key.Space) { PlayFrom(item); e.Handled = true; }
     }
 
     private void Open(TrackItem item) => (Window.GetWindow(this) as MainWindow)?.ShowTrack(item.Track);

@@ -63,8 +63,23 @@ public sealed class TrackItem : ObservableObject
 
     private bool _isPlaying;
     public bool IsPlaying { get => _isPlaying; set { if (Set(ref _isPlaying, value)) OnPropertyChanged(nameof(PlayIcon)); } }
-    public Geometry? PlayIcon => IconView.Get(_isPlaying ? "IconStopFill" : "IconPlayFill");
+    public Geometry? PlayIcon => IconView.Get(_isPlaying ? "IconPauseFill" : "IconPlayFill");
     public bool HasPreview => Track.HasPreview;
+
+    /// <summary>The bottom player is on this track (playing or paused).</summary>
+    private bool _isCurrent;
+    public bool IsCurrent { get => _isCurrent; set => Set(ref _isCurrent, value); }
+
+    public string DurationLabel => Track.DurationMs > 0 ? Views.PlayerBar.Clock(Track.DurationMs / 1000.0) : "";
+
+    /// <summary>Mirrors the bottom player's state on this row.</summary>
+    public void SyncWith(Services.PlayerService player)
+    {
+        IsCurrent = player.Current != null && (player.Current.Id == Track.Id ||
+            (string.Equals(player.Current.Artist, Track.Artist, StringComparison.OrdinalIgnoreCase) &&
+             string.Equals(player.Current.Title, Track.Title, StringComparison.OrdinalIgnoreCase)));
+        IsPlaying = IsCurrent && player.IsPlaying;
+    }
 
     public string LastHeardLabel => Track.LastDetectedAt is { } d ? Formats.Relative(d) : "";
 

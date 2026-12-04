@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Net;
 using System.Net.Http;
 using System.Windows;
@@ -243,6 +243,10 @@ public partial class App : Application
                 services.AddSingleton<Core.Lyrics.LyricsService>();
                 services.AddSingleton<Core.Services.TrackExtrasService>();
                 services.AddSingleton<NowPlayingService>();
+                services.AddSingleton<Core.Catalog.CatalogSearchService>();
+                services.AddSingleton(sp => new Core.Video.YouTubeVideoService(sp.GetRequiredService<IAppHttpClientFactory>(),
+                    sp.GetRequiredService<ILogger<Core.Video.YouTubeVideoService>>(), () => sp.GetRequiredService<SettingsService>().GetSettings().Player.YouTubeApiKey));
+                services.AddSingleton<PlayerService>();
                 services.AddSingleton<AutoShazamService>();
                 services.AddHostedService(sp => sp.GetRequiredService<AutoShazamService>());
             })

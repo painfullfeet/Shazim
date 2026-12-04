@@ -1,4 +1,4 @@
-using Microsoft.Extensions.Hosting;
+﻿using Microsoft.Extensions.Hosting;
 using Shazim.Core.Logging;
 using Shazim.Core.Models;
 using Shazim.Core.Recognition;
@@ -22,10 +22,16 @@ public sealed class AutoShazamService : BackgroundService
     private int _consecutiveErrors;
 
     private readonly PreviewPlayer _preview;
+    private readonly PlayerService _player;
 
-    public AutoShazamService(IdentificationService identification, SettingsService settings, PreviewPlayer preview, ILogger<AutoShazamService> logger)
+    public AutoShazamService(IdentificationService identification, SettingsService settings, PreviewPlayer preview, PlayerService player, ILogger<AutoShazamService> logger)
     {
         _preview = preview;
+        _player = player;
+        player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(PlayerService.IsPlaying) && player.IsPlaying) _cycleCts?.Cancel();
+        };
         // A preview starting mid-listen would be recognised: drop that listen and wait.
         preview.PropertyChanged += (_, e) =>
         {
@@ -91,7 +97,7 @@ public sealed class AutoShazamService : BackgroundService
             }
 
             // Previews played in Shazim are never picked up: pause while one is audible.
-            if (_preview.IsAudible(TimeSpan.FromSeconds(2)))
+            if (_preview.IsAudible(TimeSpan.FromSeconds(2)) || _player.IsAudible)
             {
                 SetStatus(AutoShazamState.Waiting, () => Loc.T("auto.paused_preview"));
                 try { await _wake.WaitAsync(TimeSpan.FromSeconds(1.5), stoppingToken); } catch (OperationCanceledException) { break; }

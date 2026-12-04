@@ -77,10 +77,47 @@ public sealed class PreviewPlayer : ObservableObject, IDisposable
     /// <summary>True while a preview plays, and for a few seconds after (its sound may still be in the buffer).</summary>
     public bool IsAudible(TimeSpan grace) => IsPlaying || IsLoading || DateTime.UtcNow - LastActiveUtc < grace;
 
+    /// <summary>Raised when a preview reaches its end by itself (not when stopped).</summary>
+    public event EventHandler? Finished;
+
+    /// <summary>True while the current preview is paused (it still counts as playing).</summary>
+    public bool IsPaused { get => _isPaused; private set => Set(ref _isPaused, value); }
+    private bool _isPaused;
+
+    public double PositionSeconds => _reader?.CurrentTime.TotalSeconds ?? 0;
+    public double DurationSeconds => _reader?.TotalTime.TotalSeconds ?? 0;
+
+    public void Pause()
+    {
+        if (_output == null || IsPaused) return;
+        try { _output.Pause(); IsPaused = true; LastActiveUtc = DateTime.UtcNow; } catch (Exception ex) { Log.LogError(ex, "Pause failed"); }
+    }
+
+    public void Resume()
+    {
+        if (_output == null || !IsPaused) return;
+        try { _output.Play(); IsPaused = false; } catch (Exception ex) { Log.LogError(ex, "Resume failed"); }
+    }
+
+    /// <summary>Moves to a point of the preview (0..1).</summary>
+    public void Seek(double fraction)
+    {
+        var reader = _reader;
+        if (reader == null) return;
+        try { reader.CurrentTime = TimeSpan.FromSeconds(reader.TotalTime.TotalSeconds * Math.Clamp(fraction, 0, 0.999)); }
+        catch (Exception ex) { Log.LogError(ex, "Seek failed"); }
+    }
+
     /// <summary>Plays the track's preview, or stops it if it is the one playing.</summary>
     public void Toggle(Track track)
     {
         if (IsPlayingTrack(track.Id)) { Stop(); return; }
+        Play(track);
+    }
+
+    /// <summary>Plays the track's preview from the start.</summary>
+    public void Play(Track track)
+    {
         Stop();
         if (!track.HasPreview) { ErrorTrackId = track.Id; return; }
 
@@ -108,7 +145,9 @@ public sealed class PreviewPlayer : ObservableObject, IDisposable
             output.PlaybackStopped += (_, e) => dispatcher.BeginInvoke(() =>
             {
                 if (e.Exception != null) Log.LogError(e.Exception, "Preview stopped with an error");
-                if (generation == _generation) Stop();
+                if (generation != _generation) return;
+                Stop();
+                if (e.Exception == null) Finished?.Invoke(this, EventArgs.Empty);
             });
             output.Play();
             Log.LogDebug("Preview playing ({Format}, state {State})", reader.WaveFormat.ToString(), output.PlaybackState.ToString());
@@ -153,6 +192,7 @@ public sealed class PreviewPlayer : ObservableObject, IDisposable
         _reader = null;
         IsPlaying = false;
         IsLoading = false;
+        IsPaused = false;
         Progress = 0;
         TrackId = null;
     }

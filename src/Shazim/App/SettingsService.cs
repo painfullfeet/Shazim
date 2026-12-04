@@ -1,4 +1,4 @@
-using System.IO;
+﻿using System.IO;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Shazim.Core.Interfaces;
@@ -18,6 +18,7 @@ public class AppSettings
     public UpdateSettings Updates { get; set; } = new();
     public WidgetSettings Widget { get; set; } = new();
     public LyricsSettings Lyrics { get; set; } = new();
+    public PlayerSettings Player { get; set; } = new();
 }
 
 public static class NotificationStyle
@@ -58,6 +59,17 @@ public class WidgetSettings
     /// <summary>0.55 (see-through) .. 1 (opaque).</summary>
     public double Opacity { get; set; } = 1;
     public bool ShowLyrics { get; set; } = true;
+}
+
+public class PlayerSettings
+{
+    /// <summary>The user's own YouTube Data API key (only sent to Google, to find the video of a track).</summary>
+    public string YouTubeApiKey { get; set; } = "";
+    public bool Shuffle { get; set; }
+    /// <summary>"off", "all" or "one".</summary>
+    public string Repeat { get; set; } = "off";
+    /// <summary>Last searches typed in the Search page, newest first.</summary>
+    public List<string> RecentSearches { get; set; } = new();
 }
 
 public class LyricsSettings
@@ -310,6 +322,10 @@ public class SettingsService
         s.Updates ??= new();
         s.Widget ??= new();
         s.Lyrics ??= new();
+        s.Player ??= new();
+        s.Player.YouTubeApiKey = (s.Player.YouTubeApiKey ?? "").Trim();
+        s.Player.RecentSearches = (s.Player.RecentSearches ?? new()).Where(q => !string.IsNullOrWhiteSpace(q)).Take(8).ToList();
+        if (s.Player.Repeat is not ("off" or "all" or "one")) s.Player.Repeat = "off";
         s.Updates.SkippedVersion ??= "";
         if (s.Notifications.Style is not (NotificationStyle.Popup or NotificationStyle.Windows or NotificationStyle.None)) s.Notifications.Style = NotificationStyle.Popup;
         s.Notifications.Enabled = s.Notifications.Style != NotificationStyle.None;

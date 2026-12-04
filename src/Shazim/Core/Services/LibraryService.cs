@@ -116,6 +116,36 @@ public class LibraryService
         OnChanged();
     }
 
+    /// <summary>The library's copy of a track: same id, or same artist and title (a search result already Shazimed).</summary>
+    public async Task<Track?> FindSameAsync(Track track)
+    {
+        if (await _repository.GetTrackByIdAsync(track.Id).ConfigureAwait(false) is { } byId) return byId;
+        string a = Fold(track.Artist), t = Fold(track.Title);
+        if (a.Length == 0 || t.Length == 0) return null;
+        var all = await _repository.GetAllTracksAsync().ConfigureAwait(false);
+        return all.FirstOrDefault(x => Fold(x.Artist) == a && Fold(x.Title) == t);
+    }
+
+    /// <summary>
+    /// Likes or unlikes a track from anywhere (search, player). Liking a track that is not in the
+    /// library adds it, as a favourite. Returns the library's copy (or the track itself when unliked and absent).
+    /// </summary>
+    public async Task<Track> LikeAsync(Track track, bool like)
+    {
+        var existing = await FindSameAsync(track).ConfigureAwait(false);
+        if (existing == null)
+        {
+            if (!like) { track.IsFavorite = false; return track; }
+            await _repository.UpsertTrackAsync(track).ConfigureAwait(false);
+            existing = track;
+            _logger.LogInformation("Track liked from search: {Artist} - {Title}", track.Artist, track.Title);
+        }
+        await _repository.SetFavoriteAsync(existing.Id, like).ConfigureAwait(false);
+        existing.IsFavorite = like;
+        OnChanged();
+        return existing;
+    }
+
     public async Task DeleteTrackAsync(string trackId)
     {
         await _repository.DeleteTrackAsync(trackId).ConfigureAwait(false);

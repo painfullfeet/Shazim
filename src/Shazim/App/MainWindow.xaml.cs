@@ -18,6 +18,7 @@ public partial class MainWindow : Window
     private readonly IServiceProvider _services;
     private readonly AutoShazamService _auto;
     private readonly SettingsService _settings;
+    private readonly PlayerService _player;
     private readonly Dictionary<string, UserControl> _views = new();
     private readonly Dictionary<RadioButton, string> _navKeys = new();
     private bool _collapsed;
@@ -28,10 +29,19 @@ public partial class MainWindow : Window
         _services = services;
         _auto = services.GetRequiredService<AutoShazamService>();
         _settings = services.GetRequiredService<SettingsService>();
+        _player = services.GetRequiredService<PlayerService>();
         InitializeComponent();
+        _player.Attach(Video);
+        _player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(PlayerService.HasTrack) or nameof(PlayerService.IsExpanded) or nameof(PlayerService.Mode)) UpdatePlayerLayout();
+        };
+        LayoutUpdated += (_, _) => PlaceVideo();
+        UpdatePlayerLayout();
 
         _navKeys[NavHome] = "mainwin.ecouter";
         _navKeys[NavLibrary] = "mainwin.bibliotheque";
+        _navKeys[NavSearch] = "mainwin.rechercher";
         _navKeys[NavStats] = "mainwin.statistiques";
         _navKeys[NavSettings] = "mainwin.reglages";
 
@@ -56,6 +66,7 @@ public partial class MainWindow : Window
             view = key switch
             {
                 "library" => new LibraryView(_services),
+                "search" => new SearchView(_services),
                 "stats" => new StatsView(_services),
                 "settings" => new SettingsView(_services),
                 _ => new HomeView(_services)
@@ -78,6 +89,7 @@ public partial class MainWindow : Window
         var nav = key switch
         {
             "library" => NavLibrary,
+            "search" => NavSearch,
             "stats" => NavStats,
             "settings" => NavSettings,
             _ => NavHome
@@ -88,7 +100,7 @@ public partial class MainWindow : Window
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (!IsInitialized) return;
-        var key = sender == NavLibrary ? "library" : sender == NavStats ? "stats" : sender == NavSettings ? "settings" : "home";
+        var key = sender == NavLibrary ? "library" : sender == NavSearch ? "search" : sender == NavStats ? "stats" : sender == NavSettings ? "settings" : "home";
         if (Host.Content != (_views.TryGetValue(key, out var v) ? v : null))
             Navigate(key);
     }
@@ -100,6 +112,19 @@ public partial class MainWindow : Window
             CloseTrack();
             e.Handled = true;
             return;
+        }
+        if (e.Key == Key.Escape && _player.IsExpanded)
+        {
+            _player.IsExpanded = false;
+            e.Handled = true;
+            return;
+        }
+        switch (e.Key)
+        {
+            case Key.MediaPlayPause: _player.TogglePlay(); e.Handled = true; return;
+            case Key.MediaNextTrack: _player.Next(); e.Handled = true; return;
+            case Key.MediaPreviousTrack: _player.Previous(); e.Handled = true; return;
+            case Key.MediaStop: _player.Pause(); e.Handled = true; return;
         }
         if (e.Key == Key.F11)
         {
@@ -118,8 +143,9 @@ public partial class MainWindow : Window
         {
             Key.D1 or Key.NumPad1 => "home",
             Key.D2 or Key.NumPad2 => "library",
-            Key.D3 or Key.NumPad3 => "stats",
-            Key.D4 or Key.NumPad4 => "settings",
+            Key.D3 or Key.NumPad3 => "search",
+            Key.D4 or Key.NumPad4 => "stats",
+            Key.D5 or Key.NumPad5 => "settings",
             _ => null
         };
         if (key != null)
@@ -142,6 +168,49 @@ public partial class MainWindow : Window
         SetSidebar(_collapsed, animate: false);
         UpdateAutoStatus();
         Navigate(current, animate: false);
+    }
+
+    // ===== Lecteur =====
+
+    private void UpdatePlayerLayout()
+    {
+        Bar.Visibility = _player.HasTrack ? Visibility.Visible : Visibility.Collapsed;
+        bool expanded = _player.IsExpanded;
+        if (expanded != (Expanded.Visibility == Visibility.Visible))
+        {
+            Expanded.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
+            if (expanded && !Shell.ReduceMotion)
+                Expanded.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)));
+        }
+        PlaceVideo();
+    }
+
+    private Rect _videoRect;
+
+    /// <summary>
+    /// The video is a native window drawn above WPF: lay it exactly over its slot, and hide it
+    /// whenever something must show on top (track sheet, update card) or nothing is playing.
+    /// </summary>
+    private void PlaceVideo()
+    {
+        FrameworkElement slot = _player.IsExpanded ? Expanded.VideoArea : Bar.VideoArea;
+        bool show = _player.IsVideo && slot.IsVisible && slot.ActualWidth > 4 &&
+                    DialogLayer.Visibility != Visibility.Visible && UpdateLayer.Visibility != Visibility.Visible &&
+                    WindowState != WindowState.Minimized;
+        if (show)
+        {
+            var r = slot.TransformToAncestor(VideoCanvas).TransformBounds(new Rect(slot.RenderSize));
+            if (r != _videoRect)
+            {
+                _videoRect = r;
+                Canvas.SetLeft(Video, Math.Round(r.X));
+                Canvas.SetTop(Video, Math.Round(r.Y));
+                Video.Width = Math.Max(16, Math.Round(r.Width));
+                Video.Height = Math.Max(9, Math.Round(r.Height));
+            }
+        }
+        var v = show ? Visibility.Visible : Visibility.Hidden;
+        if (Video.Visibility != v) Video.Visibility = v;
     }
 
     // ===== Barre latérale =====

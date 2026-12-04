@@ -2,6 +2,7 @@
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:infra="clr-namespace:Shazim.App.Infrastructure"
+        xmlns:views="clr-namespace:Shazim.App.Views"
         Title="Shazim" Width="1120" Height="740" MinWidth="820" MinHeight="600"
         WindowStartupLocation="CenterScreen"
         Background="{DynamicResource InkBrush}"
@@ -13,6 +14,11 @@
     </WindowChrome.WindowChrome>
 
     <Border x:Name="RootBorder">
+      <Grid x:Name="ShellGrid">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="*"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
         <Grid>
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="Auto"/>
@@ -53,6 +59,8 @@
                                      GroupName="nav" IsChecked="True" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.ecouter}"/>
                         <RadioButton x:Name="NavLibrary" Style="{StaticResource NavItem}" Tag="{StaticResource IconBooks}" Content="{infra:T mainwin.bibliotheque}"
                                      GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.bibliotheque}"/>
+                        <RadioButton x:Name="NavSearch" Style="{StaticResource NavItem}" Tag="{StaticResource IconMagnifyingGlass}" Content="{infra:T mainwin.rechercher}"
+                                     GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.rechercher}"/>
                         <RadioButton x:Name="NavStats" Style="{StaticResource NavItem}" Tag="{StaticResource IconChartBar}" Content="{infra:T mainwin.statistiques}"
                                      GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.statistiques}"/>
                         <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Tag="{StaticResource IconGearSix}" Content="{infra:T mainwin.reglages}"
@@ -127,6 +135,9 @@
                 <ContentControl x:Name="Host" Grid.Row="1" Focusable="False" RenderTransformOrigin="0.5,0.5">
                     <ContentControl.RenderTransform><TranslateTransform x:Name="HostShift"/></ContentControl.RenderTransform>
                 </ContentControl>
+
+                <!-- Player in big, over the current page -->
+                <views:ExpandedPlayerView x:Name="Expanded" Grid.Row="1" Visibility="Collapsed"/>
             </Grid>
 
             <!-- ===== Fiche morceau (pop-up) ===== -->
@@ -155,5 +166,14 @@
                 <ContentControl x:Name="UpdateHost" Focusable="False"/>
             </Grid>
         </Grid>
+
+        <!-- ===== Lecteur ===== -->
+        <views:PlayerBar x:Name="Bar" Grid.Row="1" Visibility="Collapsed"/>
+
+        <!-- The YouTube video (a native window): laid over the bar slot or the big view -->
+        <Canvas x:Name="VideoCanvas" Grid.RowSpan="2" ClipToBounds="True">
+            <views:YouTubeHost x:Name="Video" Width="16" Height="9" Visibility="Hidden"/>
+        </Canvas>
+      </Grid>
     </Border>
 </Window>

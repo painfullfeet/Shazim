@@ -10,10 +10,26 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <StackPanel Orientation="Horizontal" Margin="0,0,0,18">
-            <TextBlock Text="{infra:T mainwin.bibliotheque}" Style="{StaticResource PageTitle}"/>
-            <TextBlock x:Name="CountText" Style="{StaticResource MutedText}" FontSize="14" VerticalAlignment="Bottom" Margin="14,0,0,5"/>
-        </StackPanel>
+        <Grid Margin="0,0,8,18">
+            <StackPanel Orientation="Horizontal">
+                <TextBlock Text="{infra:T mainwin.bibliotheque}" Style="{StaticResource PageTitle}"/>
+                <TextBlock x:Name="CountText" Style="{StaticResource MutedText}" FontSize="14" VerticalAlignment="Bottom" Margin="14,0,0,5"/>
+            </StackPanel>
+            <StackPanel x:Name="PlayAllPanel" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <Button Style="{StaticResource PrimaryButton}" Click="PlayAll_Click" ToolTip="{infra:T library.play_all_tip}">
+                    <StackPanel Orientation="Horizontal">
+                        <infra:IconView Data="{StaticResource IconPlayFill}" Width="14" Height="14" Margin="0,0,8,0" Foreground="White"/>
+                        <TextBlock Text="{infra:T library.play_all}"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Click="ShuffleAll_Click" ToolTip="{infra:T library.shuffle_tip}">
+                    <StackPanel Orientation="Horizontal">
+                        <infra:IconView Data="{StaticResource IconShuffle}" Width="16" Height="16" Margin="0,0,8,0"/>
+                        <TextBlock Text="{infra:T library.shuffle}"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
 
         <!-- Barre d'outils -->
         <Grid Grid.Row="1" Margin="0,0,8,14" x:Name="Toolbar">
@@ -42,6 +58,10 @@
                             <TextBlock Text="{infra:T library.favoris}"/>
                         </StackPanel>
                     </RadioButton>
+                    <RadioButton x:Name="FilterShazimed" Style="{StaticResource SegmentItem}" Content="{infra:T library.shazimed}" GroupName="filter" Checked="Filter_Checked"
+                                 ToolTip="{infra:T library.shazimed_tip}"/>
+                    <RadioButton x:Name="FilterLiked" Style="{StaticResource SegmentItem}" Content="{infra:T library.liked}" GroupName="filter" Checked="Filter_Checked"
+                                 ToolTip="{infra:T library.liked_tip}"/>
                 </StackPanel>
             </Border>
 
@@ -86,9 +106,8 @@
                                 </Border.Background>
                             </Border>
                             <Button x:Name="PlayButton" Width="56" Height="56" Click="Play_Click" Tag="{Binding}" Cursor="Hand"
-                                    AutomationProperties.Name="{infra:T library.ecouter_l_extrait}"
-                                    ToolTip="{infra:T library.ecouter_l_extrait}" Opacity="0"
-                                    Visibility="{Binding HasPreview, Converter={StaticResource VisibleWhen}}">
+                                    AutomationProperties.Name="{infra:T library.play_full}"
+                                    ToolTip="{infra:T library.play_full}" Opacity="0">
                                 <Button.Template>
                                     <ControlTemplate TargetType="Button">
                                         <Border CornerRadius="8" Background="#99000000">
@@ -103,7 +122,11 @@
                         </Grid>
 
                         <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="14,0,12,0">
-                            <TextBlock Text="{Binding Title}" Style="{StaticResource BodyText}" FontWeight="SemiBold"/>
+                            <StackPanel Orientation="Horizontal">
+                                <infra:EqBars IsActive="{Binding IsPlaying}" Margin="0,0,8,2" VerticalAlignment="Center"
+                                              Visibility="{Binding IsCurrent, Converter={StaticResource VisibleWhen}}"/>
+                                <TextBlock x:Name="TitleText" Text="{Binding Title}" Style="{StaticResource BodyText}" FontWeight="SemiBold"/>
+                            </StackPanel>
                             <TextBlock Text="{Binding Artist}" Style="{StaticResource MutedText}" Margin="0,2,0,0"/>
                         </StackPanel>
                         <TextBlock Grid.Column="2" Text="{Binding Album}" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
@@ -119,8 +142,8 @@
                         <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
                             <Setter TargetName="PlayButton" Property="Opacity" Value="1"/>
                         </DataTrigger>
-                        <DataTrigger Binding="{Binding IsPlaying}" Value="True">
-                            <Setter TargetName="PlayButton" Property="Opacity" Value="1"/>
+                        <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                            <Setter TargetName="TitleText" Property="Foreground" Value="{DynamicResource WaveBrush}"/>
                         </DataTrigger>
                     </DataTemplate.Triggers>
                 </DataTemplate>

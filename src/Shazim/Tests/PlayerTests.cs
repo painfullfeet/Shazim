@@ -97,6 +97,33 @@ public class CatalogSearchTests
     }
 }
 
+public class LikeTests
+{
+    [Fact]
+    public async Task Like_AddsASearchResultAsFavourite_OrReusesTheShazimedCopy()
+    {
+        var (library, _, path) = TestDb.Create();
+        try
+        {
+            await library.AddTrackAsync(TestDb.Track("shazam:1", "Alors on danse", "Stromae"));
+
+            var fromSearch = TestDb.Track("itunes:9", "Alors on Danse", "STROMAE");
+            var liked = await library.LikeAsync(fromSearch, true);
+            Assert.Equal("shazam:1", liked.Id);
+            Assert.True(liked.IsFavorite);
+
+            var other = TestDb.Track("itunes:10", "Papaoutai", "Stromae");
+            Assert.Equal("itunes:10", (await library.LikeAsync(other, true)).Id);
+            Assert.Equal(2, (await library.GetFavoritesAsync()).Count);
+
+            await library.LikeAsync(other, false);
+            Assert.Single(await library.GetFavoritesAsync());
+            Assert.Equal(2, await library.GetTrackCountAsync()); // unliking keeps the track
+        }
+        finally { try { File.Delete(path); } catch { } }
+    }
+}
+
 public class YouTubeVideoTests
 {
     private const string Key = "AIzaSyA1234567890abcdefghijklmnopqrstuv";

@@ -1,0 +1,221 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media;
+using System.Windows.Threading;
+using Microsoft.Extensions.DependencyInjection;
+using Shazim.App.Infrastructure;
+using Shazim.App.Services;
+using Shazim.Core.Catalog;
+using Shazim.Core.Services;
+
+namespace Shazim.App.Views;
+
+/// <summary>Search any song (iTunes catalogue), play it in full, like it into the library.</summary>
+public partial class SearchView : UserControl, IRefreshable
+{
+    private readonly CatalogSearchService _catalog;
+    private readonly LibraryService _library;
+    private readonly PlayerService _player;
+    private readonly SettingsService _settings;
+    private readonly DispatcherTimer _debounce = new() { Interval = TimeSpan.FromMilliseconds(450) };
+    private List<TrackItem> _items = new();
+    private CancellationTokenSource? _cts;
+    private string _lastQuery = "";
+
+    public SearchView(IServiceProvider services)
+    {
+        _catalog = services.GetRequiredService<CatalogSearchService>();
+        _library = services.GetRequiredService<LibraryService>();
+        _player = services.GetRequiredService<PlayerService>();
+        _settings = services.GetRequiredService<SettingsService>();
+        InitializeComponent();
+
+        _debounce.Tick += async (_, _) => { _debounce.Stop(); await SearchAsync(QueryBox.Text, remember: false); };
+        _player.PropertyChanged += OnPlayerChanged;
+        _library.Changed += (_, _) => Dispatcher.BeginInvoke(SyncFavoritesAsync);
+        ShowStatus("IconMagnifyingGlass", Loc.T("search.start_title"), Loc.T("search.start_text"));
+        UpdateRecent();
+        Loaded += (_, _) => QueryBox.Focus();
+    }
+
+    public Task RefreshAsync()
+    {
+        Dispatcher.BeginInvoke(() => QueryBox.Focus(), DispatcherPriority.Input);
+        return Task.CompletedTask;
+    }
+
+    private void UpdateRecent()
+    {
+        var recent = _settings.GetSettings().Player.RecentSearches;
+        RecentList.ItemsSource = recent.ToList();
+        RecentPanel.Visibility = recent.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void Remember(string query)
+    {
+        var p = _settings.GetSettings().Player;
+        p.RecentSearches.RemoveAll(q => string.Equals(q, query, StringComparison.OrdinalIgnoreCase));
+        p.RecentSearches.Insert(0, query);
+        if (p.RecentSearches.Count > 8) p.RecentSearches.RemoveRange(8, p.RecentSearches.Count - 8);
+        _settings.Save();
+        UpdateRecent();
+    }
+
+    private async Task SearchAsync(string query, bool remember)
+    {
+        query = query.Trim();
+        if (query.Length < 2)
+        {
+            _cts?.Cancel();
+            _lastQuery = "";
+            ResultList.ItemsSource = _items = new();
+            ShowStatus("IconMagnifyingGlass", Loc.T("search.start_title"), Loc.T("search.start_text"));
+            return;
+        }
+        if (query == _lastQuery) { if (remember && _items.Count > 0) Remember(query); return; }
+
+        _cts?.Cancel();
+        var cts = _cts = new CancellationTokenSource();
+        _lastQuery = query;
+        if (_items.Count == 0) ShowStatus("IconMagnifyingGlass", Loc.T("search.searching"), "");
+        try
+        {
+            var tracks = await _catalog.SearchAsync(query, cts.Token);
+            if (cts.IsCancellationRequested) return;
+            var favorites = await _library.GetFavoritesAsync();
+            _items = tracks.Select(t => new TrackItem(t) { IsFavorite = IsLiked(t, favorites) }).ToList();
+            foreach (var i in _items) i.SyncWith(_player);
+            ResultList.ItemsSource = _items;
+            if (_items.Count == 0) ShowStatus("IconMagnifyingGlass", Loc.T("home.no_result"), Loc.F("lib.no_match", query));
+            else
+            {
+                StatusPanel.Visibility = Visibility.Collapsed;
+                ResultList.Visibility = Visibility.Visible;
+                if (remember) Remember(query);
+            }
+        }
+        catch (OperationCanceledException) when (cts.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            if (cts.IsCancellationRequested) return;
+            _lastQuery = "";
+            ShowStatus("IconGlobe", Loc.T("search.offline_title"), Loc.T("search.offline_text"));
+        }
+    }
+
+    private static bool IsLiked(Core.Models.Track t, List<Core.Models.Track> favorites) =>
+        favorites.Any(f => f.Id == t.Id ||
+            (string.Equals(f.Artist, t.Artist, StringComparison.OrdinalIgnoreCase) && string.Equals(f.Title, t.Title, StringComparison.OrdinalIgnoreCase)));
+
+    private async void SyncFavoritesAsync()
+    {
+        if (_items.Count == 0) return;
+        var favorites = await _library.GetFavoritesAsync();
+        foreach (var i in _items) i.IsFavorite = IsLiked(i.Track, favorites);
+    }
+
+    private void ShowStatus(string icon, string title, string text)
+    {
+        StatusIcon.Data = IconView.Get(icon);
+        StatusTitle.Text = title;
+        StatusText.Text = text;
+        StatusText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
+        StatusPanel.Visibility = Visibility.Visible;
+        ResultList.Visibility = Visibility.Collapsed;
+    }
+
+    private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(PlayerService.Current) or nameof(PlayerService.IsPlaying))) return;
+        foreach (var i in _items) i.SyncWith(_player);
+    }
+
+    // ===== Events =====
+
+    private void Query_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        ClearButton.Visibility = QueryBox.Text.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+        _debounce.Stop();
+        _debounce.Start();
+    }
+
+    private async void Query_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter)
+        {
+            _debounce.Stop();
+            e.Handled = true;
+            await SearchAsync(QueryBox.Text, remember: true);
+        }
+        else if (e.Key == Key.Down && _items.Count > 0)
+        {
+            ResultList.SelectedIndex = 0;
+            (ResultList.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem)?.Focus();
+            e.Handled = true;
+        }
+    }
+
+    private void Clear_Click(object sender, RoutedEventArgs e)
+    {
+        QueryBox.Clear();
+        QueryBox.Focus();
+    }
+
+    private async void Recent_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.Tag is not string q) return;
+        QueryBox.Text = q;
+        QueryBox.CaretIndex = q.Length;
+        _debounce.Stop();
+        await SearchAsync(q, remember: true);
+    }
+
+    /// <summary>A click on a row plays it in full, then the following results.</summary>
+    private void ResultList_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source) return;
+        for (var d = source; d != null && d != ResultList; d = VisualTreeHelper.GetParent(d))
+            if (d is ButtonBase) return;
+        if (ItemsControl.ContainerFromElement(ResultList, source) is ListBoxItem { DataContext: TrackItem item })
+            Play(item);
+    }
+
+    private void ResultList_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (ResultList.SelectedItem is TrackItem item && e.Key is Key.Enter or Key.Space) { Play(item); e.Handled = true; }
+    }
+
+    private void Play(TrackItem item)
+    {
+        if (item.IsCurrent) { _player.TogglePlay(); return; }
+        if (_lastQuery.Length > 0) Remember(_lastQuery);
+        _player.PlayList(_items.Select(i => i.Track).ToList(), _items.IndexOf(item));
+    }
+
+    private void Enqueue_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is TrackItem item) _player.Enqueue(item.Track);
+    }
+
+    private async void Like_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if ((sender as FrameworkElement)?.DataContext is not TrackItem item) return;
+        bool like = !item.IsFavorite;
+        item.IsFavorite = like;
+        try
+        {
+            var saved = await _library.LikeAsync(item.Track, like);
+            item.IsFavorite = saved.IsFavorite;
+        }
+        catch (Exception) { item.IsFavorite = !like; }
+        if (sender is ToggleButton tb)
+        {
+            tb.IsChecked = item.IsFavorite;
+            if (item.IsFavorite && !Shell.ReduceMotion) PlayerBar.Pop(tb);
+        }
+    }
+}

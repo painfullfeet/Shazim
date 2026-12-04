@@ -166,6 +166,37 @@
                 </StackPanel>
             </Border>
 
+            <!-- Lecture complète (YouTube) -->
+            <TextBlock Text="{infra:T settings.full_playback}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+            <Border Style="{StaticResource Panel}" Margin="0,0,0,22">
+                <StackPanel>
+                    <TextBlock Text="{infra:T settings.full_playback_hint}" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,6,0,12"/>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T settings.youtube_key}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="KeyStatus" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <PasswordBox x:Name="KeyBox" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" PasswordChanged="Key_Changed"
+                                     AutomationProperties.Name="{infra:T settings.youtube_key}"/>
+                    </Grid>
+                    <Expander x:Name="KeyGuide" Margin="0,4,0,6" Foreground="{DynamicResource PaperBrush}">
+                        <Expander.Header>
+                            <TextBlock Text="{infra:T settings.key_howto}" Style="{StaticResource RowLabel}"/>
+                        </Expander.Header>
+                        <StackPanel Margin="4,8,0,4">
+                            <TextBlock Text="{infra:T settings.key_step1}" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <TextBlock Text="{infra:T settings.key_step2}" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <TextBlock Text="{infra:T settings.key_step3}" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <TextBlock Text="{infra:T settings.key_step4}" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource PillButton}" Content="{infra:T settings.key_open_console}" Click="OpenConsole_Click"/>
+                            </StackPanel>
+                            <TextBlock Text="{infra:T settings.key_privacy}" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </Border>
+
             <!-- Auto Shazim -->
             <TextBlock Text="{infra:T mainwin.auto_shazim}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
             <Border Style="{StaticResource Panel}" Margin="0,0,0,22">

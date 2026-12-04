@@ -267,12 +267,39 @@ public partial class SettingsView : UserControl, IRefreshable
             StartMinimizedSwitch.IsEnabled = s.General.StartWithWindows;
             CloseToTraySwitch.IsChecked = s.General.CloseToTray;
             AutoUpdateSwitch.IsChecked = s.Updates.AutoCheck;
+            if (KeyBox.Password != s.Player.YouTubeApiKey) KeyBox.Password = s.Player.YouTubeApiKey;
+            UpdateKeyStatus(s.Player.YouTubeApiKey);
         }
         finally
         {
             _loading = false;
         }
     }
+
+    // ===== Lecture complète =====
+
+    private void UpdateKeyStatus(string key)
+    {
+        bool ok = Core.Video.YouTubeVideoService.IsPlausibleKey(key);
+        KeyStatus.Text = Loc.T(string.IsNullOrWhiteSpace(key) ? "settings.key_none" : ok ? "settings.key_ok" : "settings.key_bad");
+        KeyStatus.Foreground = (System.Windows.Media.Brush)FindResource(string.IsNullOrWhiteSpace(key) ? "MistBrush" : ok ? "WaveBrush" : "SignalBrush");
+        if (string.IsNullOrWhiteSpace(key) && KeyGuide.IsExpanded == false && !_loading) KeyGuide.IsExpanded = true;
+    }
+
+    private void Key_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading || !IsLoaded) return;
+        var key = KeyBox.Password.Trim();
+        UpdateKeyStatus(key);
+        var s = _settings.GetSettings();
+        if (s.Player.YouTubeApiKey == key) return;
+        s.Player.YouTubeApiKey = key;
+        _settings.Save();
+        if (Core.Video.YouTubeVideoService.IsPlausibleKey(key)) ShowSaved(Loc.T("settings.key_saved"));
+    }
+
+    private void OpenConsole_Click(object sender, RoutedEventArgs e) =>
+        Shell.Open("https://console.cloud.google.com/apis/library/youtube.googleapis.com");
 
     private string CurrentSource =>
         SourceMic.IsChecked == true ? AudioSource.Mic : SourceBoth.IsChecked == true ? AudioSource.Both : AudioSource.Pc;
