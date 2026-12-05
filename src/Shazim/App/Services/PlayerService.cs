@@ -46,6 +46,7 @@ public sealed class PlayerService : ObservableObject
     private readonly TrackExtrasService _deezer;
     private readonly LocalAudioEngine _engine = new();
     private readonly SuggestionService _suggestions;
+    private readonly YtDlpService _ytdlp;
     private Core.Local.LocalFile? _localFile;
     private DateTime _deezerStartUtc;
     private double _deezerElapsed;
@@ -53,7 +54,7 @@ public sealed class PlayerService : ObservableObject
 
     public PlayerService(PreviewPlayer preview, YouTubeVideoService videos, LibraryService library, SettingsService settings,
         Core.Catalog.CatalogSearchService catalog, Core.Local.LocalMusicLibrary local, TrackExtrasService deezer,
-        SuggestionService suggestions)
+        SuggestionService suggestions, YtDlpService ytdlp)
     {
         _preview = preview;
         _videos = videos;
@@ -63,6 +64,7 @@ public sealed class PlayerService : ObservableObject
         _local = local;
         _deezer = deezer;
         _suggestions = suggestions;
+        _ytdlp = ytdlp;
         var p = settings.GetSettings().Player;
         _queue.Shuffle = p.Shuffle;
         _queue.Repeat = p.Repeat switch { "all" => RepeatMode.All, "one" => RepeatMode.One, _ => RepeatMode.Off };
@@ -127,7 +129,7 @@ public sealed class PlayerService : ObservableObject
 
     /// <summary>Videos found for the current track (for "not the right video?").</summary>
     public IReadOnlyList<VideoCandidate> Candidates => _lookup?.Candidates ?? (IReadOnlyList<VideoCandidate>)Array.Empty<VideoCandidate>();
-    public string? CurrentVideoId => _mode == PlayerMode.Video && _tryIndex < _tries.Count ? _tries[_tryIndex].Id : null;
+    public string? CurrentVideoId => _mode == PlayerMode.Video && _tryIndex < _tries.Count ? _tries[_tryIndex].Id : _mode == PlayerMode.Local ? _streamVideoId : null;
 
     public bool IsExpanded { get => _isExpanded; set { if (Set(ref _isExpanded, value && _current != null)) OnPropertyChanged(nameof(ShowsWebPlayer)); } }
 
@@ -239,9 +241,9 @@ public sealed class PlayerService : ObservableObject
     public async void Next(bool auto = false)
     {
         var p = _settings.GetSettings().Player;
-        if (!auto && p.FadeOnSkip && _mode == PlayerMode.Local && _isPlaying && PeekNext() is { } n && FindLocal(n) is { } nf)
+        if (!auto && p.FadeOnSkip && _mode == PlayerMode.Local && _isPlaying && PeekNext() is { } n && EngineSourceFor(n) is { } src)
         {
-            TransitionLocal(n, nf, Math.Min(p.CrossfadeSeconds, 2));
+            TransitionEngine(n, src, Math.Min(p.CrossfadeSeconds, 2));
             return;
         }
         // "Fade on skip": the Next button crossfades too, when the next video is already known.
@@ -324,6 +326,8 @@ public sealed class PlayerService : ObservableObject
             if (PeekNext() is not { } next || _prefetched?.TrackId == next.Id) return;
             var lookup = await _videos.FindAsync(next);
             _prefetched = (next.Id, lookup);
+            // Ask the next song's audio address now, so it starts (or crossfades) without waiting.
+            if (UseStreams && FindLocal(next) == null && lookup.PlayOrder.FirstOrDefault() is { } v) _ytdlp.Prefetch(v.Id);
         }
         catch (YouTubeLookupException) { }
         finally { _prefetching = false; }
@@ -433,10 +437,17 @@ public sealed class PlayerService : ObservableObject
     }
 
     /// <summary>"Not the right video?": plays another candidate and remembers the choice.</summary>
-    public void ChooseVideo(VideoCandidate video)
+    public async void ChooseVideo(VideoCandidate video)
     {
         if (_current == null || _lookup == null) return;
         _videos.Choose(_current, video.Id);
+        if (_mode == PlayerMode.Local && _streamVideoId != null)
+        {
+            int g = ++_generation;
+            _engine.Stop();
+            IsLoading = true;
+            if (await PlayStreamAsync(_current, video.Id, g) || g != _generation) return;
+        }
         _tries = _lookup.PlayOrder.ToList();
         _tryIndex = 0;
         Mode = PlayerMode.Video;
@@ -502,6 +513,12 @@ public sealed class PlayerService : ObservableObject
                 OnPropertyChanged(nameof(Candidates));
                 _tries = lookup.PlayOrder.ToList();
                 _tryIndex = 0;
+                if (_tries.Count > 0 && UseStreams)
+                {
+                    // Audio only, in Shazim's engine (EQ, output device, real crossfade, no ads).
+                    if (await PlayStreamAsync(track, _tries[0].Id, generation)) return;
+                    if (generation != _generation) return;
+                }
                 if (_tries.Count > 0)
                 {
                     Mode = PlayerMode.Video;
@@ -581,6 +598,7 @@ public sealed class PlayerService : ObservableObject
             return false;
         }
         _localFile = file;
+        _streamVideoId = null;
         Mode = PlayerMode.Local;
         SourceLabel = file.Format;
         Duration = file.DurationMs / 1000.0;
@@ -608,33 +626,95 @@ public sealed class PlayerService : ObservableObject
         return Task.CompletedTask;
     }
 
+    // ===== Audio streams (yt-dlp) =====
+
+    private bool UseStreams => _settings.GetSettings().Player.UseYtDlp;
+    private string? _streamVideoId;
+
+    /// <summary>What the engine would play for <paramref name="t"/> right now: the user's file, or a stream already known.</summary>
+    private (string Source, double Gain, Core.Local.LocalFile? File, string? VideoId, VideoLookup? Lookup)? EngineSourceFor(Track t)
+    {
+        if (FindLocal(t) is { } f) return (f.Path, GainOf(f), f, null, null);
+        if (UseStreams && _prefetched is { } pre && pre.TrackId == t.Id && pre.Lookup.PlayOrder.FirstOrDefault() is { } v &&
+            _ytdlp.TryGetCached(v.Id, out var url))
+            return (url, 0, null, v.Id, pre.Lookup);
+        return null;
+    }
+
+    /// <summary>Plays a YouTube video's audio stream in the engine. False: not available (the video player is used).</summary>
+    private async Task<bool> PlayStreamAsync(Track track, string videoId, int generation)
+    {
+        if (!_ytdlp.IsInstalled) Notice = Loc.T("player.ytdlp_first");
+        var url = await _ytdlp.GetAudioUrlAsync(videoId);
+        if (generation != _generation) return false;
+        Notice = "";
+        if (url == null) return false;
+        try
+        {
+            if (!await _engine.StartAsync(url, 0, 0, () => generation == _generation)) return false;
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Audio stream failed, using the video player");
+            _ytdlp.Forget(videoId);
+            return false;
+        }
+        _localFile = null;
+        _streamVideoId = videoId;
+        Mode = PlayerMode.Local;
+        SourceLabel = "YouTube";
+        Duration = track.DurationMs > 0 ? track.DurationMs / 1000.0 : _engine.Duration;
+        IsLoading = false;
+        IsPlaying = true;
+        _previewClock.Start();
+        OnPropertyChanged(nameof(CurrentVideoId));
+        _ = PrefetchNextAsync();
+        return true;
+    }
+
     private void MaybeTransitionLocal()
     {
         var p = _settings.GetSettings().Player;
-        if (!_isPlaying || !p.Crossfade || _queue.Repeat == RepeatMode.One || _duration < 20) return;
+        if (!_isPlaying || _queue.Repeat == RepeatMode.One || _duration < 20) return;
         double remaining = _duration - _position;
-        if (remaining > p.CrossfadeSeconds) return;
-        if (PeekNext() is { } next && FindLocal(next) is { } file) TransitionLocal(next, file, Math.Max(0.3, remaining));
+        double lead = p.Crossfade ? p.CrossfadeSeconds : p.Gapless ? 0.25 : -1;
+        if (remaining <= lead + 25 && _prefetched?.TrackId != PeekNext()?.Id) _ = PrefetchNextAsync();
+        if (lead <= 0 || remaining > lead) return;
+        if (PeekNext() is { } next && EngineSourceFor(next) is { } src) TransitionEngine(next, src, Math.Max(0.2, remaining));
     }
 
-    /// <summary>Real crossfade between two files: both are mixed while one fades out and the other in.</summary>
-    private void TransitionLocal(Track next, Core.Local.LocalFile file, double seconds)
+    /// <summary>Real crossfade in the engine: both songs are mixed while one fades out and the other in.</summary>
+    private async void TransitionEngine(Track next, (string Source, double Gain, Core.Local.LocalFile? File, string? VideoId, VideoLookup? Lookup) src, double seconds)
     {
         if (_queue.Next(auto: false) is not { } t || t.Id != next.Id) { StartTrack(_queue.Current); return; }
         int generation = ++_generation;
-        try { _engine.Crossfade(file.Path, GainOf(file), seconds); }
-        catch (Exception ex) { Log.LogError(ex, "Crossfade failed"); StartTrack(t); return; }
-        _localFile = file;
+        _prefetched = null;
+        try
+        {
+            if (!await _engine.StartAsync(src.Source, src.Gain, seconds, () => generation == _generation)) return;
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Crossfade failed");
+            if (src.VideoId != null) _ytdlp.Forget(src.VideoId);
+            if (generation == _generation) StartTrack(t);
+            return;
+        }
+        _localFile = src.File;
+        _streamVideoId = src.VideoId;
+        if (src.Lookup != null) { _lookup = src.Lookup; _tries = src.Lookup.PlayOrder.ToList(); _tryIndex = 0; }
         Current = t;
-        SourceLabel = file.Format;
-        Duration = file.DurationMs / 1000.0;
+        SourceLabel = src.File?.Format ?? "YouTube";
+        Duration = src.File != null ? src.File.DurationMs / 1000.0 : t.DurationMs / 1000.0;
         Position = 0;
         Notice = "";
         IsPlaying = true;
+        OnPropertyChanged(nameof(Candidates));
+        OnPropertyChanged(nameof(CurrentVideoId));
         OnPropertyChanged(nameof(Upcoming));
         OnPropertyChanged(nameof(HasNext));
         _ = RefreshLikeAsync(t, generation);
-        MeasureLater(file);
+        if (src.File != null) MeasureLater(src.File);
     }
 
     private void OnVideoState(int state)

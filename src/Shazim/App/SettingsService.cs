@@ -90,6 +90,8 @@ public class PlayerSettings
 
     /// <summary>Where full songs come from when the user has no file for them: "youtube" or "deezer".</summary>
     public string Source { get; set; } = "youtube";
+    /// <summary>Full songs as audio streams through yt-dlp, in Shazim's own audio engine (EQ, output, crossfade, no ads).</summary>
+    public bool UseYtDlp { get; set; } = true;
     /// <summary>Play the user's own file first when one matches (best quality, all audio options).</summary>
     public bool UseLocalFiles { get; set; } = true;
     /// <summary>Folders searched for music files (empty: the Windows Music folder).</summary>

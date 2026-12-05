@@ -1,0 +1,262 @@
+using System.Diagnostics;
+using System.IO.Compression;
+using System.Security.Cryptography;
+using Shazim.Core.Interfaces;
+using Shazim.Core.Logging;
+
+namespace Shazim.Core.Video;
+
+/// <summary>
+/// yt-dlp (github.com/yt-dlp/yt-dlp, public domain) turns a YouTube video id into a direct audio
+/// stream address, so the song plays in Shazim's own audio engine (EQ, output device, crossfade).
+///
+/// Light on disk and fast:
+/// - downloaded once on first use (the "win" folder build: no unpacking to %TEMP% at each start),
+///   checked against the official SHA2-256SUMS, then updated at most once a week;
+/// - nothing is downloaded per song: only the stream address is asked (-g), the audio is streamed,
+///   and yt-dlp's own cache is off (--no-cache-dir, --no-config);
+/// - addresses are kept in memory until YouTube makes them expire, and the next song's is asked ahead.
+/// </summary>
+public sealed class YtDlpService
+{
+    private const string Releases = "https://github.com/yt-dlp/yt-dlp/releases/latest/download/";
+    private const string Asset = "yt-dlp_win.zip";
+    private static readonly TimeSpan UpdateEvery = TimeSpan.FromDays(7);
+
+    private readonly IAppHttpClientFactory _http;
+    private readonly ILogger<YtDlpService> _logger;
+    private readonly string _root;
+    private readonly SemaphoreSlim _installGate = new(1, 1);
+    private readonly SemaphoreSlim _runGate = new(2, 2);
+    private readonly Dictionary<string, (string Url, DateTime Expires)> _urls = new();
+    private readonly Dictionary<string, Task<string?>> _pending = new();
+
+    public YtDlpService(IAppHttpClientFactory http, ILogger<YtDlpService> logger)
+        : this(http, logger, Path.Combine(AppPaths.DataDirectory, "yt-dlp")) { }
+
+    public YtDlpService(IAppHttpClientFactory http, ILogger<YtDlpService> logger, string root)
+    {
+        _http = http;
+        _logger = logger;
+        _root = root;
+    }
+
+    private string AppDir => Path.Combine(_root, "app");
+    private string Exe => Path.Combine(AppDir, "yt-dlp.exe");
+    private string Stamp => Path.Combine(_root, "installed.txt");
+
+    public bool IsInstalled => File.Exists(Exe);
+
+    /// <summary>Size on disk (bytes), for the settings.</summary>
+    public long DiskBytes
+    {
+        get
+        {
+            try { return Directory.Exists(_root) ? new DirectoryInfo(_root).EnumerateFiles("*", SearchOption.AllDirectories).Sum(f => f.Length) : 0; }
+            catch (IOException) { return 0; }
+        }
+    }
+
+    /// <summary>Installs yt-dlp when missing, or refreshes it once a week (YouTube changes often).</summary>
+    public async Task<bool> EnsureAsync(CancellationToken ct = default)
+    {
+        if (IsInstalled && !UpdateDue()) return true;
+        await _installGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            if (IsInstalled && !UpdateDue()) return true;
+            try
+            {
+                await InstallAsync(ct).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is HttpRequestException or IOException or InvalidDataException or UnauthorizedAccessException or TaskCanceledException)
+            {
+                _logger.LogWarning("yt-dlp not installed/updated: {Message}", ex.Message);
+                if (IsInstalled) TouchStamp(); // keep the old one, try again next week
+            }
+            return IsInstalled;
+        }
+        finally { _installGate.Release(); }
+    }
+
+    private bool UpdateDue()
+    {
+        try { return !File.Exists(Stamp) || DateTime.UtcNow - File.GetLastWriteTimeUtc(Stamp) > UpdateEvery; }
+        catch (IOException) { return true; }
+    }
+
+    private void TouchStamp()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Stamp, DateTime.UtcNow.ToString("O"));
+    }
+
+    private async Task InstallAsync(CancellationToken ct)
+    {
+        var client = _http.CreateClient();
+        var sums = await client.GetStringAsync(Releases + "SHA2-256SUMS", ct).ConfigureAwait(false);
+        var expected = ExpectedHash(sums, Asset) ?? throw new InvalidDataException("yt-dlp checksum not found");
+
+        // Already the latest? (the stamp keeps the hash of the installed build)
+        var installedHash = Path.Combine(_root, "hash.txt");
+        if (IsInstalled && File.Exists(installedHash) && File.ReadAllText(installedHash).Trim() == expected) { TouchStamp(); return; }
+
+        Directory.CreateDirectory(_root);
+        var zip = Path.Combine(_root, "download.zip");
+        try
+        {
+            using (var response = await client.GetAsync(Releases + Asset, HttpCompletionOption.ResponseHeadersRead, ct).ConfigureAwait(false))
+            {
+                response.EnsureSuccessStatusCode();
+                await using var file = File.Create(zip);
+                await response.Content.CopyToAsync(file, ct).ConfigureAwait(false);
+            }
+            string actual;
+            await using (var f = File.OpenRead(zip)) actual = Convert.ToHexString(await SHA256.HashDataAsync(f, ct).ConfigureAwait(false)).ToLowerInvariant();
+            if (actual != expected) throw new InvalidDataException("yt-dlp download corrupted (checksum mismatch)");
+
+            var fresh = Path.Combine(_root, "app.new");
+            if (Directory.Exists(fresh)) Directory.Delete(fresh, true);
+            ZipFile.ExtractToDirectory(zip, fresh);
+            if (!File.Exists(Path.Combine(fresh, "yt-dlp.exe"))) throw new InvalidDataException("yt-dlp.exe missing from the archive");
+
+            var old = Path.Combine(_root, "app.old");
+            if (Directory.Exists(old)) Directory.Delete(old, true);
+            if (Directory.Exists(AppDir)) Directory.Move(AppDir, old);
+            Directory.Move(fresh, AppDir);
+            try { Directory.Delete(old, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            File.WriteAllText(installedHash, expected);
+            TouchStamp();
+            _logger.LogInformation("yt-dlp installed ({Hash})", expected[..12]);
+        }
+        finally
+        {
+            try { File.Delete(zip); } catch (IOException) { }
+        }
+    }
+
+    /// <summary>The hash for <paramref name="asset"/> in a SHA2-256SUMS file. Public for tests.</summary>
+    public static string? ExpectedHash(string sums, string asset)
+    {
+        foreach (var line in sums.Split('\n'))
+        {
+            var parts = line.Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
+            if (parts.Length == 2 && parts[1].Trim().TrimStart('*') == asset && parts[0].Length == 64) return parts[0].ToLowerInvariant();
+        }
+        return null;
+    }
+
+    /// <summary>
+    /// Direct audio address (AAC/M4A, readable by Windows) for a video, or null. Two requests for the
+    /// same video share one yt-dlp run; known addresses are answered at once.
+    /// </summary>
+    public Task<string?> GetAudioUrlAsync(string videoId, CancellationToken ct = default)
+    {
+        if (!YouTubeVideoService.IsVideoId(videoId)) return Task.FromResult<string?>(null);
+        lock (_urls)
+        {
+            if (_urls.TryGetValue(videoId, out var known) && known.Expires > DateTime.UtcNow) return Task.FromResult<string?>(known.Url);
+            if (_pending.TryGetValue(videoId, out var running)) return running;
+            // Shared by every caller, so one caller giving up does not cancel the others.
+            var task = ResolveAsync(videoId, CancellationToken.None);
+            if (!task.IsCompleted) _pending[videoId] = task;
+            return ct.CanBeCanceled ? task.WaitAsync(ct).ContinueWith(t => t.IsCompletedSuccessfully ? t.Result : null, TaskScheduler.Default) : task;
+        }
+    }
+
+    /// <summary>An address already known and still valid (no wait).</summary>
+    public bool TryGetCached(string videoId, out string url)
+    {
+        lock (_urls)
+        {
+            if (_urls.TryGetValue(videoId, out var k) && k.Expires > DateTime.UtcNow) { url = k.Url; return true; }
+        }
+        url = "";
+        return false;
+    }
+
+    /// <summary>Asks the next song's address ahead of time (no wait).</summary>
+    public void Prefetch(string videoId) => _ = GetAudioUrlAsync(videoId);
+
+    private async Task<string?> ResolveAsync(string videoId, CancellationToken ct)
+    {
+        try
+        {
+            if (!await EnsureAsync(ct).ConfigureAwait(false)) return null;
+            await _runGate.WaitAsync(ct).ConfigureAwait(false);
+            try
+            {
+                var url = await RunAsync(videoId, ct).ConfigureAwait(false);
+                if (url != null) lock (_urls) _urls[videoId] = (url, ExpiresAt(url));
+                return url;
+            }
+            finally { _runGate.Release(); }
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            _logger.LogInformation("yt-dlp: no stream for {Id} ({Message})", videoId, ex.Message);
+            return null;
+        }
+        finally
+        {
+            lock (_urls) _pending.Remove(videoId);
+        }
+    }
+
+    private async Task<string?> RunAsync(string videoId, CancellationToken ct)
+    {
+        var psi = new ProcessStartInfo(Exe)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            WorkingDirectory = AppDir,
+        };
+        foreach (var a in Args(videoId)) psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi) ?? throw new InvalidOperationException("yt-dlp did not start");
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        try
+        {
+            var stdout = p.StandardOutput.ReadToEndAsync(timeout.Token);
+            var stderr = p.StandardError.ReadToEndAsync(timeout.Token);
+            await p.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
+            var url = ParseUrl(await stdout.ConfigureAwait(false));
+            if (url == null) _logger.LogInformation("yt-dlp {Id}: {Error}", videoId, Trim(await stderr.ConfigureAwait(false)));
+            return url;
+        }
+        catch (OperationCanceledException)
+        {
+            try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
+            throw;
+        }
+    }
+
+    /// <summary>Command line: AAC audio (Windows plays it natively), only the address, no cache, no config files.</summary>
+    public static IReadOnlyList<string> Args(string videoId) => new[]
+    {
+        "-f", "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/140/18",
+        "-g", "--no-playlist", "--no-cache-dir", "--no-config", "--no-warnings", "--no-progress",
+        "--socket-timeout", "10", "--",
+        "https://www.youtube.com/watch?v=" + videoId,
+    };
+
+    /// <summary>First https line of yt-dlp's answer. Public for tests.</summary>
+    public static string? ParseUrl(string output) =>
+        output.Split('\n').Select(l => l.Trim()).FirstOrDefault(l => l.StartsWith("https://", StringComparison.Ordinal) && Uri.IsWellFormedUriString(l, UriKind.Absolute));
+
+    /// <summary>When YouTube's address stops working ("expire=" in seconds), minus a safety margin. Public for tests.</summary>
+    public static DateTime ExpiresAt(string url)
+    {
+        var m = System.Text.RegularExpressions.Regex.Match(url, @"[?&/]expire[=/](\d{9,11})");
+        if (m.Success && long.TryParse(m.Groups[1].Value, out var s))
+            return DateTimeOffset.FromUnixTimeSeconds(s).UtcDateTime - TimeSpan.FromMinutes(15);
+        return DateTime.UtcNow + TimeSpan.FromHours(1);
+    }
+
+    /// <summary>Forgets an address that stopped working.</summary>
+    public void Forget(string videoId) { lock (_urls) _urls.Remove(videoId); }
+
+    private static string Trim(string s) => s.Length > 300 ? s[..300] : s.Trim();
+}

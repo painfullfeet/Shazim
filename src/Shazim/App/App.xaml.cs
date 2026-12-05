@@ -173,6 +173,22 @@ public partial class App : Application
         _logger.LogInformation("Shazim started");
         _ = CheckUpdatesLaterAsync();
         _ = ScanMusicAsync(TimeSpan.FromSeconds(12));
+        _ = PrepareYtDlpAsync();
+    }
+
+    /// <summary>Gets yt-dlp ready in the background (first start, then weekly), so the first song does not wait.</summary>
+    private async Task PrepareYtDlpAsync()
+    {
+        try
+        {
+            if (!Services.GetRequiredService<SettingsService>().GetSettings().Player.UseYtDlp) return;
+            await Task.Delay(TimeSpan.FromSeconds(15));
+            await Services.GetRequiredService<Core.Video.YtDlpService>().EnsureAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("yt-dlp not prepared: {Message}", ex.Message);
+        }
     }
 
     /// <summary>Indexes the user's music folders in the background (only new or changed files are read).</summary>
@@ -268,6 +284,7 @@ public partial class App : Application
                 services.AddSingleton<NowPlayingService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
                 services.AddSingleton<SuggestionService>();
+                services.AddSingleton<Core.Video.YtDlpService>();
                 services.AddSingleton(sp => new Core.Video.YouTubeVideoService(sp.GetRequiredService<IAppHttpClientFactory>(),
                     sp.GetRequiredService<ILogger<Core.Video.YouTubeVideoService>>(), () => sp.GetRequiredService<SettingsService>().GetSettings().Player.YouTubeApiKey));
                 services.AddSingleton<Core.Local.LocalMusicLibrary>();

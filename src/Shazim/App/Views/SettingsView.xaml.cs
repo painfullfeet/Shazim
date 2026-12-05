@@ -313,6 +313,8 @@ public partial class SettingsView : UserControl, IRefreshable
         SourceYouTube.IsChecked = pl.Source != "deezer";
         SourceDeezer.IsChecked = pl.Source == "deezer";
         LocalSwitch.IsChecked = pl.UseLocalFiles;
+        YtDlpSwitch.IsChecked = pl.UseYtDlp;
+        UpdateYtDlpStatus();
         NormalizeSwitch.IsChecked = pl.Normalize;
         Select(PlayOutputCombo, pl.OutputDevice);
         Select(EqCombo, pl.Equalizer);
@@ -322,6 +324,19 @@ public partial class SettingsView : UserControl, IRefreshable
         FoldersRow.Opacity = pl.UseLocalFiles ? 1 : 0.5;
         UpdateLocalCount();
         UpdateGuide();
+    }
+
+    private void UpdateYtDlpStatus()
+    {
+        var y = App.Current.Services.GetRequiredService<Core.Video.YtDlpService>();
+        YtDlpStatus.Text = y.IsInstalled ? Loc.F("settings.ytdlp_ready", Math.Max(1, y.DiskBytes / (1024 * 1024))) : Loc.T("settings.ytdlp_not_yet");
+    }
+
+    private async Task PrepareYtDlpNowAsync()
+    {
+        YtDlpStatus.Text = Loc.T("settings.ytdlp_downloading");
+        await App.Current.Services.GetRequiredService<Core.Video.YtDlpService>().EnsureAsync();
+        UpdateYtDlpStatus();
     }
 
     private static void Select(ComboBox combo, string tag) =>
@@ -403,6 +418,9 @@ public partial class SettingsView : UserControl, IRefreshable
         if (WheelStepCombo.SelectedItem is ComboBoxItem { Tag: string step })
             pl.VolumeWheelStep = double.Parse(step, System.Globalization.CultureInfo.InvariantCulture);
         bool localWasOn = pl.UseLocalFiles;
+        bool ytWasOn = pl.UseYtDlp;
+        pl.UseYtDlp = YtDlpSwitch.IsChecked == true;
+        if (pl.UseYtDlp && !ytWasOn) _ = PrepareYtDlpNowAsync();
         pl.Source = "youtube"; // no sign-in needed: YouTube plays full songs
         pl.UseLocalFiles = LocalSwitch.IsChecked == true;
         pl.Normalize = NormalizeSwitch.IsChecked == true;

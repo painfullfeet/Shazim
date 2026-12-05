@@ -199,6 +199,13 @@
                         </Border>
                     </Grid>
 
+                    <ToggleButton x:Name="YtDlpSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.ytdlp}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.ytdlp_hint}" Style="{StaticResource RowHint}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"/>
+                            <TextBlock x:Name="YtDlpStatus" Style="{StaticResource RowHint}" Foreground="{DynamicResource WaveBrush}"/>
+                        </StackPanel>
+                    </ToggleButton>
                     <ToggleButton x:Name="LocalSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
                         <StackPanel>
                             <TextBlock Text="{infra:T settings.local_files}" Style="{StaticResource RowLabel}"/>

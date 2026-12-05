@@ -100,6 +100,30 @@ public sealed class LocalAudioEngine : IDisposable
         _output?.Play();
     }
 
+    /// <summary>
+    /// Same as <see cref="Play"/> / <see cref="Crossfade"/>, but opens the source (a file or a web
+    /// stream address) off the UI thread. Returns false when <paramref name="stillWanted"/> says the
+    /// user moved on meanwhile (nothing changes then).
+    /// </summary>
+    public async Task<bool> StartAsync(string source, double gainDb, double crossfadeSeconds, Func<bool> stillWanted)
+    {
+        double fade = crossfadeSeconds > 0 && _current != null ? crossfadeSeconds : 0.05;
+        var v = await Task.Run(() => Open(source, gainDb, fade));
+        if (!stillWanted()) { v.Dispose(); return false; }
+        if (crossfadeSeconds > 0 && _current != null)
+        {
+            if (_leaving != null) { _mixer.RemoveMixerInput(_leaving); _leaving.Dispose(); }
+            _leaving = _current;
+            _leaving.FadeOut(crossfadeSeconds);
+        }
+        else RemoveAll();
+        _current = v;
+        _mixer.AddMixerInput(v);
+        EnsureOutput();
+        _output?.Play();
+        return true;
+    }
+
     public void Pause() { try { _output?.Pause(); } catch (Exception ex) { Log.LogError(ex, "Pause failed"); } }
     public void Resume() { try { EnsureOutput(); _output?.Play(); } catch (Exception ex) { Log.LogError(ex, "Resume failed"); } }
     public void Seek(double seconds) => _current?.Seek(seconds);
