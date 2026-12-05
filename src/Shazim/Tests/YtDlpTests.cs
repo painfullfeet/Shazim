@@ -31,11 +31,29 @@ public class YtDlpTests
     [Fact]
     public void Args_AskOnlyForTheAddressWithoutCache()
     {
-        var args = YtDlpService.Args("OPf0YbXqDm0");
-        Assert.Contains("-g", args);
+        var args = YtDlpService.Args("ytsearch1:Daft Punk - Get Lucky");
+        Assert.Contains("urls", args);
+        Assert.DoesNotContain("--download-archive", args);
         Assert.Contains("--no-cache-dir", args);
         Assert.Contains("--no-config", args);
-        Assert.Equal("https://www.youtube.com/watch?v=OPf0YbXqDm0", args[^1]);
+        Assert.Equal("ytsearch1:Daft Punk - Get Lucky", args[^1]);
         Assert.Equal("--", args[^2]);
+    }
+
+    [Fact]
+    public void Parse_ReadsIdDurationAndAddress()
+    {
+        var s = YtDlpService.Parse("5NV6Rdv1a3I\n249\nhttps://rr3.googlevideo.com/videoplayback?expire=1796523579&itag=140\n");
+        Assert.NotNull(s);
+        Assert.Equal("5NV6Rdv1a3I", s!.VideoId);
+        Assert.Equal(249, s.Duration);
+        Assert.StartsWith("https://rr3.googlevideo.com/", s.Url);
+        Assert.Null(YtDlpService.Parse("ERROR: no results"));
+    }
+
+    [Fact]
+    public void SearchQuery_UsesMainArtistAndCleanTitle()
+    {
+        Assert.Equal("Dua Lipa - Levitating", YtDlpService.SearchQuery("Dua Lipa", "Levitating (feat. DaBaby)"));
     }
 }

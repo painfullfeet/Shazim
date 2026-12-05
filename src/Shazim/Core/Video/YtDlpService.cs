@@ -28,8 +28,8 @@ public sealed class YtDlpService
     private readonly string _root;
     private readonly SemaphoreSlim _installGate = new(1, 1);
     private readonly SemaphoreSlim _runGate = new(2, 2);
-    private readonly Dictionary<string, (string Url, DateTime Expires)> _urls = new();
-    private readonly Dictionary<string, Task<string?>> _pending = new();
+    private readonly Dictionary<string, AudioStream> _streams = new();
+    private readonly Dictionary<string, Task<AudioStream?>> _pending = new();
 
     public YtDlpService(IAppHttpClientFactory http, ILogger<YtDlpService> logger)
         : this(http, logger, Path.Combine(AppPaths.DataDirectory, "yt-dlp")) { }
@@ -147,63 +147,92 @@ public sealed class YtDlpService
     }
 
     /// <summary>
-    /// Direct audio address (AAC/M4A, readable by Windows) for a video, or null. Two requests for the
-    /// same video share one yt-dlp run; known addresses are answered at once.
+    /// Audio stream of a video (AAC/M4A, readable by Windows), or null. Two requests for the same
+    /// video share one yt-dlp run; known streams are answered at once.
     /// </summary>
-    public Task<string?> GetAudioUrlAsync(string videoId, CancellationToken ct = default)
+    public Task<AudioStream?> GetAudioAsync(string videoId, CancellationToken ct = default) =>
+        YouTubeVideoService.IsVideoId(videoId) ? Get(videoId, "https://www.youtube.com/watch?v=" + videoId, ct) : Task.FromResult<AudioStream?>(null);
+
+    /// <summary>
+    /// When no video is known for a track: lets yt-dlp search YouTube for "artist - title" (first result
+    /// under 15 minutes). Only the artist and title are sent.
+    /// </summary>
+    public Task<AudioStream?> SearchAudioAsync(string artist, string title, CancellationToken ct = default)
     {
-        if (!YouTubeVideoService.IsVideoId(videoId)) return Task.FromResult<string?>(null);
-        lock (_urls)
+        var q = SearchQuery(artist, title);
+        return q.Length < 3 ? Task.FromResult<AudioStream?>(null) : Get("q:" + q.ToLowerInvariant(), "ytsearch1:" + q, ct);
+    }
+
+    /// <summary>"Main artist - clean title", the query used to search YouTube. Public for tests.</summary>
+    public static string SearchQuery(string artist, string title) =>
+        $"{Services.TrackExtrasService.MainArtist(artist)} - {Services.TrackExtrasService.CleanTitle(title)}".Trim(' ', '-');
+
+    /// <summary>A stream already known and still valid (no wait).</summary>
+    public bool TryGetCached(string videoId, out AudioStream stream) => TryGet(videoId, out stream);
+
+    public bool TryGetCachedSearch(string artist, string title, out AudioStream stream) =>
+        TryGet("q:" + SearchQuery(artist, title).ToLowerInvariant(), out stream);
+
+    /// <summary>Asks the next song's stream ahead of time (no wait).</summary>
+    public void Prefetch(string videoId) => _ = GetAudioAsync(videoId);
+    public void PrefetchSearch(string artist, string title) => _ = SearchAudioAsync(artist, title);
+
+    private bool TryGet(string key, out AudioStream stream)
+    {
+        lock (_streams)
         {
-            if (_urls.TryGetValue(videoId, out var known) && known.Expires > DateTime.UtcNow) return Task.FromResult<string?>(known.Url);
-            if (_pending.TryGetValue(videoId, out var running)) return running;
-            // Shared by every caller, so one caller giving up does not cancel the others.
-            var task = ResolveAsync(videoId, CancellationToken.None);
-            if (!task.IsCompleted) _pending[videoId] = task;
+            if (_streams.TryGetValue(key, out var k) && k.Expires > DateTime.UtcNow) { stream = k; return true; }
+        }
+        stream = null!;
+        return false;
+    }
+
+    private Task<AudioStream?> Get(string key, string target, CancellationToken ct)
+    {
+        lock (_streams)
+        {
+            if (_streams.TryGetValue(key, out var known) && known.Expires > DateTime.UtcNow) return Task.FromResult<AudioStream?>(known);
+            if (!_pending.TryGetValue(key, out var task))
+            {
+                // Shared by every caller, so one caller giving up does not cancel the others.
+                task = ResolveAsync(key, target);
+                if (!task.IsCompleted) _pending[key] = task;
+            }
             return ct.CanBeCanceled ? task.WaitAsync(ct).ContinueWith(t => t.IsCompletedSuccessfully ? t.Result : null, TaskScheduler.Default) : task;
         }
     }
 
-    /// <summary>An address already known and still valid (no wait).</summary>
-    public bool TryGetCached(string videoId, out string url)
-    {
-        lock (_urls)
-        {
-            if (_urls.TryGetValue(videoId, out var k) && k.Expires > DateTime.UtcNow) { url = k.Url; return true; }
-        }
-        url = "";
-        return false;
-    }
-
-    /// <summary>Asks the next song's address ahead of time (no wait).</summary>
-    public void Prefetch(string videoId) => _ = GetAudioUrlAsync(videoId);
-
-    private async Task<string?> ResolveAsync(string videoId, CancellationToken ct)
+    private async Task<AudioStream?> ResolveAsync(string key, string target)
     {
         try
         {
-            if (!await EnsureAsync(ct).ConfigureAwait(false)) return null;
-            await _runGate.WaitAsync(ct).ConfigureAwait(false);
+            if (!await EnsureAsync().ConfigureAwait(false)) return null;
+            await _runGate.WaitAsync().ConfigureAwait(false);
             try
             {
-                var url = await RunAsync(videoId, ct).ConfigureAwait(false);
-                if (url != null) lock (_urls) _urls[videoId] = (url, ExpiresAt(url));
-                return url;
+                var s = await RunAsync(target).ConfigureAwait(false);
+                if (s != null)
+                    lock (_streams)
+                    {
+                        _streams[key] = s;
+                        _streams[s.VideoId] = s; // a search also answers its video
+                    }
+                return s;
             }
             finally { _runGate.Release(); }
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
         {
-            _logger.LogInformation("yt-dlp: no stream for {Id} ({Message})", videoId, ex.Message);
+            _logger.LogInformation("yt-dlp: no stream for {Target} ({Message})", target, ex.Message);
             return null;
         }
         finally
         {
-            lock (_urls) _pending.Remove(videoId);
+            lock (_streams) _pending.Remove(key);
         }
     }
 
-    private async Task<string?> RunAsync(string videoId, CancellationToken ct)
+    private async Task<AudioStream?> RunAsync(string target)
     {
         var psi = new ProcessStartInfo(Exe)
         {
@@ -213,18 +242,17 @@ public sealed class YtDlpService
             RedirectStandardError = true,
             WorkingDirectory = AppDir,
         };
-        foreach (var a in Args(videoId)) psi.ArgumentList.Add(a);
+        foreach (var a in Args(target)) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("yt-dlp did not start");
-        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        timeout.CancelAfter(TimeSpan.FromSeconds(30));
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try
         {
             var stdout = p.StandardOutput.ReadToEndAsync(timeout.Token);
             var stderr = p.StandardError.ReadToEndAsync(timeout.Token);
             await p.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-            var url = ParseUrl(await stdout.ConfigureAwait(false));
-            if (url == null) _logger.LogInformation("yt-dlp {Id}: {Error}", videoId, Trim(await stderr.ConfigureAwait(false)));
-            return url;
+            var s = Parse(await stdout.ConfigureAwait(false));
+            if (s == null) _logger.LogInformation("yt-dlp {Target}: {Error}", target, Trim(await stderr.ConfigureAwait(false)));
+            return s;
         }
         catch (OperationCanceledException)
         {
@@ -233,14 +261,30 @@ public sealed class YtDlpService
         }
     }
 
-    /// <summary>Command line: AAC audio (Windows plays it natively), only the address, no cache, no config files.</summary>
-    public static IReadOnlyList<string> Args(string videoId) => new[]
+    /// <summary>
+    /// Command line: AAC audio (Windows plays it natively); prints only the video id, its length and
+    /// the stream address (nothing is downloaded); no cache, no config files.
+    /// </summary>
+    public static IReadOnlyList<string> Args(string target) => new[]
     {
         "-f", "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/140/18",
-        "-g", "--no-playlist", "--no-cache-dir", "--no-config", "--no-warnings", "--no-progress",
-        "--socket-timeout", "10", "--",
-        "https://www.youtube.com/watch?v=" + videoId,
+        "--print", "id", "--print", "duration", "--print", "urls",
+        "--no-playlist", "--no-cache-dir", "--no-config", "--no-warnings", "--no-progress",
+        "--socket-timeout", "10", "--match-filter", "duration<900", "--",
+        target,
     };
+
+    /// <summary>Reads yt-dlp's answer: id, duration (seconds), address. Public for tests.</summary>
+    public static AudioStream? Parse(string output)
+    {
+        var lines = output.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        var id = lines.FirstOrDefault(YouTubeVideoService.IsVideoId);
+        var url = ParseUrl(output);
+        if (id == null || url == null) return null;
+        double duration = lines.Select(l => double.TryParse(l, System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0)
+                               .FirstOrDefault(d => d > 0);
+        return new AudioStream(id, url, duration, ExpiresAt(url));
+    }
 
     /// <summary>First https line of yt-dlp's answer. Public for tests.</summary>
     public static string? ParseUrl(string output) =>
@@ -255,8 +299,16 @@ public sealed class YtDlpService
         return DateTime.UtcNow + TimeSpan.FromHours(1);
     }
 
-    /// <summary>Forgets an address that stopped working.</summary>
-    public void Forget(string videoId) { lock (_urls) _urls.Remove(videoId); }
+    /// <summary>Forgets a stream that stopped working.</summary>
+    public void Forget(string videoId)
+    {
+        lock (_streams)
+            foreach (var k in _streams.Where(kv => kv.Key == videoId || kv.Value.VideoId == videoId).Select(kv => kv.Key).ToList())
+                _streams.Remove(k);
+    }
 
     private static string Trim(string s) => s.Length > 300 ? s[..300] : s.Trim();
 }
+
+/// <summary>A YouTube audio stream: the video, its real length (seconds, 0 if unknown), the address and when it expires.</summary>
+public sealed record AudioStream(string VideoId, string Url, double Duration, DateTime Expires);
