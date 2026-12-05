@@ -45,13 +45,15 @@ public sealed class PlayerService : ObservableObject
     private readonly Core.Local.LocalMusicLibrary _local;
     private readonly TrackExtrasService _deezer;
     private readonly LocalAudioEngine _engine = new();
+    private readonly SuggestionService _suggestions;
     private Core.Local.LocalFile? _localFile;
     private DateTime _deezerStartUtc;
     private double _deezerElapsed;
     private string _sourceLabel = "";
 
     public PlayerService(PreviewPlayer preview, YouTubeVideoService videos, LibraryService library, SettingsService settings,
-        Core.Catalog.CatalogSearchService catalog, Core.Local.LocalMusicLibrary local, TrackExtrasService deezer)
+        Core.Catalog.CatalogSearchService catalog, Core.Local.LocalMusicLibrary local, TrackExtrasService deezer,
+        SuggestionService suggestions)
     {
         _preview = preview;
         _videos = videos;
@@ -60,6 +62,7 @@ public sealed class PlayerService : ObservableObject
         _catalog = catalog;
         _local = local;
         _deezer = deezer;
+        _suggestions = suggestions;
         var p = settings.GetSettings().Player;
         _queue.Shuffle = p.Shuffle;
         _queue.Repeat = p.Repeat switch { "all" => RepeatMode.All, "one" => RepeatMode.One, _ => RepeatMode.Off };
@@ -94,7 +97,7 @@ public sealed class PlayerService : ObservableObject
 
     // ===== State =====
 
-    public Track? Current { get => _current; private set { if (Set(ref _current, value)) { OnPropertyChanged(nameof(HasTrack)); OnPropertyChanged(nameof(IsFavorite)); } } }
+    public Track? Current { get => _current; private set { if (Set(ref _current, value)) { OnPropertyChanged(nameof(HasTrack)); OnPropertyChanged(nameof(IsFavorite)); if (value != null) _suggestions.NotePlayed(value); } } }
     public bool HasTrack => _current != null;
     public PlayerMode Mode { get => _mode; private set { if (Set(ref _mode, value)) { OnPropertyChanged(nameof(IsVideo)); OnPropertyChanged(nameof(ShowsWebPlayer)); } } }
     public bool IsVideo => _mode == PlayerMode.Video;

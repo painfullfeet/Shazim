@@ -31,20 +31,49 @@ public partial class SearchView : UserControl, IRefreshable
         _library = services.GetRequiredService<LibraryService>();
         _player = services.GetRequiredService<PlayerService>();
         _settings = services.GetRequiredService<SettingsService>();
+        _suggestions = services.GetRequiredService<SuggestionService>();
         InitializeComponent();
 
         _debounce.Tick += async (_, _) => { _debounce.Stop(); await SearchAsync(QueryBox.Text, remember: false); };
         _player.PropertyChanged += OnPlayerChanged;
-        _library.Changed += (_, _) => Dispatcher.BeginInvoke(SyncFavoritesAsync);
+        _library.Changed += (_, _) => { _suggestions.Invalidate(); Dispatcher.BeginInvoke(SyncFavoritesAsync); };
         ShowStatus("IconMagnifyingGlass", Loc.T("search.start_title"), Loc.T("search.start_text"));
         UpdateRecent();
         Loaded += (_, _) => QueryBox.Focus();
+        _ = ShowSuggestionsAsync();
     }
+
+    private readonly SuggestionService _suggestions;
 
     public Task RefreshAsync()
     {
         Dispatcher.BeginInvoke(() => QueryBox.Focus(), DispatcherPriority.Input);
+        if (_lastQuery.Length == 0 && QueryBox.Text.Trim().Length < 2) _ = ShowSuggestionsAsync();
         return Task.CompletedTask;
+    }
+
+    /// <summary>Empty search: "For you", picked from recent listens.</summary>
+    private async Task ShowSuggestionsAsync()
+    {
+        if (_items.Count == 0) ShowStatus("IconMagnifyingGlass", Loc.T("search.for_you_loading"), "");
+        Suggestions s;
+        try { s = await _suggestions.GetAsync(); }
+        catch (Exception) { s = new Suggestions(Array.Empty<Core.Models.Track>(), Array.Empty<string>()); }
+        if (_lastQuery.Length > 0 || QueryBox.Text.Trim().Length >= 2) return; // the user typed meanwhile
+        if (s.Tracks.Count == 0)
+        {
+            SuggestHeader.Visibility = Visibility.Collapsed;
+            ShowStatus("IconMagnifyingGlass", Loc.T("search.start_title"), Loc.T("search.start_text"));
+            return;
+        }
+        var favorites = await _library.GetFavoritesAsync();
+        _items = s.Tracks.Select(t => new TrackItem(t) { IsFavorite = IsLiked(t, favorites) }).ToList();
+        foreach (var i in _items) i.SyncWith(_player);
+        ResultList.ItemsSource = _items;
+        SuggestBasedOn.Text = Loc.F("search.for_you_based", string.Join(", ", s.BasedOn));
+        SuggestHeader.Visibility = Visibility.Visible;
+        StatusPanel.Visibility = Visibility.Collapsed;
+        ResultList.Visibility = Visibility.Visible;
     }
 
     /// <summary>Dev tool: types a query and searches.</summary>
@@ -85,9 +114,10 @@ public partial class SearchView : UserControl, IRefreshable
             _cts?.Cancel();
             _lastQuery = "";
             ResultList.ItemsSource = _items = new();
-            ShowStatus("IconMagnifyingGlass", Loc.T("search.start_title"), Loc.T("search.start_text"));
+            await ShowSuggestionsAsync();
             return;
         }
+        SuggestHeader.Visibility = Visibility.Collapsed;
         if (query == _lastQuery) { if (remember && _items.Count > 0) Remember(query); return; }
 
         _cts?.Cancel();

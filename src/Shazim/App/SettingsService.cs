@@ -361,7 +361,7 @@ public class SettingsService
         if (s.Player.Repeat is not ("off" or "all" or "one")) s.Player.Repeat = "off";
         s.Player.CrossfadeSeconds = Math.Clamp(double.IsFinite(s.Player.CrossfadeSeconds) ? s.Player.CrossfadeSeconds : 5, 1, 12);
         s.Player.Speed = Math.Clamp(double.IsFinite(s.Player.Speed) ? s.Player.Speed : 1, 0.5, 2);
-        if (s.Player.Source is not ("youtube" or "deezer")) s.Player.Source = "youtube";
+        s.Player.Source = "youtube"; // Deezer needs a sign-in for full songs: no longer offered
         s.Player.MusicFolders = (s.Player.MusicFolders ?? new()).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct(StringComparer.OrdinalIgnoreCase).Take(20).ToList();
         s.Player.OutputDevice ??= "";
         if (Array.IndexOf(Services.EqPreset.All, s.Player.Equalizer) < 0) s.Player.Equalizer = Services.EqPreset.Flat;

@@ -403,7 +403,7 @@ public partial class SettingsView : UserControl, IRefreshable
         if (WheelStepCombo.SelectedItem is ComboBoxItem { Tag: string step })
             pl.VolumeWheelStep = double.Parse(step, System.Globalization.CultureInfo.InvariantCulture);
         bool localWasOn = pl.UseLocalFiles;
-        pl.Source = SourceDeezer.IsChecked == true ? "deezer" : "youtube";
+        pl.Source = "youtube"; // no sign-in needed: YouTube plays full songs
         pl.UseLocalFiles = LocalSwitch.IsChecked == true;
         pl.Normalize = NormalizeSwitch.IsChecked == true;
         if (PlayOutputCombo.SelectedItem is ComboBoxItem { Tag: string dev }) pl.OutputDevice = dev;

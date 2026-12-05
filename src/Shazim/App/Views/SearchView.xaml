@@ -7,6 +7,7 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
@@ -42,8 +43,14 @@
             </ItemsControl>
         </StackPanel>
 
+        <!-- "For you" header (empty search) -->
+        <StackPanel x:Name="SuggestHeader" Grid.Row="3" Margin="0,4,0,10" Visibility="Collapsed">
+            <TextBlock Text="{infra:T search.for_you}" Style="{StaticResource SectionTitle}"/>
+            <TextBlock x:Name="SuggestBasedOn" Style="{StaticResource MutedText}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="None"/>
+        </StackPanel>
+
         <!-- Results -->
-        <ListBox x:Name="ResultList" Grid.Row="3" Style="{StaticResource RowList}" AutomationProperties.Name="{infra:T search.results}"
+        <ListBox x:Name="ResultList" Grid.Row="4" Style="{StaticResource RowList}" AutomationProperties.Name="{infra:T search.results}"
                  PreviewMouseLeftButtonUp="ResultList_Click" KeyDown="ResultList_KeyDown">
             <ListBox.ItemTemplate>
                 <DataTemplate>
@@ -102,7 +109,7 @@
         </ListBox>
 
         <!-- Empty / status -->
-        <StackPanel x:Name="StatusPanel" Grid.Row="3" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
+        <StackPanel x:Name="StatusPanel" Grid.Row="4" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
             <infra:IconView x:Name="StatusIcon" Data="{StaticResource IconMagnifyingGlass}" Width="44" Height="44" Foreground="{DynamicResource LineBrush}"/>
             <TextBlock x:Name="StatusTitle" Style="{StaticResource SectionTitle}" FontSize="20" HorizontalAlignment="Center" Margin="0,14,0,6" TextAlignment="Center"/>
             <TextBlock x:Name="StatusText" Style="{StaticResource MutedText}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None"/>

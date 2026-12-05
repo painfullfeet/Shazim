@@ -181,12 +181,12 @@
                             <WrapPanel>
                                 <Button Style="{StaticResource SecondaryButton}" Content="{infra:T settings.guide_spatial}" Margin="0,0,8,6" Click="Spatial_Click" ToolTip="{infra:T settings.guide_spatial_tip}"/>
                                 <Button Style="{StaticResource SecondaryButton}" Content="{infra:T settings.guide_app_output}" Margin="0,0,8,6" Click="AppOutput_Click" ToolTip="{infra:T settings.guide_app_output_tip}"/>
-                                <Button Style="{StaticResource SecondaryButton}" Content="{infra:T settings.deezer_login}" Margin="0,0,8,6" Click="DeezerLogin_Click" ToolTip="{infra:T settings.deezer_login_tip}"/>
+                                <Button Visibility="Collapsed" Style="{StaticResource SecondaryButton}" Content="{infra:T settings.deezer_login}" Margin="0,0,8,6" Click="DeezerLogin_Click" ToolTip="{infra:T settings.deezer_login_tip}"/>
                             </WrapPanel>
                         </StackPanel>
                     </Border>
 
-                    <Grid Style="{StaticResource Row}">
+                    <Grid Visibility="Collapsed" Style="{StaticResource Row}">
                         <StackPanel Margin="0,0,24,0">
                             <TextBlock Text="{infra:T settings.source}" Style="{StaticResource RowLabel}"/>
                             <TextBlock Text="{infra:T settings.source_hint}" Style="{StaticResource RowHint}"/>
@@ -311,7 +311,7 @@
                         </ComboBox>
                     </Grid>
 
-                    <Grid Style="{StaticResource Row}">
+                    <Grid Visibility="Collapsed" Style="{StaticResource Row}">
                         <StackPanel Margin="0,0,24,0">
                             <TextBlock Text="{infra:T settings.youtube_key}" Style="{StaticResource RowLabel}"/>
                             <TextBlock x:Name="KeyStatus" Style="{StaticResource RowHint}"/>
@@ -319,7 +319,7 @@
                         <PasswordBox x:Name="KeyBox" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" PasswordChanged="Key_Changed"
                                      AutomationProperties.Name="{infra:T settings.youtube_key}"/>
                     </Grid>
-                    <Expander x:Name="KeyGuide" Margin="0,4,0,6" Foreground="{DynamicResource PaperBrush}">
+                    <Expander x:Name="KeyGuide" Visibility="Collapsed" Margin="0,4,0,6" Foreground="{DynamicResource PaperBrush}">
                         <Expander.Header>
                             <TextBlock Text="{infra:T settings.key_howto}" Style="{StaticResource RowLabel}"/>
                         </Expander.Header>

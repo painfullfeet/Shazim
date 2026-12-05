@@ -267,6 +267,7 @@ public partial class App : Application
                 services.AddSingleton<Core.Services.TrackExtrasService>();
                 services.AddSingleton<NowPlayingService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
+                services.AddSingleton<SuggestionService>();
                 services.AddSingleton(sp => new Core.Video.YouTubeVideoService(sp.GetRequiredService<IAppHttpClientFactory>(),
                     sp.GetRequiredService<ILogger<Core.Video.YouTubeVideoService>>(), () => sp.GetRequiredService<SettingsService>().GetSettings().Player.YouTubeApiKey));
                 services.AddSingleton<Core.Local.LocalMusicLibrary>();
