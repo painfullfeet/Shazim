@@ -55,12 +55,12 @@
 
                     <!-- Navigation -->
                     <StackPanel Grid.Row="1" x:Name="NavPanel">
+                        <RadioButton x:Name="NavSearch" Style="{StaticResource NavItem}" Tag="{StaticResource IconMagnifyingGlass}" Content="{infra:T mainwin.rechercher}"
+                                     GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.rechercher}"/>
                         <RadioButton x:Name="NavHome" Style="{StaticResource NavItem}" Tag="{StaticResource IconWaveform}" Content="{infra:T mainwin.ecouter}"
                                      GroupName="nav" IsChecked="True" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.ecouter}"/>
                         <RadioButton x:Name="NavLibrary" Style="{StaticResource NavItem}" Tag="{StaticResource IconBooks}" Content="{infra:T mainwin.bibliotheque}"
                                      GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.bibliotheque}"/>
-                        <RadioButton x:Name="NavSearch" Style="{StaticResource NavItem}" Tag="{StaticResource IconMagnifyingGlass}" Content="{infra:T mainwin.rechercher}"
-                                     GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.rechercher}"/>
                         <RadioButton x:Name="NavStats" Style="{StaticResource NavItem}" Tag="{StaticResource IconChartBar}" Content="{infra:T mainwin.statistiques}"
                                      GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.statistiques}"/>
                         <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Tag="{StaticResource IconGearSix}" Content="{infra:T mainwin.reglages}"

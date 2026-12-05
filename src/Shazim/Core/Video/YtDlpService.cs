@@ -28,6 +28,8 @@ public sealed class YtDlpService
     private readonly string _root;
     private readonly SemaphoreSlim _installGate = new(1, 1);
     private readonly SemaphoreSlim _runGate = new(2, 2);
+    /// <summary>Downloads run one at a time, apart from stream lookups (which must stay fast).</summary>
+    private readonly SemaphoreSlim _downloadGate = new(1, 1);
     private readonly Dictionary<string, AudioStream> _streams = new();
     private readonly Dictionary<string, Task<AudioStream?>> _pending = new();
 
@@ -234,6 +236,14 @@ public sealed class YtDlpService
 
     private async Task<AudioStream?> RunAsync(string target)
     {
+        var (stdout, stderr) = await RunRawAsync(Args(target), TimeSpan.FromSeconds(30), CancellationToken.None).ConfigureAwait(false);
+        var s = Parse(stdout);
+        if (s == null) _logger.LogInformation("yt-dlp {Target}: {Error}", target, Trim(stderr));
+        return s;
+    }
+
+    private async Task<(string Out, string Err)> RunRawAsync(IEnumerable<string> args, TimeSpan limit, CancellationToken ct)
+    {
         var psi = new ProcessStartInfo(Exe)
         {
             UseShellExecute = false,
@@ -242,23 +252,75 @@ public sealed class YtDlpService
             RedirectStandardError = true,
             WorkingDirectory = AppDir,
         };
-        foreach (var a in Args(target)) psi.ArgumentList.Add(a);
+        foreach (var a in args) psi.ArgumentList.Add(a);
         using var p = Process.Start(psi) ?? throw new InvalidOperationException("yt-dlp did not start");
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        timeout.CancelAfter(limit);
         try
         {
             var stdout = p.StandardOutput.ReadToEndAsync(timeout.Token);
             var stderr = p.StandardError.ReadToEndAsync(timeout.Token);
             await p.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
-            var s = Parse(await stdout.ConfigureAwait(false));
-            if (s == null) _logger.LogInformation("yt-dlp {Target}: {Error}", target, Trim(await stderr.ConfigureAwait(false)));
-            return s;
+            return (await stdout.ConfigureAwait(false), await stderr.ConfigureAwait(false));
         }
         catch (OperationCanceledException)
         {
             try { p.Kill(entireProcessTree: true); } catch (InvalidOperationException) { }
             throw;
         }
+    }
+
+    // ===== Download (for the audio cache) =====
+
+    /// <summary>
+    /// Downloads one song's audio into <paramref name="folder"/>: a YouTube video address or a
+    /// "ytsearch1:" query (AAC), or a SoundCloud search (the first track that is not DRM-protected,
+    /// not a 30-second preview). Nothing else is written: no cache, no thumbnails, no .part files.
+    /// </summary>
+    public async Task<DownloadedAudio?> DownloadAsync(string target, string folder, bool soundCloud, CancellationToken ct = default)
+    {
+        if (!await EnsureAsync(ct).ConfigureAwait(false)) return null;
+        Directory.CreateDirectory(folder);
+        await _downloadGate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            var (stdout, stderr) = await RunRawAsync(DownloadArgs(target, folder, soundCloud), TimeSpan.FromMinutes(3), ct).ConfigureAwait(false);
+            var d = ParseDownload(stdout);
+            if (d == null) _logger.LogInformation("yt-dlp download {Target}: {Error}", target, Trim(stderr));
+            return d;
+        }
+        catch (Exception ex) when (ex is OperationCanceledException or IOException or System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            _logger.LogInformation("yt-dlp download stopped for {Target} ({Message})", target, ex.Message);
+            return null;
+        }
+        finally { _downloadGate.Release(); }
+    }
+
+    /// <summary>Command line for a download. Public for tests.</summary>
+    public static IReadOnlyList<string> DownloadArgs(string target, string folder, bool soundCloud) => new[]
+    {
+        "-f", soundCloud
+            ? "hls_aac_160k/hls_aac_96k/http_mp3_1_0/http_mp3/bestaudio[acodec^=mp4a]/bestaudio[acodec=mp3]"
+            : "bestaudio[ext=m4a]/bestaudio[acodec^=mp4a]/140/18",
+        "--no-simulate", "--print", "id", "--print", "duration", "--print", "after_move:filepath",
+        "-o", Path.Combine(folder, (soundCloud ? "sc-" : "yt-") + "%(id)s.%(ext)s"),
+        "-i", "--max-downloads", "1",
+        "--no-playlist", "--no-cache-dir", "--no-config", "--no-warnings", "--no-progress", "--no-mtime", "--no-part",
+        "--concurrent-fragments", "4", "--socket-timeout", "15",
+        "--match-filter", "duration>45 & duration<900", "--",
+        target,
+    };
+
+    /// <summary>Reads a download's answer: id, duration, then the file written. Public for tests.</summary>
+    public static DownloadedAudio? ParseDownload(string output)
+    {
+        var lines = output.Split('\n').Select(l => l.Trim()).Where(l => l.Length > 0).ToList();
+        var path = lines.LastOrDefault(l => Path.IsPathFullyQualified(l) && File.Exists(l));
+        if (path == null || lines.Count < 2) return null;
+        double duration = double.TryParse(lines[1], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var d) ? d : 0;
+        return new DownloadedAudio(lines[0], duration, path);
     }
 
     /// <summary>
@@ -309,6 +371,9 @@ public sealed class YtDlpService
 
     private static string Trim(string s) => s.Length > 300 ? s[..300] : s.Trim();
 }
+
+/// <summary>A downloaded song: its YouTube/SoundCloud id, length (seconds) and file.</summary>
+public sealed record DownloadedAudio(string Id, double Duration, string Path);
 
 /// <summary>A YouTube audio stream: the video, its real length (seconds, 0 if unknown), the address and when it expires.</summary>
 public sealed record AudioStream(string VideoId, string Url, double Duration, DateTime Expires);

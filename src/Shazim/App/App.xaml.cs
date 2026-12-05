@@ -184,11 +184,29 @@ public partial class App : Application
             if (!Services.GetRequiredService<SettingsService>().GetSettings().Player.UseYtDlp) return;
             await Task.Delay(TimeSpan.FromSeconds(15));
             await Services.GetRequiredService<Core.Video.YtDlpService>().EnsureAsync();
+            await PrecacheRecentAsync();
+            // Each new Shazam is downloaded too (a little later, once the library has it).
+            var library = Services.GetRequiredService<LibraryService>();
+            var debounce = new System.Windows.Threading.DispatcherTimer { Interval = TimeSpan.FromSeconds(4) };
+            debounce.Tick += async (_, _) => { debounce.Stop(); await PrecacheRecentAsync(); };
+            library.Changed += (_, _) => Dispatcher.BeginInvoke(() => { debounce.Stop(); debounce.Start(); });
         }
         catch (Exception ex)
         {
             _logger.LogWarning("yt-dlp not prepared: {Message}", ex.Message);
         }
+    }
+
+    /// <summary>The 8 most recent Shazams are downloaded ahead, so they play at once.</summary>
+    private async Task PrecacheRecentAsync()
+    {
+        var p = Services.GetRequiredService<SettingsService>().GetSettings().Player;
+        if (!p.UseYtDlp || !p.Precache) return;
+        var all = await Services.GetRequiredService<LibraryService>().GetAllAsync();
+        var local = Services.GetRequiredService<Core.Local.LocalMusicLibrary>();
+        var cache = Services.GetRequiredService<Core.Video.AudioCacheService>();
+        foreach (var t in all.Where(t => t.LastDetectedAt != null).OrderByDescending(t => t.LastDetectedAt).Take(8))
+            if ((!p.UseLocalFiles || local.Find(t) == null) && cache.Find(t) == null) cache.Enqueue(t);
     }
 
     /// <summary>Indexes the user's music folders in the background (only new or changed files are read).</summary>
@@ -285,6 +303,14 @@ public partial class App : Application
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
                 services.AddSingleton<SuggestionService>();
                 services.AddSingleton<Core.Video.YtDlpService>();
+                services.AddSingleton<Core.Player.ListeningLog>();
+                services.AddSingleton(sp => new Core.Video.AudioCacheService(
+                    sp.GetRequiredService<Core.Video.YtDlpService>(), sp.GetRequiredService<Core.Video.YouTubeVideoService>(),
+                    sp.GetRequiredService<ILogger<Core.Video.AudioCacheService>>(), () =>
+                    {
+                        var p = sp.GetRequiredService<SettingsService>().GetSettings().Player;
+                        return new Core.Video.AudioCacheOptions(p.UseYtDlp && p.Precache, p.CacheMaxMb * 1024L * 1024, p.SoundCloud);
+                    }));
                 services.AddSingleton(sp => new Core.Video.YouTubeVideoService(sp.GetRequiredService<IAppHttpClientFactory>(),
                     sp.GetRequiredService<ILogger<Core.Video.YouTubeVideoService>>(), () => sp.GetRequiredService<SettingsService>().GetSettings().Player.YouTubeApiKey));
                 services.AddSingleton<Core.Local.LocalMusicLibrary>();
@@ -391,6 +417,7 @@ public partial class App : Application
     protected override void OnExit(ExitEventArgs e)
     {
         _exiting = true;
+        try { Services.GetService<PlayerService>()?.FlushListen(); } catch (Exception) { }
         try
         {
             _hotkeys?.Dispose();

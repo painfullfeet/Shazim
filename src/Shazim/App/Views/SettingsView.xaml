@@ -206,6 +206,34 @@
                             <TextBlock x:Name="YtDlpStatus" Style="{StaticResource RowHint}" Foreground="{DynamicResource WaveBrush}"/>
                         </StackPanel>
                     </ToggleButton>
+                    <ToggleButton x:Name="PrecacheSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.precache}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.precache_hint}" Style="{StaticResource RowHint}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <Grid Style="{StaticResource Row}" x:Name="CacheRow">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T settings.cache_size}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="CacheStatus" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                            <ComboBox x:Name="CacheSizeCombo" Width="140" SelectionChanged="Player_Changed" Margin="0,0,8,0">
+                                <ComboBoxItem Content="250 Mo" Tag="250"/>
+                                <ComboBoxItem Content="500 Mo" Tag="500"/>
+                                <ComboBoxItem Content="1 Go" Tag="1000"/>
+                                <ComboBoxItem Content="2 Go" Tag="2000"/>
+                                <ComboBoxItem Content="5 Go" Tag="5000"/>
+                            </ComboBox>
+                            <Button Style="{StaticResource SecondaryButton}" Content="{infra:T settings.cache_clear}" Click="ClearCache_Click"/>
+                        </StackPanel>
+                    </Grid>
+                    <ToggleButton x:Name="SoundCloudSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.soundcloud}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.soundcloud_hint}" Style="{StaticResource RowHint}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                    </ToggleButton>
                     <ToggleButton x:Name="LocalSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
                         <StackPanel>
                             <TextBlock Text="{infra:T settings.local_files}" Style="{StaticResource RowLabel}"/>

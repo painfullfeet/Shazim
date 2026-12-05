@@ -315,6 +315,13 @@ public partial class SettingsView : UserControl, IRefreshable
         LocalSwitch.IsChecked = pl.UseLocalFiles;
         YtDlpSwitch.IsChecked = pl.UseYtDlp;
         UpdateYtDlpStatus();
+        PrecacheSwitch.IsChecked = pl.Precache;
+        SoundCloudSwitch.IsChecked = pl.SoundCloud;
+        Select(CacheSizeCombo, pl.CacheMaxMb.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        if (CacheSizeCombo.SelectedItem == null || (string)((ComboBoxItem)CacheSizeCombo.SelectedItem).Tag != pl.CacheMaxMb.ToString(System.Globalization.CultureInfo.InvariantCulture))
+            CacheSizeCombo.SelectedIndex = 2;
+        UpdateStreamRows(pl);
+        UpdateCacheStatus();
         NormalizeSwitch.IsChecked = pl.Normalize;
         Select(PlayOutputCombo, pl.OutputDevice);
         Select(EqCombo, pl.Equalizer);
@@ -324,6 +331,38 @@ public partial class SettingsView : UserControl, IRefreshable
         FoldersRow.Opacity = pl.UseLocalFiles ? 1 : 0.5;
         UpdateLocalCount();
         UpdateGuide();
+    }
+
+    /// <summary>Pre-download and SoundCloud only make sense with yt-dlp on.</summary>
+    private void UpdateStreamRows(PlayerSettings pl)
+    {
+        foreach (var e in new FrameworkElement[] { PrecacheSwitch, SoundCloudSwitch })
+        {
+            e.IsEnabled = pl.UseYtDlp;
+            e.Opacity = pl.UseYtDlp ? 1 : 0.5;
+        }
+        CacheRow.IsEnabled = pl.UseYtDlp && pl.Precache;
+        CacheRow.Opacity = CacheRow.IsEnabled ? 1 : 0.5;
+    }
+
+    private bool _cacheHooked;
+
+    private void UpdateCacheStatus()
+    {
+        var cache = App.Current.Services.GetRequiredService<Core.Video.AudioCacheService>();
+        if (!_cacheHooked)
+        {
+            _cacheHooked = true;
+            cache.Changed += (_, _) => Dispatcher.BeginInvoke(UpdateCacheStatus);
+        }
+        CacheStatus.Text = Loc.F("settings.cache_status", cache.Count, Math.Round(cache.TotalBytes / (1024.0 * 1024), 0));
+    }
+
+    private void ClearCache_Click(object sender, RoutedEventArgs e)
+    {
+        App.Current.Services.GetRequiredService<Core.Video.AudioCacheService>().Clear();
+        UpdateCacheStatus();
+        ShowSaved(Loc.T("settings.cache_cleared"));
     }
 
     private void UpdateYtDlpStatus()
@@ -421,6 +460,12 @@ public partial class SettingsView : UserControl, IRefreshable
         bool ytWasOn = pl.UseYtDlp;
         pl.UseYtDlp = YtDlpSwitch.IsChecked == true;
         if (pl.UseYtDlp && !ytWasOn) _ = PrepareYtDlpNowAsync();
+        pl.Precache = PrecacheSwitch.IsChecked == true;
+        pl.SoundCloud = SoundCloudSwitch.IsChecked == true;
+        int oldMax = pl.CacheMaxMb;
+        if (CacheSizeCombo.SelectedItem is ComboBoxItem { Tag: string mb }) pl.CacheMaxMb = int.Parse(mb, System.Globalization.CultureInfo.InvariantCulture);
+        UpdateStreamRows(pl);
+        if (pl.CacheMaxMb < oldMax) App.Current.Services.GetRequiredService<Core.Video.AudioCacheService>().Trim();
         pl.Source = "youtube"; // no sign-in needed: YouTube plays full songs
         pl.UseLocalFiles = LocalSwitch.IsChecked == true;
         pl.Normalize = NormalizeSwitch.IsChecked == true;

@@ -92,6 +92,12 @@ public class PlayerSettings
     public string Source { get; set; } = "youtube";
     /// <summary>Full songs as audio streams through yt-dlp, in Shazim's own audio engine (EQ, output, crossfade, no ads).</summary>
     public bool UseYtDlp { get; set; } = true;
+    /// <summary>Download ahead (recent Shazams, the next song at half of the current one) for instant playback.</summary>
+    public bool Precache { get; set; } = true;
+    /// <summary>Size limit of the downloaded songs, in MB (100..10000).</summary>
+    public int CacheMaxMb { get; set; } = 1000;
+    /// <summary>When YouTube has nothing: SoundCloud (tracks without DRM only).</summary>
+    public bool SoundCloud { get; set; } = true;
     /// <summary>Play the user's own file first when one matches (best quality, all audio options).</summary>
     public bool UseLocalFiles { get; set; } = true;
     /// <summary>Folders searched for music files (empty: the Windows Music folder).</summary>
@@ -366,6 +372,7 @@ public class SettingsService
         s.Player.Source = "youtube"; // Deezer needs a sign-in for full songs: no longer offered
         s.Player.MusicFolders = (s.Player.MusicFolders ?? new()).Where(f => !string.IsNullOrWhiteSpace(f)).Distinct(StringComparer.OrdinalIgnoreCase).Take(20).ToList();
         s.Player.OutputDevice ??= "";
+        s.Player.CacheMaxMb = Math.Clamp(s.Player.CacheMaxMb, 100, 10000);
         if (Array.IndexOf(Services.EqPreset.All, s.Player.Equalizer) < 0) s.Player.Equalizer = Services.EqPreset.Flat;
         if (Array.IndexOf(Core.Lyrics.LyricsService.Providers.All, s.Lyrics.Provider) < 0) s.Lyrics.Provider = Core.Lyrics.LyricsService.Providers.Auto;
         s.Player.VolumeWheelStep = Math.Clamp(double.IsFinite(s.Player.VolumeWheelStep) ? s.Player.VolumeWheelStep : 0.05, 0.01, 0.1);

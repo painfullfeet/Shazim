@@ -18,23 +18,74 @@ public partial class StatsView : UserControl, IRefreshable
     public StatsView(IServiceProvider services)
     {
         _library = services.GetRequiredService<LibraryService>();
+        _listens = services.GetRequiredService<Core.Player.ListeningLog>();
+        _cache = services.GetRequiredService<Core.Video.AudioCacheService>();
         InitializeComponent();
         _library.Changed += (_, _) => _dirty = true;
+        _listens.Changed += (_, _) => _dirty = true;
+        _cache.Changed += (_, _) => _dirty = true;
     }
+
+    private readonly Core.Player.ListeningLog _listens;
+    private readonly Core.Video.AudioCacheService _cache;
 
     public async Task RefreshAsync()
     {
         if (!_dirty) return;
         _dirty = false;
         var stats = await _library.GetStatsAsync(DateTime.Now);
-        Show(stats);
+        var listening = await Task.Run(() => _listens.Summarize(DateTime.Now));
+        Show(stats, listening);
     }
 
-    private void Show(LibraryStats s)
+    /// <summary>"3 h 25 min", "42 min", "50 s".</summary>
+    private static string Duration(double seconds)
+    {
+        var t = TimeSpan.FromSeconds(seconds);
+        if (t.TotalHours >= 1) return $"{(int)t.TotalHours} h {t.Minutes:00} min";
+        if (t.TotalMinutes >= 1) return $"{(int)t.TotalMinutes} min";
+        return $"{(int)t.TotalSeconds} s";
+    }
+
+    private void ShowListening(Core.Player.ListeningStats l)
     {
         var culture = Loc.Instance.Culture;
-        EmptyPanel.Visibility = s.IsEmpty ? Visibility.Visible : Visibility.Collapsed;
-        StatsBody.Visibility = s.IsEmpty ? Visibility.Collapsed : Visibility.Visible;
+        ListenSection.Visibility = l.IsEmpty && _cache.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        ListenTotal.Text = Duration(l.TotalSeconds);
+        ListenWeek.Text = Duration(l.WeekSeconds);
+        ListenTracks.Text = l.DistinctTracks.ToString("N0", culture);
+        CacheValue.Text = _cache.Count.ToString("N0", culture);
+        CacheLabel.Text = Loc.F("stats.cached", Math.Round(_cache.TotalBytes / (1024.0 * 1024)));
+
+        double max = Math.Max(1, l.LastDays.Count > 0 ? l.LastDays.Max(d => d.Minutes) : 1);
+        ListenChart.ItemsSource = l.LastDays.Select(d => new
+        {
+            BarHeight = d.Minutes <= 0 ? 2 : 4 + 76.0 * d.Minutes / max,
+            BarOpacity = d.Minutes <= 0 ? 0.25 : d.Day == DateTime.Today ? 1.0 : 0.75,
+            Tip = $"{d.Day.ToString("ddd d MMM", culture)} : {Duration(d.Minutes * 60)}"
+        }).ToList();
+        ListenDaysTotal.Text = Duration(l.LastDays.Sum(d => d.Minutes) * 60);
+
+        object[] Ranked(IReadOnlyList<Core.Player.ListenRank> items, bool numbered)
+        {
+            if (items.Count == 0) return new[] { Row(0, Loc.T("stats.listen_none"), 0, 1, "", 150) };
+            double top = Math.Max(1, items.Max(i => i.Seconds));
+            return items.Select((x, i) => Row(numbered ? i + 1 : 0, x.Detail.Length > 0 ? $"{x.Name} · {x.Detail}" : x.Name,
+                (int)Math.Round(x.Seconds), (int)Math.Round(top), Duration(x.Seconds), 150)).ToArray();
+        }
+        ListenTopTracks.ItemsSource = Ranked(l.TopTracks, true);
+        ListenTopArtists.ItemsSource = Ranked(l.TopArtists, true);
+        ListenSources.ItemsSource = Ranked(l.Sources, false);
+    }
+
+    private void Show(LibraryStats s, Core.Player.ListeningStats listening)
+    {
+        var culture = Loc.Instance.Culture;
+        bool empty = s.IsEmpty && listening.IsEmpty;
+        EmptyPanel.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        StatsBody.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        if (empty) return;
+        ShowListening(listening);
         if (s.IsEmpty) return;
 
         TracksValue.Text = s.TrackCount.ToString("N0", culture);
@@ -82,11 +133,11 @@ public partial class StatsView : UserControl, IRefreshable
         return items.Select((x, i) => Row(i + 1, x.Name, x.Count, max, Formats.Times(x.Count))).ToArray();
     }
 
-    private static object Row(int rank, string name, int count, int max, string countText) => new
+    private static object Row(int rank, string name, int count, int max, string countText, double width = 300) => new
     {
         Rank = rank > 0 ? rank.ToString() : "",
         Name = name,
-        BarWidth = 300.0 * count / Math.Max(1, max),
+        BarWidth = width * count / Math.Max(1, max),
         CountText = countText
     };
 

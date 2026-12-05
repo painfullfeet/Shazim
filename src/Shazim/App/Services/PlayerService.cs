@@ -51,11 +51,45 @@ public sealed class PlayerService : ObservableObject
     private DateTime _deezerStartUtc;
     private double _deezerElapsed;
     private string _sourceLabel = "";
+    private readonly AudioCacheService _cache;
+    private readonly ListeningLog _listens;
+    private readonly DispatcherTimer _listenClock = new() { Interval = TimeSpan.FromSeconds(1) };
+    private double _listenedSeconds;
+    private string _listenSource = "";
+
+    /// <summary>Saves how long the current song was listened to (statistics). Called when it changes and on exit.</summary>
+    public void FlushListen()
+    {
+        if (_current is { } t && _listenedSeconds >= 10) _listens.Add(ListeningLog.From(t, _listenSource, _listenedSeconds));
+        _listenedSeconds = 0;
+    }
+
+    /// <summary>Candidates ("not the right video?") for a song played from the cache, without playing anything.</summary>
+    private async Task LoadCandidatesAsync(Track track, int generation)
+    {
+        try
+        {
+            var lookup = await _videos.FindAsync(track);
+            if (generation != _generation) return;
+            _lookup = lookup;
+            _tries = lookup.PlayOrder.ToList();
+            _tryIndex = 0;
+            OnPropertyChanged(nameof(Candidates));
+        }
+        catch (YouTubeLookupException) { }
+    }
 
     public PlayerService(PreviewPlayer preview, YouTubeVideoService videos, LibraryService library, SettingsService settings,
         Core.Catalog.CatalogSearchService catalog, Core.Local.LocalMusicLibrary local, TrackExtrasService deezer,
-        SuggestionService suggestions, YtDlpService ytdlp)
+        SuggestionService suggestions, YtDlpService ytdlp, AudioCacheService cache, ListeningLog listens)
     {
+        _cache = cache;
+        _listens = listens;
+        _listenClock.Tick += (_, _) =>
+        {
+            if (_isPlaying && !_isLoading && _current != null) _listenedSeconds += 1;
+        };
+        _listenClock.Start();
         _preview = preview;
         _videos = videos;
         _library = library;
@@ -81,11 +115,13 @@ public sealed class PlayerService : ObservableObject
                 case PlayerMode.Preview when _ownsPreview:
                     Duration = _preview.DurationSeconds;
                     Position = _preview.PositionSeconds;
+                    CheckHalfway();
                     break;
                 case PlayerMode.Local:
                     // Streams: the decoder's own length estimate can be a few seconds off, trust yt-dlp's.
                     Duration = _knownDuration > 0 ? _knownDuration : _engine.Duration;
                     Position = _duration > 0 ? Math.Min(_engine.Position, _duration) : _engine.Position;
+                    CheckHalfway();
                     MaybeTransitionLocal();
                     break;
                 case PlayerMode.Deezer when _isPlaying:
@@ -100,14 +136,14 @@ public sealed class PlayerService : ObservableObject
 
     // ===== State =====
 
-    public Track? Current { get => _current; private set { if (Set(ref _current, value)) { OnPropertyChanged(nameof(HasTrack)); OnPropertyChanged(nameof(IsFavorite)); if (value != null) _suggestions.NotePlayed(value); } } }
+    public Track? Current { get => _current; private set { if (!ReferenceEquals(_current, value)) FlushListen(); if (Set(ref _current, value)) { OnPropertyChanged(nameof(HasTrack)); OnPropertyChanged(nameof(IsFavorite)); if (value != null) _suggestions.NotePlayed(value); } } }
     public bool HasTrack => _current != null;
     public PlayerMode Mode { get => _mode; private set { if (Set(ref _mode, value)) { OnPropertyChanged(nameof(IsVideo)); OnPropertyChanged(nameof(ShowsWebPlayer)); } } }
     public bool IsVideo => _mode == PlayerMode.Video;
     /// <summary>The WebView (YouTube video or Deezer widget) must be shown.</summary>
     public bool ShowsWebPlayer => _mode is PlayerMode.Video || (_mode == PlayerMode.Deezer && _isExpanded);
     /// <summary>"YouTube", "Deezer", "FLAC"… shown in the bar.</summary>
-    public string SourceLabel { get => _sourceLabel; private set => Set(ref _sourceLabel, value); }
+    public string SourceLabel { get => _sourceLabel; private set { if (Set(ref _sourceLabel, value) && value.Length > 0) _listenSource = value; } }
     /// <summary>The local file being played (for the settings guide), or null.</summary>
     public Core.Local.LocalFile? LocalFile => _mode == PlayerMode.Local ? _localFile : null;
 
@@ -179,6 +215,7 @@ public sealed class PlayerService : ObservableObject
             if (_mode != PlayerMode.Video) return;
             if (d > 0) Duration = d;
             Position = p;
+            CheckHalfway();
             MaybeTransition();
         };
         host.Failed += OnVideoFailed;
@@ -495,6 +532,14 @@ public sealed class PlayerService : ObservableObject
         // 1. The user's own file: best quality and every audio option.
         if (settings.UseLocalFiles && FindLocal(track) is { } file && PlayLocal(file)) return;
 
+        // 1b. Already downloaded (recent Shazam, or pre-downloaded as the next song): instant.
+        if (_cache.Find(track) is { } cached && await PlayEngineAsync(track, FromCache(cached), generation))
+        {
+            _ = LoadCandidatesAsync(track, generation);
+            return;
+        }
+        if (generation != _generation) return;
+
         // 2. Deezer, when chosen.
         if (settings.Source == "deezer" && _host is { IsAvailable: true })
         {
@@ -542,15 +587,17 @@ public sealed class PlayerService : ObservableObject
                 }
                 if (UseStreams && await PlayStreamAsync(track, null, generation)) return;
                 if (generation != _generation) return;
+                if (await PlayFromAnySourceAsync(track, generation) || generation != _generation) return;
                 FallBack(track, Loc.T("player.no_video"));
                 return;
             }
             catch (YouTubeLookupException ex)
             {
                 if (generation != _generation) return;
-                // No video known: yt-dlp searches YouTube itself.
+                // No video known: yt-dlp searches YouTube itself, then SoundCloud.
                 if (UseStreams && await PlayStreamAsync(track, null, generation)) return;
                 if (generation != _generation) return;
+                if (await PlayFromAnySourceAsync(track, generation) || generation != _generation) return;
                 FallBack(track, ex.Problem switch
                 {
                     YouTubeProblem.NoKey => Loc.T("player.need_key"),
@@ -655,16 +702,76 @@ public sealed class PlayerService : ObservableObject
     private string? _streamVideoId;
 
     /// <summary>What the engine would play for <paramref name="t"/> right now: the user's file, or a stream already known.</summary>
-    private (string Source, double Gain, Core.Local.LocalFile? File, string? VideoId, VideoLookup? Lookup, double Duration)? EngineSourceFor(Track t)
+    /// <summary>Something the engine can play now: a file of the user, a downloaded song, or a known stream.</summary>
+    private sealed record EngineSource(string Source, double Gain, Core.Local.LocalFile? File, string? VideoId, VideoLookup? Lookup, double Duration, string Label);
+
+    private static EngineSource FromCache(CachedAudio c) =>
+        new(c.Path, 0, null, c.Source == "youtube" ? c.Id : null, null, c.Duration, c.Source == "soundcloud" ? "SoundCloud" : "YouTube");
+
+    private EngineSource? EngineSourceFor(Track t)
     {
-        if (FindLocal(t) is { } f) return (f.Path, GainOf(f), f, null, null, f.DurationMs / 1000.0);
+        if (FindLocal(t) is { } f) return new(f.Path, GainOf(f), f, null, null, f.DurationMs / 1000.0, f.Format);
+        if (_cache.Find(t) is { } c) return FromCache(c);
         if (!UseStreams) return null;
         if (_prefetched is { } pre && pre.TrackId == t.Id && pre.Lookup.PlayOrder.FirstOrDefault() is { } v &&
             _ytdlp.TryGetCached(v.Id, out var s))
-            return (s.Url, 0, null, s.VideoId, pre.Lookup, s.Duration);
+            return new(s.Url, 0, null, s.VideoId, pre.Lookup, s.Duration, "YouTube");
         if (_ytdlp.TryGetCachedSearch(t.Artist, t.Title, out var found))
-            return (found.Url, 0, null, found.VideoId, null, found.Duration);
+            return new(found.Url, 0, null, found.VideoId, null, found.Duration, "YouTube");
         return null;
+    }
+
+    /// <summary>Plays a song from the cache (instant) or any engine source.</summary>
+    private async Task<bool> PlayEngineAsync(Track track, EngineSource src, int generation)
+    {
+        try
+        {
+            if (!await _engine.StartAsync(src.Source, src.Gain, 0, () => generation == _generation)) return false;
+        }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Engine source failed");
+            return false;
+        }
+        _localFile = src.File;
+        _streamVideoId = src.VideoId;
+        _knownDuration = src.Duration;
+        Mode = PlayerMode.Local;
+        SourceLabel = src.Label;
+        Duration = src.Duration > 0 ? src.Duration : track.DurationMs / 1000.0;
+        IsLoading = false;
+        IsPlaying = true;
+        Notice = "";
+        _previewClock.Start();
+        OnPropertyChanged(nameof(CurrentVideoId));
+        _ = PrefetchNextAsync();
+        return true;
+    }
+
+    /// <summary>
+    /// Half of the song played: the next one is downloaded now, so it starts at once
+    /// (or crossfades without waiting).
+    /// </summary>
+    private void CheckHalfway()
+    {
+        if (_current is not { } t || _halfwayDoneFor == t.Id || _duration <= 0 || _position < _duration / 2) return;
+        _halfwayDoneFor = t.Id;
+        if (PeekNext() is not { } next || FindLocal(next) != null || _cache.Find(next) != null) return;
+        string? videoId = _prefetched is { } pre && pre.TrackId == next.Id ? pre.Lookup.PlayOrder.FirstOrDefault()?.Id : null;
+        _cache.Enqueue(next, videoId);
+    }
+
+    private string? _halfwayDoneFor;
+
+    /// <summary>Nothing on YouTube: downloads from a second source (SoundCloud) and plays it.</summary>
+    private async Task<bool> PlayFromAnySourceAsync(Track track, int generation)
+    {
+        if (!UseStreams || !_settings.GetSettings().Player.SoundCloud) return false;
+        Notice = Loc.T("player.searching_more");
+        var c = await _cache.EnsureAsync(track);
+        if (generation != _generation) return false;
+        Notice = "";
+        return c != null && await PlayEngineAsync(track, FromCache(c), generation);
     }
 
     /// <summary>
@@ -714,7 +821,7 @@ public sealed class PlayerService : ObservableObject
     }
 
     /// <summary>Real crossfade in the engine: both songs are mixed while one fades out and the other in.</summary>
-    private async void TransitionEngine(Track next, (string Source, double Gain, Core.Local.LocalFile? File, string? VideoId, VideoLookup? Lookup, double Duration) src, double seconds)
+    private async void TransitionEngine(Track next, EngineSource src, double seconds)
     {
         if (_queue.Next(auto: false) is not { } t || t.Id != next.Id) { StartTrack(_queue.Current); return; }
         int generation = ++_generation;
@@ -736,7 +843,7 @@ public sealed class PlayerService : ObservableObject
         _streamVideoId = src.VideoId;
         if (src.Lookup != null) { _lookup = src.Lookup; _tries = src.Lookup.PlayOrder.ToList(); _tryIndex = 0; }
         Current = t;
-        SourceLabel = src.File?.Format ?? "YouTube";
+        SourceLabel = src.Label;
         _knownDuration = src.Duration;
         Duration = src.Duration > 0 ? src.Duration : t.DurationMs / 1000.0;
         Position = 0;

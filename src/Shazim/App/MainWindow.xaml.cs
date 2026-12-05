@@ -141,9 +141,9 @@ public partial class MainWindow : Window
         }
         string? key = e.Key switch
         {
-            Key.D1 or Key.NumPad1 => "home",
-            Key.D2 or Key.NumPad2 => "library",
-            Key.D3 or Key.NumPad3 => "search",
+            Key.D1 or Key.NumPad1 => "search",
+            Key.D2 or Key.NumPad2 => "home",
+            Key.D3 or Key.NumPad3 => "library",
             Key.D4 or Key.NumPad4 => "stats",
             Key.D5 or Key.NumPad5 => "settings",
             _ => null
