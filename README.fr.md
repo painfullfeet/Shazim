@@ -65,6 +65,11 @@ Il peut aussi utiliser ton micro pour reconnaître la musique de la pièce, ou l
 | ▶️ **Morceaux en entier** *(nouveau en 3.0)* | Écoutez n'importe quel morceau en entier, avec son clip, grâce au lecteur YouTube officiel. Rien à configurer : Shazim trouve la vidéo tout seul. Fondu enchaîné, lecture sans interruption, lecture automatique (∞), vitesse, molette sur tous les curseurs. |
 | 🔎 **Recherche** *(nouveau en 3.0)* | Trouvez n'importe quel titre (catalogue iTunes), écoutez-le en entier et touchez ❤ pour l'ajouter à votre bibliothèque. |
 | 🎬 **Lecteur en bas** *(nouveau en 3.0)* | Sur toutes les pages : vidéo, lecture/pause, suivant, aléatoire, répétition, file d'attente, volume, et une grande vue avec les paroles synchronisées à côté de la vidéo. |
+| 🎧 **Moteur audio** *(nouveau en 3.0)* | Vos fichiers (FLAC, MP3…) sont lus en priorité ; sinon le son du morceau est lu en direct avec [yt-dlp](https://github.com/yt-dlp/yt-dlp) (facultatif, téléchargé une fois et vérifié), avec modes d'écoute, choix de la sortie, volume égalisé et vrai fondu. SoundCloud en secours (morceaux sans DRM). |
+| ⚡ **Écoute instantanée** *(nouveau en 3.0)* | Vos Shazams récents sont téléchargés à l'avance, et le morceau suivant dès la moitié du morceau en cours. Limite de taille et bouton Vider dans les réglages. |
+| ✨ **Trouvé !** *(nouveau en 3.0)* | Quand un morceau est trouvé, le logo glisse à droite et le morceau apparaît à gauche : pochette, titre, écouter en entier, voir plus. |
+| 📃 **Playlists** *(nouveau en 3.0)* | Créez vos playlists et ajoutez des morceaux depuis Rechercher, la fiche d'un morceau ou le lecteur. |
+| 📊 **Statistiques d'écoute** *(nouveau en 3.0)* | Temps d'écoute, morceaux et artistes les plus écoutés, d'où vient le son. Rechercher propose des morceaux d'après vos écoutes récentes. |
 | 🔎 **D'où vient le son** | Auto Shazim indique l'application qui jouait le morceau (Spotify, Chrome, Discord…). |
 | 🥚 **Une surprise cachée** | Clique plusieurs fois sur le logo dans *À propos*… |
 | 🎨 **Thèmes et couleurs** | 4 thèmes (*Nuit*, *Minuit* noir pur pour OLED, *Clair*, *Suivre Windows*), 5 couleurs d'accent ou ta propre couleur (teinte + code hexadécimal). |
@@ -173,7 +178,7 @@ Active l'interrupteur **Auto Shazim** dans la barre latérale : Shazim écoute e
 | `Ctrl+Maj+S` | Shazimer (partout dans Windows) |
 | `Ctrl+Maj+A` | Activer / couper Auto Shazim (partout dans Windows) |
 | `Espace` | Shazimer / écouter l'extrait sélectionné |
-| `Ctrl+1` · `Ctrl+2` · `Ctrl+3` · `Ctrl+4` | Écouter · Bibliothèque · Statistiques · Réglages |
+| `Ctrl+1` … `Ctrl+6` | Rechercher · Écouter · Bibliothèque · Playlists · Statistiques · Réglages |
 | `Ctrl+B` | Réduire / agrandir la barre latérale |
 | `F11` | Plein écran |
 | `Entrée` | Ouvrir le morceau sélectionné |
@@ -189,7 +194,7 @@ Active l'interrupteur **Auto Shazim** dans la barre latérale : Shazim écoute e
 - **Liens filtrés** : seuls les liens web et Spotify/Deezer reçus des services en ligne peuvent être ouverts.
 - Tes données restent chez toi, dans `%LOCALAPPDATA%\Shazim` : bibliothèque (`shazim.db`), réglages, pochettes en cache, journal.
 - Les paroles sont demandées à [LRCLIB](https://lrclib.net) avec seulement l'artiste, le titre, l'album et la durée du morceau, puis gardées en cache. La recherche de mises à jour interroge GitHub sans rien envoyer de personnel. Les deux se désactivent dans les réglages.
-- Morceaux en entier : Shazim demande la vidéo au service vidéo public de Shazam (ou à YouTube avec votre clé facultative), en n'envoyant que l'artiste et le titre, et retient la réponse. La vidéo est diffusée par le lecteur YouTube officiel intégré : Shazim ne la télécharge ni ne l'enregistre jamais. La page Rechercher n'envoie au catalogue iTunes d'Apple que les mots tapés.
+- Morceaux en entier : Shazim demande la vidéo au service vidéo public de Shazam (ou à YouTube avec votre clé facultative), en n'envoyant que l'artiste et le titre, et retient la réponse. Avec yt-dlp activé (Réglages › Lecture, facultatif ; non autorisé par les conditions de YouTube), le son est lu dans Shazim, et vos Shazams récents ainsi que le morceau suivant sont téléchargés à l'avance dans le dossier de données (limite de taille, bouton Vider). Désactivé : le lecteur YouTube officiel, rien n'est téléchargé. La page Rechercher n'envoie au catalogue iTunes d'Apple que les mots tapés.
 
 ## Questions fréquentes
 
@@ -261,6 +266,8 @@ Créé par **Painfullfeet**, avec l'aide de **[Claude](https://claude.ai)**, l'a
 |---|---|---|
 | Algorithme de signature audio | Portage C# de [SongRec](https://github.com/marin-m/SongRec) (marin-m) | GPL-3.0 |
 | Capture et lecture audio | [NAudio](https://github.com/naudio/NAudio) | MIT |
+| Flux et téléchargements audio (facultatif, récupéré à la première utilisation) | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Unlicense |
+| Tags des fichiers de musique | [TagLib#](https://github.com/mono/taglib-sharp) | LGPL-2.1 |
 | Base de données | [Microsoft.Data.Sqlite](https://github.com/dotnet/efcore) | MIT |
 | Police | [Outfit](https://github.com/Outfitio/Outfit-Fonts) | [SIL OFL 1.1](assets/licenses/Outfit-OFL.txt) |
 | Icônes | [Phosphor Icons](https://phosphoricons.com) | [MIT](assets/licenses/Phosphor-MIT.txt) |

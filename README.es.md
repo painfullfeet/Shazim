@@ -52,6 +52,11 @@ También puede usar el micrófono para reconocer la música de la habitación, o
 | ▶️ **Canciones enteras** *(nuevo en 3.0)* | Escucha cualquier canción entera, con su vídeo, gracias al reproductor oficial de YouTube. Nada que configurar: Shazim encuentra el vídeo solo. Fundido, sin pausas, reproducción automática (∞), velocidad, rueda del ratón en todos los controles. |
 | 🔎 **Búsqueda** *(nuevo en 3.0)* | Encuentra cualquier canción (catálogo de iTunes), escúchala entera y toca ❤ para añadirla a tu biblioteca. |
 | 🎬 **Reproductor abajo** *(nuevo en 3.0)* | En todas las páginas: vídeo, reproducir/pausa, siguiente, aleatorio, repetir, cola, volumen y una vista grande con la letra sincronizada junto al vídeo. |
+| 🎧 **Motor de audio** *(nuevo en 3.0)* | Tus archivos (FLAC, MP3…) primero; si no, el sonido se transmite con [yt-dlp](https://github.com/yt-dlp/yt-dlp) (opcional, descargado una vez y verificado), con modos de escucha, salida, volumen igualado y fundido real. SoundCloud como respaldo (sin DRM). |
+| ⚡ **Escucha instantánea** *(nuevo en 3.0)* | Tus Shazams recientes se descargan por adelantado, y la siguiente canción a mitad de la actual. |
+| ✨ **¡Encontrada!** *(nuevo en 3.0)* | El logo se desliza a la derecha y la canción aparece a la izquierda: portada, título, escuchar entera, ver más. |
+| 📃 **Listas** *(nuevo en 3.0)* | Crea tus listas y añade canciones desde Buscar, la ficha o el reproductor. |
+| 📊 **Estadísticas de escucha** *(nuevo en 3.0)* | Tiempo de escucha, canciones y artistas más escuchados. Buscar sugiere canciones según lo que escuchaste. |
 | 🪟 **Widget compacto** | Pequeña tarjeta siempre visible: carátula, título, artista, Auto Shazim, botón Shazimear y la línea de la letra. |
 | 📊 **Estadísticas** | Canciones y shazims, gráfico de 30 días, canción del mes, la más shazimeada, la primera, artistas y géneros, PC / micro / Auto. |
 | 🔔 **Pop-up Shazim** | Cuando Auto Shazim encuentra una canción aparece una tarjetita sobre la barra de tareas, sin robar el foco. O una notificación de Windows, con o sin sonido. |
@@ -104,7 +109,7 @@ Aunque Shazim esté minimizado, pulsa **`Ctrl+Mayús+S`** desde cualquier aplica
 |---|---|
 | `Ctrl+Mayús+S` | Shazimear (en todo Windows) |
 | `Ctrl+Mayús+A` | Activar / desactivar Auto Shazim |
-| `Ctrl+1` · `Ctrl+2` · `Ctrl+3` · `Ctrl+4` | Escuchar · Biblioteca · Estadísticas · Ajustes |
+| `Ctrl+1` … `Ctrl+6` | Buscar · Escuchar · Biblioteca · Listas · Estadísticas · Ajustes |
 | `Ctrl+B` · `F11` | Barra lateral · Pantalla completa |
 
 ## Privacidad

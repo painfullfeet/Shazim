@@ -52,6 +52,11 @@ Es kann auch das Mikrofon nutzen, um die Musik im Raum zu erkennen – oder beid
 | ▶️ **Ganze Titel** *(neu in 3.0)* | Jeden Titel vollständig hören, mit Video, über den offiziellen YouTube-Player. Nichts einzurichten: Shazim findet das Video selbst. Überblenden, lückenlos, automatische Wiedergabe (∞), Tempo, Mausrad auf allen Reglern. |
 | 🔎 **Suche** *(neu in 3.0)* | Jeden Titel finden (iTunes-Katalog), ganz anhören und mit ❤ zur Bibliothek hinzufügen. |
 | 🎬 **Player unten** *(neu in 3.0)* | Auf jeder Seite: Video, Wiedergabe/Pause, Weiter, Zufall, Wiederholen, Warteschlange, Lautstärke und eine große Ansicht mit synchronisiertem Songtext neben dem Video. |
+| 🎧 **Audio-Engine** *(neu in 3.0)* | Deine Dateien (FLAC, MP3…) zuerst; sonst wird der Ton mit [yt-dlp](https://github.com/yt-dlp/yt-dlp) gestreamt (optional, einmal geladen und geprüft), mit Hörmodi, Ausgabegerät, ausgeglichener Lautstärke und echter Überblendung. SoundCloud als Ausweichquelle (ohne DRM). |
+| ⚡ **Sofort abspielen** *(neu in 3.0)* | Deine letzten Shazams werden vorab geladen, der nächste Titel ab der Hälfte des aktuellen. |
+| ✨ **Gefunden!** *(neu in 3.0)* | Das Logo gleitet nach rechts, links erscheint der Titel: Cover, Titel, ganz anhören, mehr anzeigen. |
+| 📃 **Playlists** *(neu in 3.0)* | Eigene Playlists erstellen und Titel aus Suche, Titelseite oder Player hinzufügen. |
+| 📊 **Hör-Statistik** *(neu in 3.0)* | Hörzeit, meistgehörte Titel und Künstler. Die Suche schlägt Titel nach deinem Hören vor. |
 | 🪟 **Kompaktes Widget** | Kleine, immer sichtbare Karte: Cover, Titel, Künstler, Auto Shazim, Shazim-Taste und die aktuelle Textzeile. |
 | 📊 **Statistik** | Titel und Shazims, 30-Tage-Diagramm, Titel des Monats, am häufigsten geshazimt, erster Titel, Top-Künstler und Genres, PC / Mikro / Auto. |
 | 🔔 **Shazim-Pop-up** | Findet Auto Shazim einen Titel, erscheint eine kleine Karte über der Taskleiste, ohne den Fokus zu stehlen. Oder eine Windows-Benachrichtigung, mit oder ohne Ton. |

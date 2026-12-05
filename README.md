@@ -65,6 +65,11 @@ It can also use your microphone to recognise the music in the room, or both at t
 | ▶️ **Full songs** *(new in 3.0)* | Play any track in full, with its video, through the official YouTube player. Nothing to set up: Shazim finds the video itself. Crossfade, gapless, autoplay (∞), speed control, mouse wheel on every slider. |
 | 🔎 **Search** *(new in 3.0)* | Find any song (iTunes catalogue), play it in full and ❤ it to add it to your library. |
 | 🎬 **Player bar** *(new in 3.0)* | At the bottom of every page: video, play/pause, next, shuffle, repeat, queue, volume, and a big view with the synced lyrics beside the video. |
+| 🎧 **Audio engine** *(new in 3.0)* | Your own files (FLAC, MP3…) play first; otherwise the song's audio is streamed with [yt-dlp](https://github.com/yt-dlp/yt-dlp) (optional, downloaded once and checked), with listening modes, output device, levelled volume and a real crossfade. SoundCloud as a backup (tracks without DRM). |
+| ⚡ **Instant playback** *(new in 3.0)* | Your recent Shazams are downloaded ahead, and the next song once half of the current one has played. Size limit and clear button in the settings. |
+| ✨ **Found!** *(new in 3.0)* | When a song is found, the logo glides to the right and the song appears on the left: artwork, title, play in full, see more. |
+| 📃 **Playlists** *(new in 3.0)* | Create your own playlists and add songs from Search, a song's page or the player. |
+| 📊 **Listening stats** *(new in 3.0)* | Listening time, most played songs and artists, where the sound comes from. Search suggests songs from what you listened to lately. |
 | 🔎 **Where it came from** | Auto Shazim tells you which app was playing the song (Spotify, Chrome, Discord…). |
 | 🥚 **A hidden surprise** | Click the logo in *About* a few times… |
 | 🎨 **Themes and colours** | 4 themes (*Night*, *Midnight* pure black for OLED, *Light*, *Follow Windows*), 5 accent colours or your own (hue + hex code). |
@@ -168,7 +173,7 @@ Turn on the **Auto Shazim** switch in the sidebar: Shazim listens in a loop and 
 | `Ctrl+Shift+S` | Shazim (anywhere in Windows) |
 | `Ctrl+Shift+A` | Turn Auto Shazim on / off (anywhere in Windows) |
 | `Space` | Shazim / play the selected preview |
-| `Ctrl+1` · `Ctrl+2` · `Ctrl+3` · `Ctrl+4` | Listen · Library · Statistics · Settings |
+| `Ctrl+1` … `Ctrl+6` | Search · Listen · Library · Playlists · Statistics · Settings |
 | `Ctrl+B` | Collapse / expand the sidebar |
 | `F11` | Full screen |
 | `Enter` | Open the selected track |
@@ -184,7 +189,7 @@ Turn on the **Auto Shazim** switch in the sidebar: Shazim listens in a loop and 
 - **Filtered links**: only web and Spotify/Deezer links received from online services can be opened.
 - Your data stays on your PC, in `%LOCALAPPDATA%\Shazim`: library (`shazim.db`), settings, cached artwork, log.
 - Lyrics are requested from [LRCLIB](https://lrclib.net) with only the artist, title, album and length of the track, then cached. The update check asks GitHub without sending anything personal. Both can be turned off in the settings.
-- Full songs: Shazim asks Shazam's public video service (or YouTube, with your own optional key) for the video, sending only the artist and title, and remembers the answer. The video is streamed by YouTube's official embedded player: Shazim never downloads or records it. The Search page sends Apple's iTunes catalogue only the words you type.
+- Full songs: Shazim asks Shazam's public video service (or YouTube, with your own optional key) for the video, sending only the artist and title, and remembers the answer. With yt-dlp on (Settings › Playback, optional; not allowed by YouTube's terms), the audio is played in Shazim, and your recent Shazams and the next song are downloaded ahead into the data folder (size limit, clear button). Off: YouTube's official embedded player, nothing is downloaded. The Search page sends Apple's iTunes catalogue only the words you type.
 
 ## FAQ
 
@@ -256,6 +261,8 @@ Made by **Painfullfeet**, with the help of **[Claude](https://claude.ai)**, Anth
 |---|---|---|
 | Audio signature algorithm | C# port of [SongRec](https://github.com/marin-m/SongRec) (marin-m) | GPL-3.0 |
 | Audio capture and playback | [NAudio](https://github.com/naudio/NAudio) | MIT |
+| Audio streams and downloads (optional, fetched on first use) | [yt-dlp](https://github.com/yt-dlp/yt-dlp) | Unlicense |
+| Music file tags | [TagLib#](https://github.com/mono/taglib-sharp) | LGPL-2.1 |
 | Database | [Microsoft.Data.Sqlite](https://github.com/dotnet/efcore) | MIT |
 | Font | [Outfit](https://github.com/Outfitio/Outfit-Fonts) | [SIL OFL 1.1](assets/licenses/Outfit-OFL.txt) |
 | Icons | [Phosphor Icons](https://phosphoricons.com) | [MIT](assets/licenses/Phosphor-MIT.txt) |
