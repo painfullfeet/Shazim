@@ -183,6 +183,7 @@ public partial class HomeView : UserControl, IRefreshable
         {
             case nameof(IdentifyController.IsBusy):
             case nameof(IdentifyController.Phase):
+                if (_controller.IsBusy) HideFound();
                 ApplyListeningState();
                 break;
             case nameof(IdentifyController.Progress):
@@ -552,7 +553,7 @@ public partial class HomeView : UserControl, IRefreshable
                     ? Loc.T("mainwin.auto_shazim") + " · " + DateTime.Now.ToString("t", Loc.Instance.Culture)
                     : Loc.F("home.badge", DateTime.Now.ToString("t", Loc.Instance.Culture), Math.Round(outcome.Duration.TotalSeconds)) +
                       (string.IsNullOrEmpty(outcome.SourceName) ? "" : $" · {outcome.SourceName}");
-                await ShowTrackAsync(outcome.Track, badge);
+                ShowFound(outcome.Track, badge);
                 break;
             case IdentifyOutcomeKind.NoMatch:
                 StatusTitle.Text = Loc.T("home.no_result");
@@ -588,12 +589,112 @@ public partial class HomeView : UserControl, IRefreshable
         if (ResultPanel.Visibility != Visibility.Visible) return;
         ResultPanel.Visibility = Visibility.Collapsed;
         ListenPanel.Visibility = Visibility.Visible;
-        StatusTitle.Text = Loc.T("home.touchez_pour_shazimer");
+        StatusTitle.Text = Loc.T(FoundCard.Visibility == Visibility.Visible ? "home.found_title" : "home.touchez_pour_shazimer");
         _ = UpdateSourceAsync(); // text matches the chosen source (PC, micro or both)
         Focus();
     }
 
     private void Back_Click(object sender, RoutedEventArgs e) => ShowListen();
+
+    // ===== Morceau trouvé (à gauche du logo) =====
+
+    private Track? _foundTrack;
+    private string? _foundBadge;
+    private PlayerService? _full;
+    private PlayerService Full => _full ??= HookFull(App.Current.Services.GetRequiredService<PlayerService>());
+
+    private PlayerService HookFull(PlayerService p)
+    {
+        p.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(PlayerService.Current) or nameof(PlayerService.IsPlaying) or nameof(PlayerService.IsLoading))
+                Dispatcher.BeginInvoke(UpdateFoundPlay);
+        };
+        return p;
+    }
+
+    /// <summary>Space taken by the card and its gap: the logo moves right by half of it.</summary>
+    private double FoundShift => (FoundCard.Width + FoundCard.Margin.Right) / 2;
+
+    /// <summary>The song found slides in on the left while the logo glides to the right.</summary>
+    private void ShowFound(Track track, string badge)
+    {
+        _foundTrack = track;
+        _foundBadge = badge;
+        FoundTitle.Text = track.DisplayTitle;
+        FoundArtist.Text = track.DisplayArtist;
+        FoundBadge.Text = badge;
+        FoundInitial.Text = ArtInitial.Of(track);
+        FoundArt.ImageSource = (TryFindResource("Artwork") as IValueConverter)?.Convert(track.AlbumArtUrl, typeof(ImageSource), "250",
+            System.Globalization.CultureInfo.InvariantCulture) as ImageSource;
+        StatusTitle.Text = Loc.T("home.found_title");
+        UpdateFoundPlay();
+        bool wasShown = FoundCard.Visibility == Visibility.Visible;
+        FoundCard.Visibility = Visibility.Visible;
+        if (Shell.ReduceMotion || wasShown) return;
+
+        // The column now holds the card too: start the logo where it was (centre) and let it glide.
+        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        var outEase = new BackEase { EasingMode = EasingMode.EaseOut, Amplitude = 0.25 };
+        ListenSlide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-FoundShift, 0, TimeSpan.FromMilliseconds(620)) { EasingFunction = ease });
+        FoundCard.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(420)) { BeginTime = TimeSpan.FromMilliseconds(220) });
+        FoundSlide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(FoundShift * 0.6, 0, TimeSpan.FromMilliseconds(640)) { EasingFunction = outEase, BeginTime = TimeSpan.FromMilliseconds(160) });
+    }
+
+    /// <summary>Dev tool: shows library track <paramref name="index"/> as if it had just been found (-1 hides).</summary>
+    internal async void DevFound(int index)
+    {
+        if (index < 0) { HideFound(); return; }
+        var all = await App.Current.Services.GetRequiredService<LibraryService>().GetAllAsync();
+        if (index < all.Count) ShowFound(all[index], Loc.F("home.badge", DateTime.Now.ToString("t", Loc.Instance.Culture), 4));
+    }
+
+    /// <summary>A new Shazim starts: the card leaves and the logo glides back to the centre.</summary>
+    private void HideFound()
+    {
+        if (FoundCard.Visibility != Visibility.Visible) return;
+        _foundTrack = null;
+        if (Shell.ReduceMotion)
+        {
+            FoundCard.Visibility = Visibility.Collapsed;
+            return;
+        }
+        var ease = new CubicEase { EasingMode = EasingMode.EaseInOut };
+        var fade = new DoubleAnimation(1, 0, TimeSpan.FromMilliseconds(220));
+        fade.Completed += (_, _) =>
+        {
+            if (_foundTrack != null) return; // a new song arrived meanwhile
+            FoundCard.Visibility = Visibility.Collapsed;
+            FoundCard.BeginAnimation(OpacityProperty, null);
+            ListenSlide.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(FoundShift, 0, TimeSpan.FromMilliseconds(480)) { EasingFunction = ease });
+        };
+        FoundCard.BeginAnimation(OpacityProperty, fade);
+    }
+
+    private void UpdateFoundPlay()
+    {
+        if (_foundTrack == null) return;
+        var p = Full;
+        bool mine = p.Current != null && AudioKey(p.Current) == AudioKey(_foundTrack);
+        bool playing = mine && p.IsPlaying;
+        FoundPlayIcon.Data = IconView.Get(playing ? "IconPauseFill" : "IconPlayFill");
+        FoundPlayText.Text = playing ? Loc.T(p.IsLoading ? "detail.loading" : "player.pause") : Loc.T("library.play_full");
+    }
+
+    private static string AudioKey(Track t) => (t.Artist + "\u0001" + t.Title).ToLowerInvariant();
+
+    private void FoundPlay_Click(object sender, RoutedEventArgs e)
+    {
+        if (_foundTrack is not { } t) return;
+        _player.Stop();
+        if (Full.Current != null && AudioKey(Full.Current) == AudioKey(t)) Full.TogglePlay();
+        else Full.PlayList(new[] { t });
+    }
+
+    private async void FoundMore_Click(object sender, RoutedEventArgs e)
+    {
+        if (_foundTrack is { } t) await ShowTrackAsync(t, _foundBadge);
+    }
 
     // ===== Carte Auto Shazim =====
 

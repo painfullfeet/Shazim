@@ -31,6 +31,7 @@ public partial class SettingsView : UserControl, IRefreshable
         _library = services.GetRequiredService<LibraryService>();
         _updates = services.GetRequiredService<UpdateService>();
         InitializeComponent();
+        BuildCategories();
 
         string Sec(int n) => Loc.F("unit.seconds", n);
         string Min(int n) => n == 1 ? Loc.T("unit.minute") : Loc.F("unit.minutes", n);
@@ -491,10 +492,65 @@ public partial class SettingsView : UserControl, IRefreshable
         KeyStatus.Foreground = (System.Windows.Media.Brush)FindResource(string.IsNullOrWhiteSpace(key) ? "MistBrush" : ok ? "WaveBrush" : "SignalBrush");
     }
 
-    /// <summary>Scrolls to the YouTube key (from the player's "add a key" notice).</summary>
+    /// <summary>Opens the playback settings (from the player).</summary>
     public void FocusPlayback()
     {
-        AutoplaySwitch.BringIntoView(new Rect(0, -120, 10, 600));
+        SelectCategory("playback");
+        SettingsScroll.ScrollToTop();
+    }
+
+    // ===== Sous-catégories =====
+
+    /// <summary>Category of each section, in the order the sections appear on the page.</summary>
+    private static readonly string[] SectionCategories =
+        { "recognition", "general", "playback", "playback", "recognition", "widget", "notifications", "general", "privacy", "about" };
+
+    private static readonly (string Key, string Icon)[] Categories =
+    {
+        ("general", "IconGearSix"), ("recognition", "IconWaveform"), ("playback", "IconPlayFill"), ("widget", "IconAppWindow"),
+        ("notifications", "IconBell"), ("privacy", "IconShieldCheck"), ("about", "IconInfo"),
+    };
+
+    private readonly Dictionary<UIElement, string> _sectionOf = new();
+    private readonly Dictionary<string, RadioButton> _tabs = new();
+    private string _category = "general";
+
+    /// <summary>Gives every element of the page its category (a title starts a new section) and builds the tab bar.</summary>
+    private void BuildCategories()
+    {
+        int section = -1;
+        foreach (UIElement child in SectionsPanel.Children)
+        {
+            if (child is TextBlock { Style: { } st } && st == (Style)FindResource("SectionTitle")) section++;
+            if (section >= 0) _sectionOf[child] = SectionCategories[Math.Min(section, SectionCategories.Length - 1)];
+        }
+        foreach (var (key, icon) in Categories)
+        {
+            var content = new StackPanel { Orientation = Orientation.Horizontal };
+            if (TryFindResource(icon) is Geometry g)
+                content.Children.Add(new IconView { Data = g, Width = 14, Height = 14, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("MistBrush") });
+            content.Children.Add(new TextBlock { Text = Loc.T("settings.cat_" + key), VerticalAlignment = VerticalAlignment.Center });
+            var tab = new RadioButton
+            {
+                Style = (Style)FindResource("SegmentItem"), GroupName = "settingscat", Content = content, Tag = key,
+                Margin = new Thickness(0, 0, 6, 6), Height = 36, Padding = new Thickness(14, 0, 14, 0),
+            };
+            System.Windows.Automation.AutomationProperties.SetName(tab, Loc.T("settings.cat_" + key));
+            tab.Checked += (_, _) => SelectCategory(key);
+            _tabs[key] = tab;
+            CategoryBar.Children.Add(tab);
+        }
+        SelectCategory(_category);
+    }
+
+    public void SelectCategory(string key)
+    {
+        if (!_tabs.ContainsKey(key)) key = "general";
+        _category = key;
+        if (_tabs[key].IsChecked != true) _tabs[key].IsChecked = true;
+        foreach (var (el, cat) in _sectionOf) el.Visibility = cat == key ? Visibility.Visible : Visibility.Collapsed;
+        // The first visible title must not keep the big gap meant to separate sections.
+        SettingsScroll.ScrollToTop();
     }
 
     private void Key_Changed(object sender, RoutedEventArgs e)

@@ -1,0 +1,152 @@
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Data;
+using System.Windows.Input;
+using System.Windows.Media;
+using Microsoft.Extensions.DependencyInjection;
+using Shazim.App.Infrastructure;
+using Shazim.App.Services;
+using Shazim.Core.Library;
+
+namespace Shazim.App.Views;
+
+/// <summary>The user's own playlists: create, rename, delete, play, shuffle, reorder, remove songs.</summary>
+public partial class PlaylistsView : UserControl, IRefreshable
+{
+    private readonly PlaylistService _playlists;
+    private readonly PlayerService _player;
+    private string? _selectedId;
+    private List<Row> _rows = new();
+
+    private sealed record Entry(string Id, string Name, string CountText, string ArtUrl);
+
+    /// <summary>A track row: its place in the playlist and the shared row model.</summary>
+    private sealed record Row(int Index, TrackItem Item) { public string Number => (Index + 1).ToString(); }
+
+    public PlaylistsView(IServiceProvider services)
+    {
+        _playlists = services.GetRequiredService<PlaylistService>();
+        _player = services.GetRequiredService<PlayerService>();
+        InitializeComponent();
+        _playlists.Changed += (_, _) => Dispatcher.BeginInvoke(Reload);
+        _player.PropertyChanged += OnPlayerChanged;
+    }
+
+    public Task RefreshAsync()
+    {
+        Reload();
+        return Task.CompletedTask;
+    }
+
+    /// <summary>Opens a given playlist (after it was created elsewhere).</summary>
+    public void Select(string id)
+    {
+        _selectedId = id;
+        Reload();
+    }
+
+    private void Reload()
+    {
+        var all = _playlists.All();
+        EmptyAll.Visibility = all.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        Body.Visibility = all.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
+        var entries = all.Select(p => new Entry(p.Id, p.Name, Loc.F(p.Tracks.Count == 1 ? "playlist.count_one" : "playlist.count", p.Tracks.Count),
+            p.Tracks.FirstOrDefault()?.AlbumArtUrl ?? "")).ToList();
+        PlaylistList.SelectionChanged -= Playlist_Selected;
+        PlaylistList.ItemsSource = entries;
+        if (all.Count == 0) { _selectedId = null; PlaylistList.SelectionChanged += Playlist_Selected; return; }
+        var pick = entries.FirstOrDefault(e => e.Id == _selectedId) ?? entries[0];
+        PlaylistList.SelectedItem = pick;
+        PlaylistList.SelectionChanged += Playlist_Selected;
+        ShowPlaylist(pick.Id);
+    }
+
+    private void ShowPlaylist(string id)
+    {
+        _selectedId = id;
+        if (_playlists.Get(id) is not { } p) return;
+        NameText.Text = p.Name;
+        var minutes = (int)Math.Round(p.TotalSeconds / 60);
+        InfoText.Text = Loc.F(p.Tracks.Count == 1 ? "playlist.count_one" : "playlist.count", p.Tracks.Count) +
+                        (minutes > 0 ? " · " + Loc.F("playlist.minutes", minutes) : "");
+        HeaderArt.ImageSource = (TryFindResource("Artwork") as IValueConverter)?.Convert(p.Tracks.FirstOrDefault()?.AlbumArtUrl ?? "", typeof(ImageSource), "130",
+            System.Globalization.CultureInfo.InvariantCulture) as ImageSource;
+        _rows = p.Tracks.Select((t, i) => new Row(i, new TrackItem(t))).ToList();
+        foreach (var r in _rows) r.Item.SyncWith(_player);
+        TrackList.ItemsSource = _rows;
+        bool empty = p.Tracks.Count == 0;
+        EmptyOne.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
+        TrackList.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
+        PlayButton.IsEnabled = ShuffleButton.IsEnabled = !empty;
+    }
+
+    private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName is not (nameof(PlayerService.Current) or nameof(PlayerService.IsPlaying))) return;
+        foreach (var r in _rows) r.Item.SyncWith(_player);
+    }
+
+    private void Playlist_Selected(object sender, SelectionChangedEventArgs e)
+    {
+        if (PlaylistList.SelectedItem is Entry entry) ShowPlaylist(entry.Id);
+    }
+
+    private void New_Click(object sender, RoutedEventArgs e)
+    {
+        if (NamePrompt.Ask(Window.GetWindow(this), Loc.T("playlist.new"), "") is { } name) Select(_playlists.Create(name).Id);
+    }
+
+    private void Rename_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedId is not { } id || _playlists.Get(id) is not { } p) return;
+        if (NamePrompt.Ask(Window.GetWindow(this), Loc.T("playlist.rename"), p.Name) is { } name) _playlists.Rename(id, name);
+    }
+
+    private void Delete_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedId is not { } id || _playlists.Get(id) is not { } p) return;
+        var answer = MessageBox.Show(Window.GetWindow(this), Loc.F("playlist.delete_confirm", p.Name), Loc.T("playlist.delete"),
+            MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
+        if (answer != MessageBoxResult.OK) return;
+        _selectedId = null;
+        _playlists.Delete(id);
+    }
+
+    private void Play_Click(object sender, RoutedEventArgs e) => PlayFrom(0);
+
+    private void Shuffle_Click(object sender, RoutedEventArgs e)
+    {
+        if (_rows.Count > 0) _player.ShuffleAll(_rows.Select(r => r.Item.Track).ToList());
+    }
+
+    private void PlayFrom(int index)
+    {
+        if (_rows.Count == 0) return;
+        var row = _rows[Math.Clamp(index, 0, _rows.Count - 1)];
+        if (row.Item.IsCurrent) { _player.TogglePlay(); return; }
+        _player.PlayList(_rows.Select(r => r.Item.Track).ToList(), row.Index);
+    }
+
+    private void TrackList_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (e.OriginalSource is not DependencyObject source) return;
+        for (var d = source; d != null && d != TrackList; d = VisualTreeHelper.GetParent(d))
+            if (d is ButtonBase) return;
+        if (ItemsControl.ContainerFromElement(TrackList, source) is ListBoxItem { DataContext: Row row }) PlayFrom(row.Index);
+    }
+
+    private void TrackList_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (TrackList.SelectedItem is not Row row || _selectedId is not { } id) return;
+        if (e.Key is Key.Enter or Key.Space) { PlayFrom(row.Index); e.Handled = true; }
+        else if (e.Key == Key.Delete) { _playlists.RemoveAt(id, row.Index); e.Handled = true; }
+    }
+
+    private Row? RowOf(object sender) => (sender as FrameworkElement)?.DataContext as Row;
+
+    private void Up_Click(object sender, RoutedEventArgs e) { if (RowOf(sender) is { } r && _selectedId is { } id) _playlists.Move(id, r.Index, -1); }
+    private void Down_Click(object sender, RoutedEventArgs e) { if (RowOf(sender) is { } r && _selectedId is { } id) _playlists.Move(id, r.Index, +1); }
+    private void Remove_Click(object sender, RoutedEventArgs e) { if (RowOf(sender) is { } r && _selectedId is { } id) _playlists.RemoveAt(id, r.Index); }
+}

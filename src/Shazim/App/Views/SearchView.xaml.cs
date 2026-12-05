@@ -238,6 +238,11 @@ public partial class SearchView : UserControl, IRefreshable
         _player.PlayList(_items.Select(i => i.Track).ToList(), _items.IndexOf(item));
     }
 
+    private void AddToPlaylist_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is FrameworkElement { DataContext: TrackItem item } b) PlaylistMenu.Open(b, item.Track);
+    }
+
     private void Enqueue_Click(object sender, RoutedEventArgs e)
     {
         if ((sender as FrameworkElement)?.DataContext is TrackItem item) _player.Enqueue(item.Track);

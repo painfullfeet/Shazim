@@ -42,6 +42,7 @@ public partial class MainWindow : Window
         _navKeys[NavHome] = "mainwin.ecouter";
         _navKeys[NavLibrary] = "mainwin.bibliotheque";
         _navKeys[NavSearch] = "mainwin.rechercher";
+        _navKeys[NavPlaylists] = "mainwin.playlists";
         _navKeys[NavStats] = "mainwin.statistiques";
         _navKeys[NavSettings] = "mainwin.reglages";
 
@@ -67,6 +68,7 @@ public partial class MainWindow : Window
             {
                 "library" => new LibraryView(_services),
                 "search" => new SearchView(_services),
+                "playlists" => new PlaylistsView(_services),
                 "stats" => new StatsView(_services),
                 "settings" => new SettingsView(_services),
                 _ => new HomeView(_services)
@@ -90,6 +92,7 @@ public partial class MainWindow : Window
         {
             "library" => NavLibrary,
             "search" => NavSearch,
+            "playlists" => NavPlaylists,
             "stats" => NavStats,
             "settings" => NavSettings,
             _ => NavHome
@@ -100,7 +103,7 @@ public partial class MainWindow : Window
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (!IsInitialized) return;
-        var key = sender == NavLibrary ? "library" : sender == NavSearch ? "search" : sender == NavStats ? "stats" : sender == NavSettings ? "settings" : "home";
+        var key = sender == NavLibrary ? "library" : sender == NavSearch ? "search" : sender == NavPlaylists ? "playlists" : sender == NavStats ? "stats" : sender == NavSettings ? "settings" : "home";
         if (Host.Content != (_views.TryGetValue(key, out var v) ? v : null))
             Navigate(key);
     }
@@ -144,8 +147,9 @@ public partial class MainWindow : Window
             Key.D1 or Key.NumPad1 => "search",
             Key.D2 or Key.NumPad2 => "home",
             Key.D3 or Key.NumPad3 => "library",
-            Key.D4 or Key.NumPad4 => "stats",
-            Key.D5 or Key.NumPad5 => "settings",
+            Key.D4 or Key.NumPad4 => "playlists",
+            Key.D5 or Key.NumPad5 => "stats",
+            Key.D6 or Key.NumPad6 => "settings",
             _ => null
         };
         if (key != null)

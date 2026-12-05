@@ -176,6 +176,11 @@ public partial class PlayerBar : UserControl
         _player.Repeat = _player.Repeat switch { RepeatMode.Off => RepeatMode.All, RepeatMode.All => RepeatMode.One, _ => RepeatMode.Off };
         UpdateModes();
     }
+    private void AddToPlaylist_Click(object sender, RoutedEventArgs e)
+    {
+        if (_player.Current is { } t && sender is FrameworkElement b) PlaylistMenu.Open(b, t);
+    }
+
     private void Autoplay_Click(object sender, RoutedEventArgs e) { _player.Autoplay = !_player.Autoplay; UpdateModes(); }
 
     private static readonly double[] Speeds = { 0.5, 0.75, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2 };

@@ -180,6 +180,11 @@ public static class DevSnapshot
                 break;
             }
             case "playsettings": main?.ShowPlaybackSettings(); break;
+            case "found":
+                main?.Navigate("home");
+                main?.UpdateLayout();
+                if (main != null && FindChild<Views.HomeView>(main) is { } hv) hv.DevFound(int.TryParse(arg, out int fi) ? fi : 0);
+                break;
             case "playresult":
                 if (main != null && FindChild<Views.SearchView>(main) is { } sv3) sv3.DevPlay(int.TryParse(arg, out int r) ? r : 0);
                 break;

@@ -19,7 +19,42 @@
 
                 <!-- Shrinks (never grows) when the window is too short for the whole column -->
                 <Viewbox StretchDirection="DownOnly" VerticalAlignment="Center">
-                <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
+                <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="Auto"/>
+                </Grid.ColumnDefinitions>
+
+                <!-- Morceau trouvé : arrive à gauche pendant que le logo glisse à droite -->
+                <StackPanel x:Name="FoundCard" Width="380" Margin="0,0,64,0" VerticalAlignment="Center" Visibility="Collapsed">
+                    <StackPanel.RenderTransform><TranslateTransform x:Name="FoundSlide"/></StackPanel.RenderTransform>
+                    <Grid Width="250" Height="250" HorizontalAlignment="Left" Cursor="Hand" MouseLeftButtonUp="FoundMore_Click">
+                        <Grid.Effect><DropShadowEffect BlurRadius="34" ShadowDepth="10" Opacity="0.45" Color="Black"/></Grid.Effect>
+                        <Border CornerRadius="18" Background="{DynamicResource ArtPlaceholderBrush}">
+                            <TextBlock x:Name="FoundInitial" Style="{StaticResource DisplayText}" FontSize="64" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <Border CornerRadius="18"><Border.Background><ImageBrush x:Name="FoundArt" Stretch="UniformToFill"/></Border.Background></Border>
+                    </Grid>
+                    <StackPanel Orientation="Horizontal" Margin="2,22,0,0">
+                        <Ellipse Width="7" Height="7" Fill="{DynamicResource SignalBrush}" VerticalAlignment="Center" Margin="0,1,8,0"/>
+                        <TextBlock x:Name="FoundBadge" FontSize="12" Foreground="{DynamicResource SignalBrush}" TextTrimming="CharacterEllipsis" MaxWidth="360"/>
+                    </StackPanel>
+                    <TextBlock x:Name="FoundTitle" Style="{StaticResource DisplayText}" FontSize="32" FontWeight="Bold" Margin="0,6,0,0"
+                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis" MaxHeight="88" LineHeight="42"/>
+                    <TextBlock x:Name="FoundArtist" Style="{StaticResource MutedText}" FontSize="18" Margin="0,4,0,0" TextTrimming="CharacterEllipsis"/>
+                    <StackPanel Orientation="Horizontal" Margin="0,22,0,0">
+                        <Button x:Name="FoundPlay" Style="{StaticResource PrimaryButton}" Padding="20,11" Margin="0,0,10,0" Click="FoundPlay_Click">
+                            <StackPanel Orientation="Horizontal">
+                                <infra:IconView x:Name="FoundPlayIcon" Data="{StaticResource IconPlayFill}" Width="15" Height="15" Foreground="White" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="FoundPlayText" Text="{infra:T library.play_full}"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SecondaryButton}" Padding="18,11" Click="FoundMore_Click" Content="{infra:T home.see_more}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <StackPanel x:Name="ListenColumn" Grid.Column="1" VerticalAlignment="Center" HorizontalAlignment="Center">
+                    <StackPanel.RenderTransform><TranslateTransform x:Name="ListenSlide"/></StackPanel.RenderTransform>
                     <TextBlock x:Name="StatusTitle" Text="{infra:T home.touchez_pour_shazimer}" Style="{StaticResource DisplayText}" FontSize="34" FontWeight="Bold"
                                HorizontalAlignment="Center" Margin="0,0,0,34"/>
 
@@ -118,6 +153,7 @@
                     </Button>
                     <TextBlock x:Name="HotkeyHint" Style="{StaticResource MutedText}" FontSize="11" HorizontalAlignment="Center" Margin="0,10,0,0" Opacity="0.7"/>
                 </StackPanel>
+                </Grid>
                 </Viewbox>
 
                 <!-- Récemment -->

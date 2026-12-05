@@ -392,6 +392,11 @@ public partial class TrackDetailView : UserControl
         if (StatusText.Text == Loc.T("detail.preview_unavailable")) StatusText.Text = "";
     }
 
+    private void AddToPlaylist_Click(object sender, RoutedEventArgs e)
+    {
+        if (_track != null && sender is FrameworkElement b) PlaylistMenu.Open(b, _track);
+    }
+
     private void Play_Click(object sender, RoutedEventArgs e)
     {
         if (_track == null) return;

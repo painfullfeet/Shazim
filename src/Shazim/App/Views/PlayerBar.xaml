@@ -43,8 +43,12 @@
                     <TextBlock x:Name="NoticeText" Style="{StaticResource MutedText}" FontSize="11" Margin="0,3,0,0" Foreground="{DynamicResource SignalBrush}"
                                TextTrimming="CharacterEllipsis" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="Notice_Click"/>
                 </StackPanel>
-                <ToggleButton x:Name="LikeButton" Grid.Column="2" Style="{StaticResource FavoriteToggle}" VerticalAlignment="Center"
-                              Click="Like_Click" AutomationProperties.Name="{infra:T player.like}" ToolTip="{infra:T player.like}"/>
+                <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
+                    <ToggleButton x:Name="LikeButton" Style="{StaticResource FavoriteToggle}" VerticalAlignment="Center"
+                                  Click="Like_Click" AutomationProperties.Name="{infra:T player.like}" ToolTip="{infra:T player.like}"/>
+                    <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconListPlus}" Width="34" Height="34" FontSize="16" VerticalAlignment="Center"
+                            Click="AddToPlaylist_Click" ToolTip="{infra:T playlist.add_to}" AutomationProperties.Name="{infra:T playlist.add_to}"/>
+                </StackPanel>
             </Grid>
 
             <!-- Centre: transport + timeline -->

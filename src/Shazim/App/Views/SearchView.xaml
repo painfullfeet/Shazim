@@ -91,8 +91,12 @@
                         </StackPanel>
                         <TextBlock Grid.Column="2" Text="{Binding Album}" Style="{StaticResource MutedText}" VerticalAlignment="Center" Margin="0,0,12,0"/>
                         <TextBlock Grid.Column="3" Text="{Binding DurationLabel}" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
-                        <Button Grid.Column="4" Style="{StaticResource IconButton}" Tag="{StaticResource IconQueue}" FontSize="17" Click="Enqueue_Click"
-                                VerticalAlignment="Center" ToolTip="{infra:T search.add_queue}" AutomationProperties.Name="{infra:T search.add_queue}"/>
+                        <StackPanel Grid.Column="4" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconListPlus}" FontSize="17" Click="AddToPlaylist_Click"
+                                    ToolTip="{infra:T playlist.add_to}" AutomationProperties.Name="{infra:T playlist.add_to}"/>
+                            <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconQueue}" FontSize="17" Click="Enqueue_Click"
+                                    ToolTip="{infra:T search.add_queue}" AutomationProperties.Name="{infra:T search.add_queue}"/>
+                        </StackPanel>
                         <ToggleButton Grid.Column="5" Style="{StaticResource FavoriteToggle}" IsChecked="{Binding IsFavorite, Mode=OneWay}"
                                       VerticalAlignment="Center" Click="Like_Click" ToolTip="{infra:T search.like}" AutomationProperties.Name="{infra:T search.like}"/>
                     </Grid>
