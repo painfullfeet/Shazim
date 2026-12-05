@@ -22,6 +22,10 @@ Kostenlose Open-Source-App für Windows, die jeden Song erkennt: YouTube-Video, 
 ---
 
 <p align="center">
+  <img src="docs/demo.gif" alt="Shazim-Demo: ein Titel wird gefunden, ganz abgespielt, dann Vorschläge in der Suche" width="760">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/home.png" alt="Hör-Bildschirm von Shazim" width="49%">
   <img src="docs/screenshots/library.png" alt="Bibliothek der erkannten Titel" width="49%">
 </p>

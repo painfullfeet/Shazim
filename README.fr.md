@@ -23,6 +23,10 @@ Application Windows gratuite et open source pour identifier une chanson : vidéo
 ---
 
 <p align="center">
+  <img src="docs/demo.gif" alt="Démo de Shazim : un morceau est trouvé, écouté en entier, puis des suggestions dans Rechercher" width="760">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/home.png" alt="Écran d'écoute de Shazim avec le gros bouton qui réagit à la musique" width="49%">
   <img src="docs/screenshots/library.png" alt="Bibliothèque des morceaux shazimés" width="49%">
 </p>

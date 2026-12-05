@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Questions & help / Questions et aide
+    url: https://github.com/painfullfeet/Shazim/discussions
+    about: Ask anything, share your setup or your favourite finds. / Posez vos questions, partagez vos trouvailles.
+  - name: Security issue / Problème de sécurité
+    url: https://github.com/painfullfeet/Shazim/blob/main/SECURITY.md
+    about: Please report security issues privately. / Merci de signaler les failles en privé.

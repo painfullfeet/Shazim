@@ -22,6 +22,10 @@ Aplicación gratuita y de código abierto para Windows que identifica cualquier 
 ---
 
 <p align="center">
+  <img src="docs/demo.gif" alt="Demo de Shazim: se encuentra una canción, se escucha entera y luego sugerencias en Buscar" width="760">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/home.png" alt="Pantalla de escucha de Shazim" width="49%">
   <img src="docs/screenshots/library.png" alt="Biblioteca de canciones" width="49%">
 </p>

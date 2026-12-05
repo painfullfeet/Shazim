@@ -53,6 +53,22 @@ public static class DevSnapshot
         switch (parts[0])
         {
             case "nav": main?.CloseTrack(); main?.Navigate(arg); break;
+            case "record":
+            {
+                // "record <name> <frames> <intervalMs>": a series of frames of the main window (for demo GIFs).
+                var a = arg.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+                var dir = Environment.GetEnvironmentVariable("SHAZIM_SNAPSHOT_DIR")!;
+                int frames = a.Length > 1 && int.TryParse(a[1], out int f) ? Math.Clamp(f, 1, 400) : 30;
+                int every = a.Length > 2 && int.TryParse(a[2], out int ms) ? Math.Clamp(ms, 20, 2000) : 80;
+                if (main == null || a.Length == 0) break;
+                for (int n = 0; n < frames; n++)
+                {
+                    Render(main, Path.Combine(dir, $"{a[0]}-{n:000}.png"));
+                    await Task.Delay(every);
+                }
+                File.WriteAllText(Path.Combine(dir, a[0] + ".done"), frames.ToString());
+                break;
+            }
             case "lang": App.Current.ApplyLanguage(arg); break;
             case "close": main?.CloseTrack(); break;
             case "track":

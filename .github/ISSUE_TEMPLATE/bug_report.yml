@@ -1,0 +1,54 @@
+name: Bug report / Signaler un bug
+description: Something does not work as expected. / Quelque chose ne marche pas comme prévu.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time to report a problem! English or French are both fine.
+        Merci de prendre le temps de signaler un problème ! Français ou anglais, au choix.
+  - type: input
+    id: version
+    attributes:
+      label: Shazim version / Version de Shazim
+      description: Settings › About. / Réglages › À propos.
+      placeholder: "3.0.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: windows
+    attributes:
+      label: Windows
+      options:
+        - Windows 11
+        - Windows 10
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where? / Où ?
+      options:
+        - Recognition / Reconnaissance
+        - Auto Shazim
+        - Player, full songs / Lecteur, morceaux en entier
+        - Search, playlists / Recherche, playlists
+        - Library, statistics / Bibliothèque, statistiques
+        - Lyrics, widget / Paroles, widget
+        - Settings, install, update / Réglages, installation, mise à jour
+        - Other / Autre
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Que s'est-il passé ?
+      description: What you did, what you expected, what you got. A screenshot helps a lot. / Ce que vous avez fait, ce que vous attendiez, ce qui s'est passé. Une capture d'écran aide beaucoup.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log (optional) / Journal (facultatif)
+      description: "%LOCALAPPDATA%\\Shazim\\logs — the latest file. It contains no audio, only technical messages. / Le fichier le plus récent. Il ne contient aucun son, seulement des messages techniques."
+      render: text

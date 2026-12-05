@@ -23,6 +23,10 @@ A free, open-source Windows app to identify any song: YouTube video, Twitch stre
 ---
 
 <p align="center">
+  <img src="docs/demo.gif" alt="Shazim demo: a song is found, played in full, then suggestions in Search" width="760">
+</p>
+
+<p align="center">
   <img src="docs/screenshots/home-en.png" alt="Shazim listen screen with the big button reacting to the music" width="49%">
   <img src="docs/screenshots/library-en.png" alt="Library of shazimed tracks" width="49%">
 </p>
