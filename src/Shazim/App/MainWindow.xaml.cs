@@ -52,6 +52,8 @@ public partial class MainWindow : Window
         UpdateAutoStatus();
         StateChanged += (_, _) => UpdateMaximizeState();
 
+        // The big player covers the page only: any menu item brings the page back.
+        NavPanel.PreviewMouseLeftButtonDown += (_, _) => _player.IsExpanded = false;
         SetSidebar(_settings.GetSettings().General.SidebarCollapsed, animate: false);
         Navigate("home", animate: false);
         PreviewKeyDown += OnPreviewKeyDown;
@@ -113,6 +115,12 @@ public partial class MainWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && DialogLayer.Visibility != Visibility.Visible && _player.IsExpanded)
+        {
+            _player.IsExpanded = false;
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape && DialogLayer.Visibility == Visibility.Visible)
         {
             CloseTrack();
@@ -308,6 +316,7 @@ public partial class MainWindow : Window
     /// <summary>Opens the track sheet over the current page.</summary>
     public async void ShowTrack(Core.Models.Track track)
     {
+        _player.IsExpanded = false;
         if (_dialogView == null)
         {
             _dialogView = new TrackDetailView(_services, showHistory: true, allowDelete: true);

@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
@@ -44,6 +44,7 @@ public partial class TrackDetailView : UserControl
             _player.PropertyChanged -= OnPlayerChanged;
             _now.Changed -= OnNowPlayingChanged;
             _lyricsTimer.Stop();
+            if (_rendering) { _rendering = false; CompositionTarget.Rendering -= OnRendering; }
         };
         Loaded += (_, _) =>
         {
@@ -112,6 +113,7 @@ public partial class TrackDetailView : UserControl
         StatusText.Text = "";
 
         BuildPlatforms(track);
+        UpdateDownloadButton();
         BuildInfo(track);
         UpdatePlayer();
         _ = LoadLyricsAsync(track);
@@ -173,34 +175,112 @@ public partial class TrackDetailView : UserControl
         var t = new TextBlock
         {
             // Bigger as soon as there are lyrics; the sung line grows further when live.
-            Text = text, TextWrapping = TextWrapping.Wrap, FontSize = muted ? 15 : BaseLyricSize, Margin = new Thickness(0, 5, 0, 5),
+            Text = text, Tag = text, TextWrapping = TextWrapping.Wrap, FontSize = muted ? 15 : BaseLyricSize, Margin = new Thickness(0, 5, 0, 5),
             FontFamily = (FontFamily)FindResource("BodyFont")
         };
         t.SetResourceReference(TextBlock.ForegroundProperty, muted ? "MistBrush" : "PaperBrush");
         return t;
     }
 
+    // ===== Clock of the lyrics: Shazim's player when it plays this song, else the last Shazam =====
+
+    private double _anchorPos;
+    private long _anchorTicks;
+    private bool _rendering;
+    private readonly List<(System.Windows.Media.GradientStop A, System.Windows.Media.GradientStop B, TimeSpan Start, TimeSpan Length)> _fills = new();
+
+    private static string SongKey(Track t) =>
+        (Core.Services.TrackExtrasService.MainArtist(t.Artist) + "\u0001" + Core.Services.TrackExtrasService.CleanTitle(t.Title)).ToLowerInvariant();
+
+    /// <summary>This song is playing in full in Shazim's player: its clock is exact.</summary>
+    private bool PlayerFollows =>
+        _track != null && Full.Current is { } c && SongKey(c) == SongKey(_track) &&
+        Full.Mode is PlayerMode.Video or PlayerMode.Local && !Full.IsRadio;
+
+    /// <summary>Where the song is now (seconds), or null when nothing tells.</summary>
+    private double? LivePosition()
+    {
+        if (PlayerFollows)
+        {
+            double pos = _anchorPos;
+            if (Full.IsPlaying && !Full.IsLoading)
+                pos += Math.Min(1.0, (System.Diagnostics.Stopwatch.GetTimestamp() - _anchorTicks) / (double)System.Diagnostics.Stopwatch.Frequency);
+            return pos + _now.Nudge;
+        }
+        return _track != null && _now.IsLive(_track.Id, DateTime.UtcNow) ? _now.Position(DateTime.UtcNow)?.TotalSeconds : null;
+    }
+
     /// <summary>Live when this track is the one playing now: highlight + follow, else plain text.</summary>
     private void UpdateLive()
     {
-        bool live = _lyrics is { IsSynced: true } && _track != null && _now.IsLive(_track.Id, DateTime.UtcNow);
-        LyricsBadge.Text = live ? Loc.T("lyrics.live") : "";
+        bool player = PlayerFollows;
+        bool live = _lyrics is { IsSynced: true } && _track != null && (player || _now.IsLive(_track.Id, DateTime.UtcNow));
+        LyricsBadge.Text = live ? Loc.T(player ? "lyrics.live_player" : "lyrics.live") : "";
         NudgePanel.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
         NudgeText.Text = Loc.F("lyrics.nudge", _now.Nudge.ToString("+0.0;-0.0;0", Loc.Instance.Culture));
-        if (live && IsLoaded) _lyricsTimer.Start();
+        if (live && IsLoaded)
+        {
+            if (!_rendering) { _rendering = true; CompositionTarget.Rendering += OnRendering; }
+        }
         else
         {
-            _lyricsTimer.Stop();
+            if (_rendering) { _rendering = false; CompositionTarget.Rendering -= OnRendering; }
             if (_currentLine != -2) Highlight(-1, live: false);
         }
         if (live) Tick();
     }
 
+    private void OnRendering(object? sender, EventArgs e)
+    {
+        if (!IsLoaded) { _rendering = false; CompositionTarget.Rendering -= OnRendering; return; }
+        Tick();
+    }
+
     private void Tick()
     {
         if (_lyrics == null || _track == null) return;
-        if (!_now.IsLive(_track.Id, DateTime.UtcNow)) { UpdateLive(); return; }
-        Highlight(_now.CurrentLine(DateTime.UtcNow), live: true);
+        if (LivePosition() is not { } pos) { UpdateLive(); return; }
+        var now = TimeSpan.FromSeconds(pos + 0.08);
+        Highlight(_lyrics.IndexAt(now), live: true);
+        foreach (var f in _fills)
+        {
+            double p = f.Length.TotalSeconds <= 0 ? 1 : (now - f.Start).TotalSeconds / f.Length.TotalSeconds;
+            p = Math.Clamp(p, 0, 1);
+            f.A.Offset = p;
+            f.B.Offset = p >= 1 ? 1 : Math.Min(1, p + 0.08);
+        }
+    }
+
+    /// <summary>The sung line gets a sweep per word (word-by-word lyrics) or one for the whole line.</summary>
+    private void PrepareFill(TextBlock t, int i, Color sung, Color rest)
+    {
+        _fills.Clear();
+        var lines = _lyrics!.Lines;
+        (System.Windows.Media.LinearGradientBrush, System.Windows.Media.GradientStop, System.Windows.Media.GradientStop) Sweep()
+        {
+            var a = new System.Windows.Media.GradientStop(sung, 0);
+            var b = new System.Windows.Media.GradientStop(rest, 0);
+            return (new System.Windows.Media.LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0),
+                GradientStops = { new System.Windows.Media.GradientStop(sung, 0), a, b, new System.Windows.Media.GradientStop(rest, 1) } }, a, b);
+        }
+        if (lines[i].Words is { Count: > 0 } words)
+        {
+            t.Inlines.Clear();
+            foreach (var w in words)
+            {
+                var (brush, a, b) = Sweep();
+                t.Inlines.Add(new System.Windows.Documents.Run(w.Text) { Foreground = brush });
+                _fills.Add((a, b, w.Start, w.Duration));
+            }
+        }
+        else
+        {
+            var (brush, a, b) = Sweep();
+            t.Foreground = brush;
+            var next = i + 1 < lines.Count ? lines[i + 1].Time : lines[i].Time + TimeSpan.FromSeconds(4);
+            var len = next - lines[i].Time;
+            _fills.Add((a, b, lines[i].Time, len < TimeSpan.FromSeconds(0.5) ? TimeSpan.FromSeconds(0.5) : len > TimeSpan.FromSeconds(10) ? TimeSpan.FromSeconds(10) : len));
+        }
     }
 
     private const double BaseLyricSize = 18, LiveLyricSize = 28;
@@ -222,17 +302,14 @@ public partial class TrackDetailView : UserControl
             {
                 t.FontWeight = FontWeights.Bold;
                 t.FontSize = LiveLyricSize;
-                // Karaoke fill over the time until the next line (or a few seconds for the last one).
-                var lines = _lyrics!.Lines;
-                var dur = i + 1 < lines.Count ? lines[i + 1].Time - lines[i].Time : TimeSpan.FromSeconds(4);
-                var pos = _now.Position(DateTime.UtcNow) ?? lines[i].Time;
-                var left = dur - (pos - lines[i].Time);
-                LyricFx.Fill(t, sung, rest, left < TimeSpan.Zero ? TimeSpan.Zero : left > TimeSpan.FromSeconds(12) ? TimeSpan.FromSeconds(12) : left);
+                // Karaoke: the fill follows the clock every frame (Tick), word by word when timed.
+                PrepareFill(t, i, sung, rest);
                 LyricFx.Enter(t, BaseLyricSize / LiveLyricSize);
             }
             else
             {
                 bool wasCurrent = i == previous && t.FontSize > BaseLyricSize;
+                if (t.Inlines.Count > 1 && t.Tag is string plain) t.Text = plain; // back from word-by-word runs
                 t.FontWeight = FontWeights.Normal;
                 t.FontSize = BaseLyricSize;
                 t.SetResourceReference(TextBlock.ForegroundProperty, "PaperBrush");
@@ -256,8 +333,8 @@ public partial class TrackDetailView : UserControl
         else UpdateLive();
     }
 
-    private void NudgeEarlier_Click(object sender, RoutedEventArgs e) { _now.AddNudge(-0.5); _currentLine = -2; Tick(); }
-    private void NudgeLater_Click(object sender, RoutedEventArgs e) { _now.AddNudge(0.5); _currentLine = -2; Tick(); }
+    private void NudgeEarlier_Click(object sender, RoutedEventArgs e) { _now.AddNudge(-0.5); _currentLine = -2; UpdateLive(); }
+    private void NudgeLater_Click(object sender, RoutedEventArgs e) { _now.AddNudge(0.5); _currentLine = -2; UpdateLive(); }
 
     // ===== Plateformes =====
 
@@ -297,9 +374,9 @@ public partial class TrackDetailView : UserControl
             Style = (Style)FindResource("LinkPill"),
             Padding = new Thickness(16, 10, 18, 10),
             Tag = url,
-            ToolTip = primary ? Loc.F("detail.listen_on", platform) : Loc.T("detail.search_youtube_tip")
+            ToolTip = primary ? (AppNameFor(platform) is { } app ? Loc.F("detail.open_in_app", app) : Loc.F("detail.listen_on", platform)) : Loc.T("detail.search_youtube_tip")
         };
-        b.Click += (s, _) => Shell.Open((string)((Button)s).Tag);
+        b.Click += (s, _) => Shell.OpenPlatform((string)((Button)s).Tag);
         return b;
     }
 
@@ -394,8 +471,15 @@ public partial class TrackDetailView : UserControl
     {
         p.PropertyChanged += (_, e) =>
         {
+            if (e.PropertyName is nameof(PlayerService.Position) or nameof(PlayerService.IsPlaying))
+            {
+                _anchorPos = p.Position;
+                _anchorTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
             if (e.PropertyName is nameof(PlayerService.Current) or nameof(PlayerService.IsPlaying) or nameof(PlayerService.IsLoading) or nameof(PlayerService.Position))
                 Dispatcher.BeginInvoke(UpdatePlayer);
+            if (e.PropertyName is nameof(PlayerService.Current) or nameof(PlayerService.Mode))
+                Dispatcher.BeginInvoke(() => { if (_lyrics != null) { _currentLine = -2; UpdateLive(); } });
         };
         return p;
     }
@@ -411,6 +495,44 @@ public partial class TrackDetailView : UserControl
         PreviewTrack.Visibility = mine ? Visibility.Visible : Visibility.Hidden;
         PreviewBar.Width = PreviewTrack.Width * (mine && full.Duration > 0 ? Math.Clamp(full.Position / full.Duration, 0, 1) : 0);
         if (StatusText.Text == Loc.T("detail.preview_unavailable")) StatusText.Text = "";
+    }
+
+    /// <summary>The installed app a platform button opens ("Spotify", "Cider"…), or null when it opens in the browser.</summary>
+    private string? AppNameFor(string platform)
+    {
+        if (!App.Current.Services.GetRequiredService<SettingsService>().GetSettings().General.OpenInApps) return null;
+        return platform switch
+        {
+            "Spotify" when Shell.HasHandler("spotify") => "Spotify",
+            "Deezer" when Shell.HasHandler("deezer") => "Deezer",
+            "Apple Music" when Shell.HasHandler("music") => SettingsView.MusicAppName(),
+            _ => null
+        };
+    }
+
+    /// <summary>Saves the song as a music file in Documents\Shazim (or shows it when already saved).</summary>
+    private async void Download_Click(object sender, RoutedEventArgs e)
+    {
+        if (_track is not { } t || sender is not FrameworkElement b) return;
+        if (MusicDownloadService.Existing(t) is { } done)
+        {
+            try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + done + "\""); } catch { }
+            return;
+        }
+        DownloadButton.IsEnabled = false;
+        PlaylistMenu.Flash(b, Loc.T("detail.downloading"));
+        var file = await App.Current.Services.GetRequiredService<MusicDownloadService>().SaveAsync(t);
+        DownloadButton.IsEnabled = true;
+        PlaylistMenu.Flash(b, file != null ? Loc.T("detail.downloaded") : Loc.T("detail.download_failed"));
+        UpdateDownloadButton();
+    }
+
+    private void UpdateDownloadButton()
+    {
+        if (_track == null) return;
+        bool saved = MusicDownloadService.Existing(_track) != null;
+        DownloadButton.ToolTip = Loc.T(saved ? "detail.downloaded_show" : "detail.download");
+        DownloadButton.Foreground = (Brush)FindResource(saved ? "WaveBrush" : "MistBrush");
     }
 
     private void AddToPlaylist_Click(object sender, RoutedEventArgs e)

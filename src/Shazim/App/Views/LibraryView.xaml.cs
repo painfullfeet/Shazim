@@ -154,6 +154,49 @@ public partial class LibraryView : UserControl, IRefreshable
         if ((sender as FrameworkElement)?.Tag is TrackItem item) PlayFrom(item);
     }
 
+    /// <summary>"Open in": the song's platforms (their apps when installed: Spotify, Deezer, Apple Music or Cider).</summary>
+    private void OpenIn_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: TrackItem item } b) return;
+        var menu = new ContextMenu { PlacementTarget = b, Placement = System.Windows.Controls.Primitives.PlacementMode.Bottom };
+        var links = item.Track.Platforms.ToList();
+        foreach (var l in links)
+        {
+            var app = l.Platform switch
+            {
+                "Spotify" when Shell.HasHandler("spotify") => "Spotify",
+                "Deezer" when Shell.HasHandler("deezer") => "Deezer",
+                "Apple Music" when Shell.HasHandler("music") => SettingsView.MusicAppName(),
+                _ => null
+            };
+            var mi = new MenuItem { Header = app != null && app != l.Platform ? $"{l.Platform} ({app})" : l.Platform };
+            if (BrandIcons.For(l.Platform) is { } logo)
+                mi.Icon = new IconView { Data = logo, Width = 14, Height = 14, Foreground = new SolidColorBrush(PlatformColors.For(l.Platform)) };
+            var url = l.Url;
+            mi.Click += (_, _) => Shell.OpenPlatform(url);
+            menu.Items.Add(mi);
+        }
+        var yt = new MenuItem { Header = Loc.T("detail.search_youtube") };
+        var q = Uri.EscapeDataString($"{item.Track.Artist} {item.Track.Title}");
+        yt.Click += (_, _) => Shell.Open("https://www.youtube.com/results?search_query=" + q);
+        menu.Items.Add(yt);
+        menu.IsOpen = true;
+    }
+
+    private async void Download_Click(object sender, RoutedEventArgs e)
+    {
+        if (sender is not FrameworkElement { DataContext: TrackItem item } b) return;
+        if (Services.MusicDownloadService.Existing(item.Track) is { } done)
+        {
+            try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + done + "\""); } catch { }
+            return;
+        }
+        PlaylistMenu.Flash(b, Loc.T("detail.downloading"));
+        var file = await App.Current.Services.GetRequiredService<Services.MusicDownloadService>().SaveAsync(item.Track);
+        PlaylistMenu.Flash(b, file != null ? Loc.T("detail.downloaded") : Loc.T("detail.download_failed"));
+        item.RefreshBadges();
+    }
+
     private async void Favorite_Click(object sender, RoutedEventArgs e)
     {
         e.Handled = true;

@@ -243,6 +243,22 @@
                             <Button Style="{StaticResource SecondaryButton}" Content="{infra:T settings.cache_clear}" Click="ClearCache_Click"/>
                         </StackPanel>
                     </Grid>
+                    <ToggleButton x:Name="SaveShazamsSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.save_shazams}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.save_shazams_hint}" Style="{StaticResource RowHint}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <WrapPanel Margin="0,0,0,8">
+                        <Button Style="{StaticResource SecondaryButton}" Content="{infra:T settings.save_all}" Click="SaveAll_Click" Margin="0,0,8,0"/>
+                        <Button Style="{StaticResource GhostButton}" Content="{infra:T settings.open_music_folder}" Click="OpenMusicFolder_Click"/>
+                    </WrapPanel>
+                    <ToggleButton x:Name="OpenInAppsSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.open_in_apps}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="OpenInAppsHint" Style="{StaticResource RowHint}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                    </ToggleButton>
                     <ToggleButton x:Name="SoundCloudSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
                         <StackPanel>
                             <TextBlock Text="{infra:T settings.soundcloud}" Style="{StaticResource RowLabel}"/>

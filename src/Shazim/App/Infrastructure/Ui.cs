@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
 using System.Runtime.CompilerServices;
@@ -71,6 +71,33 @@ public sealed class TrackItem : ObservableObject
     public bool IsCurrent { get => _isCurrent; set => Set(ref _isCurrent, value); }
 
     public string DurationLabel => Track.DurationMs > 0 ? Views.PlayerBar.Clock(Track.DurationMs / 1000.0) : "";
+
+    /// <summary>"Discovery · 2001 · Dance"</summary>
+    public string AlbumLine => string.Join(" · ", new[] { Track.DisplayAlbum, Track.ReleaseYear, Track.Genre }.Where(s => !string.IsNullOrWhiteSpace(s)));
+
+    /// <summary>Saved as a music file in Documents\Shazim.</summary>
+    public bool IsSaved => Services.MusicDownloadService.Existing(Track) != null;
+
+    /// <summary>Plays at once: the user's file or already downloaded.</summary>
+    public bool IsOffline
+    {
+        get
+        {
+            var sp = App.Current.Services;
+            return (sp.GetService(typeof(Core.Video.AudioCacheService)) as Core.Video.AudioCacheService)?.Find(Track) != null ||
+                   (sp.GetService(typeof(Core.Local.LocalMusicLibrary)) as Core.Local.LocalMusicLibrary)?.Find(Track) != null;
+        }
+    }
+
+    public string BadgeText => IsSaved ? Loc.T("library.badge_saved") : IsOffline ? Loc.T("library.badge_offline") : "";
+    public bool HasBadge => BadgeText.Length > 0;
+
+    /// <summary>Recomputes the badges (after a download).</summary>
+    public void RefreshBadges()
+    {
+        OnPropertyChanged(nameof(BadgeText));
+        OnPropertyChanged(nameof(HasBadge));
+    }
 
     /// <summary>Mirrors the bottom player's state on this row.</summary>
     public void SyncWith(Services.PlayerService player)
@@ -325,6 +352,33 @@ public static class Shell
         if (safe == null) return;
         try { Process.Start(new ProcessStartInfo(safe) { UseShellExecute = true }); }
         catch { /* no handler registered for this URL */ }
+    }
+
+    /// <summary>
+    /// Opens a platform link in its desktop app when installed (Spotify, Deezer, Apple Music or
+    /// Cider) and the setting allows it; otherwise in the browser.
+    /// </summary>
+    public static void OpenPlatform(string? url)
+    {
+        bool apps = App.Current.Services.GetService(typeof(Shazim.App.SettingsService)) is Shazim.App.SettingsService s && s.GetSettings().General.OpenInApps;
+        if (apps && Core.Security.LinkPolicy.Sanitize(url) is { } safe &&
+            Core.Security.AppLinks.ToApp(safe, HasHandler) is { } app && Core.Security.AppLinks.IsAppLink(app))
+        {
+            try { Process.Start(new ProcessStartInfo(app) { UseShellExecute = true }); return; }
+            catch { /* fall back to the browser */ }
+        }
+        Open(url);
+    }
+
+    /// <summary>True when Windows knows an app for this link scheme (HKCR\scheme with "URL Protocol").</summary>
+    public static bool HasHandler(string scheme)
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(scheme);
+            return key?.GetValue("URL Protocol") != null;
+        }
+        catch { return false; }
     }
 
     /// <summary>True when the user asked Windows to reduce animations.</summary>

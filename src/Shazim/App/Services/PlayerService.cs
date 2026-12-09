@@ -816,11 +816,15 @@ public sealed class PlayerService : ObservableObject
     private void CheckHalfway()
     {
         if (IsRadio) return;
-        if (_current is not { } t || _halfwayDoneFor == t.Id || _duration <= 0 || _position < _duration / 2) return;
+        // After 3 seconds (not a quick skip): the next two songs are downloaded, so "next" starts at once.
+        if (_current is not { } t || _halfwayDoneFor == t.Id || _position < 3) return;
         _halfwayDoneFor = t.Id;
-        if (PeekNext() is not { } next || FindLocal(next) != null || _cache.Find(next) != null) return;
-        string? videoId = _prefetched is { } pre && pre.TrackId == next.Id ? pre.Lookup.PlayOrder.FirstOrDefault()?.Id : null;
-        _cache.Enqueue(next, videoId);
+        foreach (var next in _queue.Upcoming.Take(2))
+        {
+            if (FindLocal(next) != null || _cache.Find(next) != null) continue;
+            string? videoId = _prefetched is { } pre && pre.TrackId == next.Id ? pre.Lookup.PlayOrder.FirstOrDefault()?.Id : null;
+            _cache.Enqueue(next, videoId);
+        }
     }
 
     private string? _halfwayDoneFor;

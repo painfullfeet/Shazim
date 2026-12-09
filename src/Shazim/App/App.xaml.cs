@@ -197,9 +197,24 @@ public partial class App : Application
         }
     }
 
+    /// <summary>With "save my Shazams" on: the recent Shazams are saved as music files in Documents\Shazim.</summary>
+    public async Task SaveRecentShazamsAsync()
+    {
+        try
+        {
+            var p = Services.GetRequiredService<SettingsService>().GetSettings().Player;
+            if (!p.SaveShazams) return;
+            var all = await Services.GetRequiredService<LibraryService>().GetAllAsync();
+            var recent = all.Where(t => t.LastDetectedAt != null).OrderByDescending(t => t.LastDetectedAt).Take(8);
+            Services.GetRequiredService<MusicDownloadService>().SaveMany(recent);
+        }
+        catch (Exception ex) { _logger.LogWarning("Shazams not saved: {Message}", ex.Message); }
+    }
+
     /// <summary>The 8 most recent Shazams are downloaded ahead, so they play at once.</summary>
     private async Task PrecacheRecentAsync()
     {
+        _ = SaveRecentShazamsAsync();
         var p = Services.GetRequiredService<SettingsService>().GetSettings().Player;
         if (!p.UseYtDlp || !p.Precache) return;
         var all = await Services.GetRequiredService<LibraryService>().GetAllAsync();
@@ -308,6 +323,7 @@ public partial class App : Application
                 services.AddSingleton<Core.Video.YtDlpService>();
                 services.AddSingleton<Core.Player.ListeningLog>();
                 services.AddSingleton<Core.Library.PlaylistService>();
+                services.AddSingleton<MusicDownloadService>();
                 services.AddSingleton(sp => new Core.Video.AudioCacheService(
                     sp.GetRequiredService<Core.Video.YtDlpService>(), sp.GetRequiredService<Core.Video.YouTubeVideoService>(),
                     sp.GetRequiredService<ILogger<Core.Video.AudioCacheService>>(), () =>

@@ -65,6 +65,8 @@
                             <ToggleButton x:Name="FavButton" Style="{StaticResource FavoriteToggle}" Width="44" Height="44" Margin="0,0,4,8" Click="Fav_Click"/>
                             <Button Style="{StaticResource IconButton}" Width="44" Height="44" Tag="{StaticResource IconListPlus}" ToolTip="{infra:T playlist.add_to}"
                                     AutomationProperties.Name="{infra:T playlist.add_to}" Margin="0,0,4,8" Click="AddToPlaylist_Click"/>
+                            <Button x:Name="DownloadButton" Style="{StaticResource IconButton}" Width="44" Height="44" Tag="{StaticResource IconDownload}" ToolTip="{infra:T detail.download}"
+                                    AutomationProperties.Name="{infra:T detail.download}" Margin="0,0,4,8" Click="Download_Click"/>
                             <Button Style="{StaticResource IconButton}" Width="44" Height="44" Tag="{StaticResource IconCopy}" ToolTip="{infra:T trackdetail.copier_artiste_titre}" Margin="0,0,4,8" Click="Copy_Click"/>
                             <Button x:Name="ShazamButton" Style="{StaticResource IconButton}" Width="44" Height="44" Tag="{StaticResource IconGlobe}" ToolTip="{infra:T trackdetail.voir_la_page_du_morceau}" Margin="0,0,4,8" Click="Shazam_Click"/>
                             <Button x:Name="DeleteButton" Style="{StaticResource IconButton}" Width="44" Height="44" Tag="{StaticResource IconTrash}" ToolTip="{infra:T trackdetail.supprimer_de_la_bibliotheque}" Margin="0,0,4,8" Click="Delete_Click"/>

@@ -10,7 +10,7 @@
         </Grid.RowDefinitions>
 
         <!-- Fine progress line glued to the top edge; thicker on hover -->
-        <Grid x:Name="TopLine" Height="3" Background="{DynamicResource LineBrush}" Cursor="Hand" VerticalAlignment="Top"
+        <Grid x:Name="TopLine" Visibility="Collapsed" Height="3" Background="{DynamicResource LineBrush}" Cursor="Hand" VerticalAlignment="Top"
               MouseLeftButtonDown="TopLine_MouseDown" ToolTip="{infra:T player.seek}">
             <Rectangle x:Name="TopFill" Fill="{DynamicResource SignalBrush}" HorizontalAlignment="Left" Width="0"/>
         </Grid>

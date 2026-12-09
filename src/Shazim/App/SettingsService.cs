@@ -96,6 +96,8 @@ public class PlayerSettings
     public bool Precache { get; set; } = true;
     /// <summary>Size limit of the downloaded songs, in MB (100..10000).</summary>
     public int CacheMaxMb { get; set; } = 1000;
+    /// <summary>Each new Shazam is also saved as a music file in Documents\Shazim.</summary>
+    public bool SaveShazams { get; set; }
     /// <summary>When YouTube has nothing: SoundCloud (tracks without DRM only).</summary>
     public bool SoundCloud { get; set; } = true;
     /// <summary>Play the user's own file first when one matches (best quality, all audio options).</summary>
@@ -206,6 +208,9 @@ public class NotificationSettings
 
 public class GeneralSettings
 {
+    /// <summary>Platform buttons open the installed app (Spotify, Deezer, Apple Music or Cider) instead of the browser.</summary>
+    public bool OpenInApps { get; set; } = true;
+
     /// <summary>Closing the window keeps the app running in the notification area.</summary>
     public bool CloseToTray { get; set; } = true;
     public bool StartWithWindows { get; set; }

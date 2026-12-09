@@ -318,6 +318,13 @@ public partial class SettingsView : UserControl, IRefreshable
         UpdateYtDlpStatus();
         PrecacheSwitch.IsChecked = pl.Precache;
         SoundCloudSwitch.IsChecked = pl.SoundCloud;
+        SaveShazamsSwitch.IsChecked = pl.SaveShazams;
+        OpenInAppsSwitch.IsChecked = _settings.GetSettings().General.OpenInApps;
+        var apps = new List<string>();
+        if (Shell.HasHandler("spotify")) apps.Add("Spotify");
+        if (Shell.HasHandler("deezer")) apps.Add("Deezer");
+        if (Shell.HasHandler("music")) apps.Add(MusicAppName());
+        OpenInAppsHint.Text = apps.Count > 0 ? Loc.F("settings.open_in_apps_found", string.Join(", ", apps)) : Loc.T("settings.open_in_apps_none");
         Select(CacheSizeCombo, pl.CacheMaxMb.ToString(System.Globalization.CultureInfo.InvariantCulture));
         if (CacheSizeCombo.SelectedItem == null || (string)((ComboBoxItem)CacheSizeCombo.SelectedItem).Tag != pl.CacheMaxMb.ToString(System.Globalization.CultureInfo.InvariantCulture))
             CacheSizeCombo.SelectedIndex = 2;
@@ -358,6 +365,30 @@ public partial class SettingsView : UserControl, IRefreshable
             cache.Changed += (_, _) => Dispatcher.BeginInvoke(UpdateCacheStatus);
         }
         CacheStatus.Text = Loc.F("settings.cache_status", cache.Count, Math.Round(cache.TotalBytes / (1024.0 * 1024), 0));
+    }
+
+    /// <summary>"Cider" or "Apple Music": the app Windows opens Apple Music links with.</summary>
+    public static string MusicAppName()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.ClassesRoot.OpenSubKey(@"music\shell\open\command");
+            return (key?.GetValue(null) as string)?.Contains("Cider", StringComparison.OrdinalIgnoreCase) == true ? "Cider" : "Apple Music";
+        }
+        catch { return "Apple Music"; }
+    }
+
+    private async void SaveAll_Click(object sender, RoutedEventArgs e)
+    {
+        var all = await _library.GetAllAsync();
+        App.Current.Services.GetRequiredService<MusicDownloadService>().SaveMany(all);
+        ShowSaved(Loc.F("settings.save_all_started", all.Count));
+    }
+
+    private void OpenMusicFolder_Click(object sender, RoutedEventArgs e)
+    {
+        Directory.CreateDirectory(MusicDownloadService.Folder);
+        try { Process.Start(new ProcessStartInfo(MusicDownloadService.Folder) { UseShellExecute = true }); } catch { }
     }
 
     private void ClearCache_Click(object sender, RoutedEventArgs e)
@@ -464,6 +495,10 @@ public partial class SettingsView : UserControl, IRefreshable
         if (pl.UseYtDlp && !ytWasOn) _ = PrepareYtDlpNowAsync();
         pl.Precache = PrecacheSwitch.IsChecked == true;
         pl.SoundCloud = SoundCloudSwitch.IsChecked == true;
+        bool saveWasOn = pl.SaveShazams;
+        pl.SaveShazams = SaveShazamsSwitch.IsChecked == true;
+        s.General.OpenInApps = OpenInAppsSwitch.IsChecked == true;
+        if (pl.SaveShazams && !saveWasOn) _ = App.Current.SaveRecentShazamsAsync();
         int oldMax = pl.CacheMaxMb;
         if (CacheSizeCombo.SelectedItem is ComboBoxItem { Tag: string mb }) pl.CacheMaxMb = int.Parse(mb, System.Globalization.CultureInfo.InvariantCulture);
         UpdateStreamRows(pl);
