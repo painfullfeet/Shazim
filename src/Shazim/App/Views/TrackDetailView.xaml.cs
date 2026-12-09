@@ -322,7 +322,8 @@ public partial class TrackDetailView : UserControl
     private async Task AddExtrasAsync(Track track, StackPanel? released)
     {
         var e = await _extras.GetAsync(track);
-        if (e == null || _track?.Id != track.Id) return;
+        if (_track?.Id != track.Id) return;
+        if (e == null) { await AddMusicBrainzAsync(track, null); return; }
         if (e.ReleaseDateValue is { } date)
         {
             var text = date.ToString("d MMMM yyyy", Loc.Instance.Culture);
@@ -335,7 +336,27 @@ public partial class TrackDetailView : UserControl
         var featured = e.Contributors.Where(c => !track.Artist.Contains(c, StringComparison.OrdinalIgnoreCase)).ToList();
         if (featured.Count > 0) AddInfo(Loc.T("detail.contributors"), string.Join(", ", featured));
         if (e.Isrc != null) AddInfo("ISRC", e.Isrc);
+        await AddMusicBrainzAsync(track, e.Isrc);
     }
+
+    /// <summary>From MusicBrainz: original release (when older than the album shown) and who made the song.</summary>
+    private async Task AddMusicBrainzAsync(Track track, string? isrc)
+    {
+        var mb = await App.Current.Services.GetRequiredService<Core.Services.MusicBrainzService>().GetFactsAsync(track, isrc);
+        if (mb == null || _track?.Id != track.Id) return;
+        var year = mb.FirstRelease is { Length: >= 4 } fr ? fr[..4] : null;
+        if (year != null && year != track.ReleaseYear) AddInfo(Loc.T("detail.first_release"), FormatDate(mb.FirstRelease!), Loc.T("detail.from_musicbrainz"));
+        if (mb.OriginalRelease is { } orig && !string.Equals(orig, track.Album, StringComparison.OrdinalIgnoreCase))
+            AddInfo(Loc.T("detail.original_release"), orig, Loc.T("detail.from_musicbrainz"));
+        foreach (var group in mb.Credits.GroupBy(c => c.Key).Take(5))
+            AddInfo(Loc.T("credit." + group.Key), string.Join(", ", group.Select(c => c.Value).Take(4)), Loc.T("detail.from_musicbrainz"));
+    }
+
+    private static string FormatDate(string d) =>
+        DateTime.TryParseExact(d, "yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var full)
+            ? full.ToString("d MMMM yyyy", Loc.Instance.Culture)
+            : DateTime.TryParseExact(d, "yyyy-MM", System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var month)
+                ? month.ToString("MMMM yyyy", Loc.Instance.Culture) : d;
 
     private StackPanel? AddInfo(string label, string? value, string? tooltip = null)
     {

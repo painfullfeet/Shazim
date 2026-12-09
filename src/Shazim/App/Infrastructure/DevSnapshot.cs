@@ -196,6 +196,11 @@ public static class DevSnapshot
                 break;
             }
             case "playsettings": main?.ShowPlaybackSettings(); break;
+            case "radioplay":
+                main?.Navigate("radio");
+                main?.UpdateLayout();
+                if (main != null && FindChild<Views.RadioView>(main) is { } rv) rv.DevPlay(int.TryParse(arg, out int ri) ? ri : 0);
+                break;
             case "found":
                 main?.Navigate("home");
                 main?.UpdateLayout();

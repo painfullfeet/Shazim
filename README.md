@@ -74,6 +74,7 @@ It can also use your microphone to recognise the music in the room, or both at t
 | ✨ **Found!** *(new in 3.0)* | When a song is found, the logo glides to the right and the song appears on the left: artwork, title, play in full, see more. |
 | 📃 **Playlists** *(new in 3.0)* | Create your own playlists and add songs from Search, a song's page or the player. |
 | 📊 **Listening stats** *(new in 3.0)* | Listening time, most played songs and artists, where the sound comes from. Search suggests songs from what you listened to lately. |
+| 📻 **Radio** *(new in 3.1)* | 50,000+ internet radios ([Radio Browser](https://www.radio-browser.info)): popular in your country, styles, search, favourites. With Auto Shazim on, every song on the radio lands in your library. Song pages get credits and the original release from [MusicBrainz](https://musicbrainz.org); suggestions use [ListenBrainz](https://listenbrainz.org) listening data. |
 | 🔎 **Where it came from** | Auto Shazim tells you which app was playing the song (Spotify, Chrome, Discord…). |
 | 🥚 **A hidden surprise** | Click the logo in *About* a few times… |
 | 🎨 **Themes and colours** | 4 themes (*Night*, *Midnight* pure black for OLED, *Light*, *Follow Windows*), 5 accent colours or your own (hue + hex code). |
@@ -177,7 +178,7 @@ Turn on the **Auto Shazim** switch in the sidebar: Shazim listens in a loop and 
 | `Ctrl+Shift+S` | Shazim (anywhere in Windows) |
 | `Ctrl+Shift+A` | Turn Auto Shazim on / off (anywhere in Windows) |
 | `Space` | Shazim / play the selected preview |
-| `Ctrl+1` … `Ctrl+6` | Search · Listen · Library · Playlists · Statistics · Settings |
+| `Ctrl+1` … `Ctrl+7` | Search · Listen · Library · Playlists · Radio · Statistics · Settings |
 | `Ctrl+B` | Collapse / expand the sidebar |
 | `F11` | Full screen |
 | `Enter` | Open the selected track |

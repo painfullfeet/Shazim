@@ -61,6 +61,7 @@ También puede usar el micrófono para reconocer la música de la habitación, o
 | ✨ **¡Encontrada!** *(nuevo en 3.0)* | El logo se desliza a la derecha y la canción aparece a la izquierda: portada, título, escuchar entera, ver más. |
 | 📃 **Listas** *(nuevo en 3.0)* | Crea tus listas y añade canciones desde Buscar, la ficha o el reproductor. |
 | 📊 **Estadísticas de escucha** *(nuevo en 3.0)* | Tiempo de escucha, canciones y artistas más escuchados. Buscar sugiere canciones según lo que escuchaste. |
+| 📻 **Radio** *(nuevo en 3.1)* | Más de 50 000 radios (Radio Browser): populares en tu país, por estilo, búsqueda, favoritas. Con Auto Shazim, cada canción de la radio llega a tu biblioteca. Créditos y lanzamiento original de MusicBrainz; sugerencias con ListenBrainz. |
 | 🪟 **Widget compacto** | Pequeña tarjeta siempre visible: carátula, título, artista, Auto Shazim, botón Shazimear y la línea de la letra. |
 | 📊 **Estadísticas** | Canciones y shazims, gráfico de 30 días, canción del mes, la más shazimeada, la primera, artistas y géneros, PC / micro / Auto. |
 | 🔔 **Pop-up Shazim** | Cuando Auto Shazim encuentra una canción aparece una tarjetita sobre la barra de tareas, sin robar el foco. O una notificación de Windows, con o sin sonido. |
@@ -113,7 +114,7 @@ Aunque Shazim esté minimizado, pulsa **`Ctrl+Mayús+S`** desde cualquier aplica
 |---|---|
 | `Ctrl+Mayús+S` | Shazimear (en todo Windows) |
 | `Ctrl+Mayús+A` | Activar / desactivar Auto Shazim |
-| `Ctrl+1` … `Ctrl+6` | Buscar · Escuchar · Biblioteca · Listas · Estadísticas · Ajustes |
+| `Ctrl+1` … `Ctrl+7` | Buscar · Escuchar · Biblioteca · Listas · Radio · Estadísticas · Ajustes |
 | `Ctrl+B` · `F11` | Barra lateral · Pantalla completa |
 
 ## Privacidad

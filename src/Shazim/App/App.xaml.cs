@@ -301,6 +301,8 @@ public partial class App : Application
                 services.AddSingleton<Core.Services.TrackExtrasService>();
                 services.AddSingleton<NowPlayingService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
+                services.AddSingleton<Core.Services.MusicBrainzService>();
+                services.AddSingleton<Core.Radio.RadioService>();
                 services.AddSingleton<SuggestionService>();
                 services.AddSingleton<Core.Video.YtDlpService>();
                 services.AddSingleton<Core.Player.ListeningLog>();

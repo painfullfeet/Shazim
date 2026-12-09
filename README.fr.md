@@ -74,6 +74,7 @@ Il peut aussi utiliser ton micro pour reconnaître la musique de la pièce, ou l
 | ✨ **Trouvé !** *(nouveau en 3.0)* | Quand un morceau est trouvé, le logo glisse à droite et le morceau apparaît à gauche : pochette, titre, écouter en entier, voir plus. |
 | 📃 **Playlists** *(nouveau en 3.0)* | Créez vos playlists et ajoutez des morceaux depuis Rechercher, la fiche d'un morceau ou le lecteur. |
 | 📊 **Statistiques d'écoute** *(nouveau en 3.0)* | Temps d'écoute, morceaux et artistes les plus écoutés, d'où vient le son. Rechercher propose des morceaux d'après vos écoutes récentes. |
+| 📻 **Radio** *(nouveau en 3.1)* | Plus de 50 000 radios ([Radio Browser](https://www.radio-browser.info)) : populaires dans votre pays, par style, recherche, favoris. Avec Auto Shazim activé, chaque morceau passé à la radio arrive dans votre bibliothèque. Les fiches gagnent les crédits et la sortie d'origine ([MusicBrainz](https://musicbrainz.org)) ; les suggestions utilisent les écoutes de [ListenBrainz](https://listenbrainz.org). |
 | 🔎 **D'où vient le son** | Auto Shazim indique l'application qui jouait le morceau (Spotify, Chrome, Discord…). |
 | 🥚 **Une surprise cachée** | Clique plusieurs fois sur le logo dans *À propos*… |
 | 🎨 **Thèmes et couleurs** | 4 thèmes (*Nuit*, *Minuit* noir pur pour OLED, *Clair*, *Suivre Windows*), 5 couleurs d'accent ou ta propre couleur (teinte + code hexadécimal). |
@@ -182,7 +183,7 @@ Active l'interrupteur **Auto Shazim** dans la barre latérale : Shazim écoute e
 | `Ctrl+Maj+S` | Shazimer (partout dans Windows) |
 | `Ctrl+Maj+A` | Activer / couper Auto Shazim (partout dans Windows) |
 | `Espace` | Shazimer / écouter l'extrait sélectionné |
-| `Ctrl+1` … `Ctrl+6` | Rechercher · Écouter · Bibliothèque · Playlists · Statistiques · Réglages |
+| `Ctrl+1` … `Ctrl+7` | Rechercher · Écouter · Bibliothèque · Playlists · Radio · Statistiques · Réglages |
 | `Ctrl+B` | Réduire / agrandir la barre latérale |
 | `F11` | Plein écran |
 | `Entrée` | Ouvrir le morceau sélectionné |

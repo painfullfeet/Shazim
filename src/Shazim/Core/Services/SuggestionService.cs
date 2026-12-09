@@ -25,8 +25,12 @@ public sealed class SuggestionService
     private Suggestions? _cached;
     private DateTime _cachedAt;
 
-    public SuggestionService(CatalogSearchService catalog, LibraryService library, IAppHttpClientFactory http, ILogger<SuggestionService> logger)
+    private readonly MusicBrainzService? _brainz;
+
+    public SuggestionService(CatalogSearchService catalog, LibraryService library, IAppHttpClientFactory http, ILogger<SuggestionService> logger,
+        MusicBrainzService? brainz = null)
     {
+        _brainz = brainz;
         _catalog = catalog;
         _library = library;
         _http = http;
@@ -115,8 +119,17 @@ public sealed class SuggestionService
         }
     }
 
-    /// <summary>Deezer's related artists (public API, no key).</summary>
+    /// <summary>
+    /// Artists listeners also play: ListenBrainz first (open listening data from millions of
+    /// listens), Deezer's related artists when ListenBrainz has nothing.
+    /// </summary>
     private async Task<List<string>> RelatedAsync(string artist, CancellationToken ct)
+    {
+        if (_brainz != null && (await _brainz.SimilarArtistsAsync(artist, ct).ConfigureAwait(false)) is { Count: > 0 } lb) return lb.Take(3).ToList();
+        return await DeezerRelatedAsync(artist, ct).ConfigureAwait(false);
+    }
+
+    private async Task<List<string>> DeezerRelatedAsync(string artist, CancellationToken ct)
     {
         try
         {

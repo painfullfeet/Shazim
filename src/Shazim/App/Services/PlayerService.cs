@@ -1,6 +1,7 @@
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Threading;
+using Microsoft.Extensions.DependencyInjection;
 using Shazim.App.Infrastructure;
 using Shazim.App.Views;
 using Shazim.Core.Models;
@@ -119,7 +120,7 @@ public sealed class PlayerService : ObservableObject
                     break;
                 case PlayerMode.Local:
                     // Streams: the decoder's own length estimate can be a few seconds off, trust yt-dlp's.
-                    Duration = _knownDuration > 0 ? _knownDuration : _engine.Duration;
+                    Duration = IsRadio ? 0 : _knownDuration > 0 ? _knownDuration : _engine.Duration;
                     Position = _duration > 0 ? Math.Min(_engine.Position, _duration) : _engine.Position;
                     CheckHalfway();
                     MaybeTransitionLocal();
@@ -136,7 +137,7 @@ public sealed class PlayerService : ObservableObject
 
     // ===== State =====
 
-    public Track? Current { get => _current; private set { if (!ReferenceEquals(_current, value)) FlushListen(); if (Set(ref _current, value)) { OnPropertyChanged(nameof(HasTrack)); OnPropertyChanged(nameof(IsFavorite)); if (value != null) _suggestions.NotePlayed(value); } } }
+    public Track? Current { get => _current; private set { if (!ReferenceEquals(_current, value)) FlushListen(); if (Set(ref _current, value)) { OnPropertyChanged(nameof(HasTrack)); OnPropertyChanged(nameof(IsFavorite)); if (value != null && !Core.Radio.RadioService.IsRadio(value)) _suggestions.NotePlayed(value); } } }
     public bool HasTrack => _current != null;
     public PlayerMode Mode { get => _mode; private set { if (Set(ref _mode, value)) { OnPropertyChanged(nameof(IsVideo)); OnPropertyChanged(nameof(ShowsWebPlayer)); } } }
     public bool IsVideo => _mode == PlayerMode.Video;
@@ -202,7 +203,8 @@ public sealed class PlayerService : ObservableObject
     public bool HasPrevious => _queue.HasPrevious || _position > 3;
 
     /// <summary>True while Shazim itself makes sound (Auto Shazim must not identify it).</summary>
-    public bool IsAudible => _isPlaying || _isLoading;
+    public bool IsAudible => (_isPlaying || _isLoading) && !IsRadio; // a radio is meant to be identified by Auto Shazim
+    public bool IsRadio => Core.Radio.RadioService.IsRadio(_current);
 
     // ===== Video surface =====
 
@@ -256,6 +258,7 @@ public sealed class PlayerService : ObservableObject
 
     public void Pause()
     {
+        if (IsRadio && _mode == PlayerMode.Local) { _engine.Stop(); IsPlaying = false; return; } // live: resuming restarts the stream
         if (_mode == PlayerMode.Video) _host?.Pause();
         else if (_mode == PlayerMode.Preview && _ownsPreview) _preview.Pause();
         else if (_mode == PlayerMode.Local) _engine.Pause();
@@ -270,6 +273,7 @@ public sealed class PlayerService : ObservableObject
     public void Resume()
     {
         if (_current == null) return;
+        if (IsRadio && _radio != null) { PlayRadio(_radio); return; }
         if (_mode == PlayerMode.Video) { _host?.Play(); IsPlaying = true; }
         else if (_mode == PlayerMode.Preview && _ownsPreview && _preview.TrackId == _current.Id) { _preview.Resume(); IsPlaying = true; }
         else if (_mode == PlayerMode.Local && _engine.IsActive) { _engine.Resume(); IsPlaying = true; }
@@ -478,6 +482,13 @@ public sealed class PlayerService : ObservableObject
     public async Task ToggleFavoriteAsync()
     {
         if (_current is not { } t) return;
+        if (IsRadio && _radio != null)
+        {
+            _radios.SetFavorite(_radio, !_radios.IsFavorite(_radio.Id));
+            t.IsFavorite = _radios.IsFavorite(_radio.Id);
+            OnPropertyChanged(nameof(IsFavorite));
+            return;
+        }
         var saved = await _library.LikeAsync(t, !t.IsFavorite);
         if (_current?.Id == t.Id)
         {
@@ -752,8 +763,59 @@ public sealed class PlayerService : ObservableObject
     /// Half of the song played: the next one is downloaded now, so it starts at once
     /// (or crossfades without waiting).
     /// </summary>
+    // ===== Internet radio =====
+
+    private Core.Radio.RadioStation? _radio;
+    private Core.Radio.RadioService _radios => App.Current.Services.GetRequiredService<Core.Radio.RadioService>();
+
+    /// <summary>The station being played, or null.</summary>
+    public Core.Radio.RadioStation? CurrentStation => IsRadio ? _radio : null;
+
+    /// <summary>Plays a live station in the audio engine (EQ, output device). No queue: next/previous do nothing.</summary>
+    public async void PlayRadio(Core.Radio.RadioStation station)
+    {
+        int generation = ++_generation;
+        StopOutputs();
+        _radio = station;
+        var t = station.ToTrack();
+        t.IsFavorite = _radios.IsFavorite(station.Id);
+        _queue.Set(new[] { t });
+        Current = t;
+        _lookup = null;
+        _localFile = null;
+        _streamVideoId = null;
+        _knownDuration = 0;
+        Position = Duration = 0;
+        Notice = "";
+        Mode = PlayerMode.Local;
+        SourceLabel = "Radio";
+        IsLoading = true;
+        IsPlaying = true;
+        OnPropertyChanged(nameof(IsFavorite));
+        OnPropertyChanged(nameof(Upcoming));
+        OnPropertyChanged(nameof(HasNext));
+        OnPropertyChanged(nameof(CurrentStation));
+        try
+        {
+            if (!await _engine.StartAsync(station.Url, 0, 0, () => generation == _generation)) return;
+        }
+        catch (Exception ex)
+        {
+            Log.LogInformation("Radio stream failed: {Message}", ex.Message);
+            if (generation != _generation) return;
+            IsLoading = false;
+            IsPlaying = false;
+            Notice = Loc.T("radio.unavailable");
+            return;
+        }
+        IsLoading = false;
+        _previewClock.Start();
+        _ = _radios.ReportClickAsync(station);
+    }
+
     private void CheckHalfway()
     {
+        if (IsRadio) return;
         if (_current is not { } t || _halfwayDoneFor == t.Id || _duration <= 0 || _position < _duration / 2) return;
         _halfwayDoneFor = t.Id;
         if (PeekNext() is not { } next || FindLocal(next) != null || _cache.Find(next) != null) return;

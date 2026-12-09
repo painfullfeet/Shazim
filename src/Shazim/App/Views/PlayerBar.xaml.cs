@@ -178,7 +178,7 @@ public partial class PlayerBar : UserControl
     }
     private void AddToPlaylist_Click(object sender, RoutedEventArgs e)
     {
-        if (_player.Current is { } t && sender is FrameworkElement b) PlaylistMenu.Open(b, t);
+        if (_player.Current is { } t && !_player.IsRadio && sender is FrameworkElement b) PlaylistMenu.Open(b, t);
     }
 
     private void Autoplay_Click(object sender, RoutedEventArgs e) { _player.Autoplay = !_player.Autoplay; UpdateModes(); }

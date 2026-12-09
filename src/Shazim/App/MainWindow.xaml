@@ -63,6 +63,8 @@
                                      GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.bibliotheque}"/>
                         <RadioButton x:Name="NavPlaylists" Style="{StaticResource NavItem}" Tag="{StaticResource IconPlaylist}" Content="{infra:T mainwin.playlists}"
                                      GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.playlists}"/>
+                        <RadioButton x:Name="NavRadio" Style="{StaticResource NavItem}" Tag="{StaticResource IconRadio}" Content="{infra:T mainwin.radio}"
+                                     GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.radio}"/>
                         <RadioButton x:Name="NavStats" Style="{StaticResource NavItem}" Tag="{StaticResource IconChartBar}" Content="{infra:T mainwin.statistiques}"
                                      GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.statistiques}"/>
                         <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Tag="{StaticResource IconGearSix}" Content="{infra:T mainwin.reglages}"
