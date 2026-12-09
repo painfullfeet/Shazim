@@ -466,6 +466,8 @@
   "settings.voir_le_journal": "Voir le journal",
   "settings.wheel_step": "Pas de la molette",
   "settings.wheel_step_hint": "Survolez le volume ou un curseur et tournez la molette, sans cliquer.",
+  "settings.word_by_word": "Paroles karaoké mot à mot",
+  "settings.word_by_word_hint": "Chaque mot s'allume au moment où il est chanté, quand le minutage existe (source tierce NetEase, non officielle). Sinon, ligne par ligne.",
   "settings.youtube_key": "Clé YouTube (facultative)",
   "settings.ytdlp": "Lecture audio directe (yt-dlp)",
   "settings.ytdlp_downloading": "Téléchargement de yt-dlp…",

@@ -47,6 +47,20 @@ public class OpenMusicDataTests
     }
 
     [Fact]
+    public void Yrc_ParsesWordTimingsAndSkipsCredits()
+    {
+        var yrc = "{\"t\":0,\"c\":[{\"tx\":\"作词: \"}]}\n[30260,2040](30260,480,0)One (30740,480,0)more (31220,1080,0)time\n[45920,1770](45920,480,0)One (46400,450,0)more (46850,840,0)time";
+        var lines = Shazim.Core.Lyrics.YrcParser.Parse(yrc);
+        Assert.Equal(2, lines.Count);
+        Assert.Equal("One more time", lines[0].Text);
+        Assert.Equal(TimeSpan.FromMilliseconds(30740), lines[0].Words![1].Start);
+        Assert.Equal(TimeSpan.FromMilliseconds(32300), lines[0].End);
+        var l = Shazim.Core.Lyrics.TrackLyrics.FromLrc(null, null, words: yrc);
+        Assert.True(l.IsSynced && l.HasWords);
+        Assert.Equal(1, l.IndexAt(TimeSpan.FromSeconds(46)));
+    }
+
+    [Fact]
     public void Playable_KeepsPlainMp3AacStreams()
     {
         var list = RadioService.Playable(new[]

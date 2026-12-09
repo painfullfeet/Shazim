@@ -18,7 +18,6 @@ public partial class ExpandedPlayerView : UserControl
 {
     private readonly PlayerService _player;
     private readonly LyricsService _lyricsService;
-    private readonly DispatcherTimer _lyricsClock = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private TrackLyrics? _lyrics;
     private string? _lyricsFor;
     private int _currentLine = -1;
@@ -31,10 +30,17 @@ public partial class ExpandedPlayerView : UserControl
         _player = services.GetRequiredService<PlayerService>();
         _lyricsService = services.GetRequiredService<LyricsService>();
         _player.PropertyChanged += OnPlayerChanged;
-        _lyricsClock.Tick += (_, _) => FollowLyrics();
+        _player.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName is nameof(PlayerService.Position) or nameof(PlayerService.IsPlaying))
+            {
+                _anchorPos = _player.Position;
+                _anchorTicks = System.Diagnostics.Stopwatch.GetTimestamp();
+            }
+        };
         VideoPopup.Opened += (_, _) => { VideoChoice.IsHitTestVisible = false; VideoList.ItemsSource = _player.Candidates; };
         VideoPopup.Closed += (_, _) => VideoChoice.IsHitTestVisible = true;
-        IsVisibleChanged += (_, _) => { if (IsVisible) { UpdateAll(); _lyricsClock.Start(); } else _lyricsClock.Stop(); };
+        IsVisibleChanged += (_, _) => { if (IsVisible) { UpdateAll(); StartRendering(); } else StopRendering(); };
         // Lyrics beside the video when there is room (from the default window size up).
         SizeChanged += (_, _) => LyricsColumn.Width = new GridLength(ActualWidth < 760 ? 0 : ActualWidth < 1100 ? 290 : 360);
     }
@@ -76,6 +82,7 @@ public partial class ExpandedPlayerView : UserControl
         _lyrics = null;
         _currentLine = -1;
         _lines.Clear();
+        _fills.Clear();
         LyricsPanel.Children.Clear();
         LyricsEmpty.Text = Loc.T("player.lyrics_loading");
         LyricsEmpty.Visibility = Visibility.Visible;
@@ -91,43 +98,130 @@ public partial class ExpandedPlayerView : UserControl
             return;
         }
         LyricsEmpty.Visibility = Visibility.Collapsed;
-        foreach (var line in lyrics.Lines)
+        var paper = (TryFindResource("PaperBrush") as SolidColorBrush)?.Color ?? Colors.White;
+        var rest = Color.FromArgb(0x5A, paper.R, paper.G, paper.B);
+        for (int n = 0; n < lyrics.Lines.Count; n++)
         {
+            var line = lyrics.Lines[n];
             var tb = new TextBlock
             {
-                Text = string.IsNullOrWhiteSpace(line.Text) ? "♪" : line.Text,
-                TextWrapping = TextWrapping.Wrap, FontSize = 19, FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 0, 0, 14),
-                Opacity = lyrics.IsSynced ? 0.38 : 0.85,
+                TextWrapping = TextWrapping.Wrap, FontSize = 21, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 16),
+                Opacity = lyrics.IsSynced ? 0.42 : 0.85,
                 Cursor = lyrics.IsSynced ? Cursors.Hand : null,
                 Tag = line.Time
             };
-            tb.SetResourceReference(TextBlock.ForegroundProperty, "PaperBrush");
             tb.SetResourceReference(TextBlock.FontFamilyProperty, "BodyFont");
-            if (lyrics.IsSynced) tb.MouseLeftButtonUp += (_, _) => { if (_player.IsVideo && tb.Tag is TimeSpan ts && _player.Duration > 0) _player.Seek(ts.TotalSeconds / _player.Duration); };
+            var fills = new List<(GradientStop A, GradientStop B, TimeSpan Start, TimeSpan Length)>();
+            if (lyrics.IsSynced && line.Words is { Count: > 0 } words)
+            {
+                // Word by word: each word gets its own sweep, timed by the lyrics.
+                foreach (var w in words)
+                {
+                    var (brush, a, b) = Sweep(paper, rest);
+                    tb.Inlines.Add(new System.Windows.Documents.Run(w.Text) { Foreground = brush });
+                    fills.Add((a, b, w.Start, w.Duration));
+                }
+            }
+            else if (lyrics.IsSynced)
+            {
+                // Line by line: the sweep lasts until the next line.
+                tb.Text = string.IsNullOrWhiteSpace(line.Text) ? "♪" : line.Text;
+                var (brush, a, b) = Sweep(paper, rest);
+                tb.Foreground = brush;
+                var next = n + 1 < lyrics.Lines.Count ? lyrics.Lines[n + 1].Time : line.Time + TimeSpan.FromSeconds(4);
+                fills.Add((a, b, line.Time, TimeSpan.FromTicks(Math.Clamp((next - line.Time).Ticks, TimeSpan.FromSeconds(0.5).Ticks, TimeSpan.FromSeconds(8).Ticks))));
+            }
+            else
+            {
+                tb.Text = line.Text.Length == 0 ? " " : line.Text;
+                tb.SetResourceReference(TextBlock.ForegroundProperty, "PaperBrush");
+            }
+            if (lyrics.IsSynced) tb.MouseLeftButtonUp += (_, _) => { if (FollowsSong && tb.Tag is TimeSpan ts && _player.Duration > 0) _player.Seek(ts.TotalSeconds / _player.Duration); };
             _lines.Add(tb);
+            _fills.Add(fills);
             LyricsPanel.Children.Add(tb);
         }
     }
 
-    /// <summary>Lights up the line being sung (only for full songs: a preview's clock is not the song's).</summary>
+    /// <summary>A brush whose sung part (left) grows when the two middle stops move right.</summary>
+    private static (LinearGradientBrush Brush, GradientStop A, GradientStop B) Sweep(Color sung, Color rest)
+    {
+        var a = new GradientStop(sung, 0);
+        var b = new GradientStop(rest, 0);
+        var brush = new LinearGradientBrush { StartPoint = new Point(0, 0), EndPoint = new Point(1, 0), GradientStops = { new GradientStop(sung, 0), a, b, new GradientStop(rest, 1) } };
+        return (brush, a, b);
+    }
+
+    private static void SetFill((GradientStop A, GradientStop B, TimeSpan Start, TimeSpan Length) f, double p)
+    {
+        p = Math.Clamp(p, 0, 1);
+        f.A.Offset = p;
+        f.B.Offset = p >= 1 ? 1 : Math.Min(1, p + 0.08); // soft edge
+    }
+
+    private readonly List<List<(GradientStop A, GradientStop B, TimeSpan Start, TimeSpan Length)>> _fills = new();
+    private double _anchorPos;
+    private long _anchorTicks;
+    private bool _rendering;
+
+    /// <summary>Lyrics follow the clock of full songs (video or audio engine), not previews or radios.</summary>
+    private bool FollowsSong => _player.Mode is PlayerMode.Video or PlayerMode.Local && !_player.IsRadio;
+
+    /// <summary>Where the song is now, smoothed between the player's position updates.</summary>
+    private double NowSeconds()
+    {
+        if (!_player.IsPlaying || _player.IsLoading) return _anchorPos;
+        double elapsed = (System.Diagnostics.Stopwatch.GetTimestamp() - _anchorTicks) / (double)System.Diagnostics.Stopwatch.Frequency;
+        return _anchorPos + Math.Min(elapsed, 1.0);
+    }
+
+    private void StartRendering()
+    {
+        if (_rendering) return;
+        _rendering = true;
+        CompositionTarget.Rendering += OnRendering;
+    }
+
+    private void StopRendering()
+    {
+        if (!_rendering) return;
+        _rendering = false;
+        CompositionTarget.Rendering -= OnRendering;
+    }
+
+    private void OnRendering(object? sender, EventArgs e)
+    {
+        if (!IsVisible) { StopRendering(); return; }
+        FollowLyrics();
+    }
+
+    /// <summary>Lights up the line being sung and sweeps its words (only for full songs: a preview's clock is not the song's).</summary>
     private void FollowLyrics()
     {
-        if (_lyrics is not { IsSynced: true } || !_player.IsVideo || _lines.Count == 0) return;
-        int index = _lyrics.IndexAt(TimeSpan.FromSeconds(_player.Position + 0.2));
-        if (index == _currentLine) return;
-        _currentLine = index;
-        for (int i = 0; i < _lines.Count; i++)
+        if (_lyrics is not { IsSynced: true } || !FollowsSong || _lines.Count == 0) return;
+        var now = TimeSpan.FromSeconds(NowSeconds() + 0.08);
+        int index = _lyrics.IndexAt(now);
+        if (index != _currentLine)
         {
-            double target = i == index ? 1 : Math.Abs(i - index) == 1 ? 0.55 : 0.32;
-            if (Shell.ReduceMotion) _lines[i].Opacity = target;
-            else _lines[i].BeginAnimation(OpacityProperty, new DoubleAnimation(target, TimeSpan.FromMilliseconds(220)));
+            int previous = _currentLine;
+            _currentLine = index;
+            for (int i = 0; i < _lines.Count; i++)
+            {
+                double target = i == index ? 1 : Math.Abs(i - index) == 1 ? 0.6 : 0.36;
+                if (Shell.ReduceMotion) _lines[i].Opacity = target;
+                else _lines[i].BeginAnimation(OpacityProperty, new DoubleAnimation(target, TimeSpan.FromMilliseconds(240)));
+                if (i != index) foreach (var f in _fills[i]) SetFill(f, i < index ? 1 : 0);
+            }
+            if (index >= 0 && index < _lines.Count)
+            {
+                if (Math.Abs(index - previous) == 1) LyricFx.Enter(_lines[index], 0.94, 8);
+                var y = _lines[index].TransformToAncestor(LyricsPanel).Transform(new Point(0, 0)).Y;
+                LyricFx.GlideTo(LyricsScroll, Math.Max(0, y - LyricsScroll.ActualHeight * 0.35));
+            }
         }
-        if (index >= 0 && index < _lines.Count)
-        {
-            var line = _lines[index];
-            var y = line.TransformToAncestor(LyricsPanel).Transform(new Point(0, 0)).Y;
-            LyricsScroll.ScrollToVerticalOffset(Math.Max(0, y - LyricsScroll.ActualHeight * 0.35));
-        }
+        if (index >= 0 && index < _fills.Count)
+            foreach (var f in _fills[index])
+                SetFill(f, f.Length.TotalSeconds <= 0 ? 1 : (now - f.Start).TotalSeconds / f.Length.TotalSeconds);
     }
 
     private async void Like_Click(object sender, RoutedEventArgs e)

@@ -466,6 +466,8 @@
   "settings.voir_le_journal": "Protokoll anzeigen",
   "settings.wheel_step": "Mausrad-Schritt",
   "settings.wheel_step_hint": "Über Lautstärke oder einen Regler fahren und am Mausrad drehen, ohne Klick.",
+  "settings.word_by_word": "Karaoke-Songtext Wort für Wort",
+  "settings.word_by_word_hint": "Jedes Wort leuchtet auf, wenn es gesungen wird, falls das Timing existiert (Drittquelle NetEase, inoffiziell). Sonst Zeile für Zeile.",
   "settings.youtube_key": "YouTube-Schlüssel (optional)",
   "settings.ytdlp": "Direkte Audiowiedergabe (yt-dlp)",
   "settings.ytdlp_downloading": "yt-dlp wird heruntergeladen…",

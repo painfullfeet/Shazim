@@ -8,7 +8,48 @@ using Shazim.Core.Models;
 
 namespace Shazim.Core.Lyrics;
 
-public sealed record LyricLine(TimeSpan Time, string Text);
+/// <summary>One word of a line, with its own timing (word-by-word lyrics).</summary>
+public sealed record LyricWord(TimeSpan Start, TimeSpan Duration, string Text);
+
+public sealed record LyricLine(TimeSpan Time, string Text, IReadOnlyList<LyricWord>? Words = null)
+{
+    /// <summary>End of the line when words are timed, else null.</summary>
+    public TimeSpan? End => Words is { Count: > 0 } w ? w[^1].Start + w[^1].Duration : null;
+}
+
+/// <summary>
+/// NetEase's word-by-word format ("yrc"): "[lineStart,lineDur](wordStart,wordDur,0)word …" in
+/// milliseconds; JSON lines (credits) are skipped.
+/// </summary>
+public static class YrcParser
+{
+    private static readonly System.Text.RegularExpressions.Regex LineRx = new(@"^\[(\d+),(\d+)\](.*)$");
+    private static readonly System.Text.RegularExpressions.Regex WordRx = new(@"\((\d+),(\d+),\d+\)([^(]*)");
+
+    public static List<LyricLine> Parse(string? yrc)
+    {
+        var lines = new List<LyricLine>();
+        if (string.IsNullOrWhiteSpace(yrc)) return lines;
+        foreach (var raw in yrc.Replace("\r", "").Split('\n'))
+        {
+            var m = LineRx.Match(raw.Trim());
+            if (!m.Success) continue;
+            var words = new List<LyricWord>();
+            foreach (System.Text.RegularExpressions.Match w in WordRx.Matches(m.Groups[3].Value))
+            {
+                if (w.Groups[3].Value.Length == 0) continue;
+                words.Add(new LyricWord(TimeSpan.FromMilliseconds(long.Parse(w.Groups[1].Value, CultureInfo.InvariantCulture)),
+                    TimeSpan.FromMilliseconds(long.Parse(w.Groups[2].Value, CultureInfo.InvariantCulture)), w.Groups[3].Value));
+            }
+            if (words.Count == 0) continue;
+            var text = string.Concat(words.Select(x => x.Text)).Trim();
+            if (text.Length == 0) continue;
+            lines.Add(new LyricLine(TimeSpan.FromMilliseconds(long.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture)), text, words));
+        }
+        lines.Sort((a, b) => a.Time.CompareTo(b.Time));
+        return lines;
+    }
+}
 
 /// <summary>Lyrics of a track: timed lines (karaoke) or plain text.</summary>
 public sealed class TrackLyrics
@@ -38,8 +79,13 @@ public sealed class TrackLyrics
         return lo;
     }
 
-    public static TrackLyrics FromLrc(string? synced, string? plain, bool instrumental = false, double duration = 0, string source = "LRCLIB")
+    /// <summary>True when each word has its own timing (karaoke word by word).</summary>
+    public bool HasWords => Lines.Any(l => l.Words is { Count: > 0 });
+
+    public static TrackLyrics FromLrc(string? synced, string? plain, bool instrumental = false, double duration = 0, string source = "LRCLIB", string? words = null)
     {
+        var timed = YrcParser.Parse(words);
+        if (timed.Count > 0) return new TrackLyrics { IsSynced = true, Lines = timed, IsInstrumental = instrumental, DurationSeconds = duration, Source = source };
         var lines = LrcParser.Parse(synced);
         if (lines.Count > 0) return new TrackLyrics { IsSynced = true, Lines = lines, IsInstrumental = instrumental, DurationSeconds = duration, Source = source };
         var text = (plain ?? "").Replace("\r", "").Split('\n').Select(l => l.Trim()).ToList();
@@ -122,15 +168,18 @@ public sealed class LyricsService
     public LyricsService(IAppHttpClientFactory http, ILogger<LyricsService> logger)
         : this(http, logger, Path.Combine(AppPaths.DataDirectory, "lyrics")) { }
 
-    public LyricsService(IAppHttpClientFactory http, ILogger<LyricsService> logger, string cacheDir, Func<string>? provider = null)
+    public LyricsService(IAppHttpClientFactory http, ILogger<LyricsService> logger, string cacheDir, Func<string>? provider = null, Func<bool>? wordByWord = null)
     {
         _http = http;
         _logger = logger;
         _cacheDir = cacheDir;
         _provider = provider ?? (() => Providers.Auto);
+        _wordByWord = wordByWord ?? (() => false);
     }
 
     private readonly Func<string> _provider;
+    /// <summary>Look for word-by-word timings first (NetEase), the real karaoke.</summary>
+    private readonly Func<bool> _wordByWord;
 
     /// <summary>Lyrics sources the user can pick (settings).</summary>
     public static class Providers
@@ -151,7 +200,8 @@ public sealed class LyricsService
         if (string.IsNullOrWhiteSpace(track.Title) || string.IsNullOrWhiteSpace(track.Artist)) return null;
         var provider = _provider();
         if (Array.IndexOf(Providers.All, provider) < 0) provider = Providers.Auto;
-        var key = provider == Providers.Auto ? track.Id : track.Id + "|" + provider;
+        bool words = _wordByWord() && provider != Providers.Lrclib;
+        var key = (provider == Providers.Auto ? track.Id : track.Id + "|" + provider) + (words ? "|w" : "");
         lock (_memory) if (_memory.TryGetValue(key, out var known)) return known;
 
         var cacheFile = Path.Combine(_cacheDir, CacheName(key));
@@ -162,7 +212,8 @@ public sealed class LyricsService
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var entry = await FetchAllAsync(track, provider, ct).ConfigureAwait(false);
+            var entry = words ? await FetchNetEaseAsync(track, ct).ConfigureAwait(false) : null;
+            if (entry is not { Words: { Length: > 0 } }) entry = await FetchAllAsync(track, provider, ct).ConfigureAwait(false);
             if (entry == null) return null; // network trouble: try again next time
             WriteCache(cacheFile, entry);
             return Remember(key, entry.ToLyrics());
@@ -223,11 +274,12 @@ public sealed class LyricsService
             if (code != 200) return null;
             var id = PickNetEase(json, track);
             if (id == null) return CacheEntry.Missing();
-            var (c2, lrcJson) = await GetAsync(client, $"https://music.163.com/api/song/lyric?id={id}&lv=1&kv=1&tv=-1", ct).ConfigureAwait(false);
+            var (c2, lrcJson) = await GetAsync(client, $"https://music.163.com/api/song/lyric/v1?id={id}&lv=-1&kv=-1&tv=-1&yv=-1", ct).ConfigureAwait(false);
             if (c2 != 200) return null;
             var lrc = ParseNetEaseLyric(lrcJson);
-            if (string.IsNullOrWhiteSpace(lrc)) return CacheEntry.Missing();
-            return new CacheEntry { Synced = lrc, Source = "NetEase" };
+            var yrc = ParseNetEaseWords(lrcJson);
+            if (string.IsNullOrWhiteSpace(lrc) && yrc == null) return CacheEntry.Missing();
+            return new CacheEntry { Synced = lrc, Words = yrc, Source = "NetEase" };
         }
         catch (Exception ex) when (ex is HttpRequestException or JsonException or InvalidOperationException ||
                                    ex is OperationCanceledException && !ct.IsCancellationRequested)
@@ -268,6 +320,16 @@ public sealed class LyricsService
         var lines = (text.GetString() ?? "").Replace("\r", "").Split('\n').Where(l => !credit.IsMatch(l));
         var result = string.Join("\n", lines).Trim();
         return LrcParser.Parse(result).Count > 0 ? result : null;
+    }
+
+    /// <summary>NetEase's word-by-word lyrics ("yrc") when it has them and they really contain lines. Public for tests.</summary>
+    public static string? ParseNetEaseWords(string json)
+    {
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("yrc", out var yrc) || yrc.ValueKind != JsonValueKind.Object ||
+            !yrc.TryGetProperty("lyric", out var text) || text.ValueKind != JsonValueKind.String) return null;
+        var s = text.GetString();
+        return YrcParser.Parse(s).Count >= 3 ? s : null;
     }
 
     /// <summary>lyrics.ovh (free, no key): plain lyrics only, as a last resort.</summary>
@@ -410,6 +472,8 @@ public sealed class LyricsService
         public bool NotFound { get; set; }
         public DateTime FetchedAt { get; set; } = DateTime.UtcNow;
         public string? Source { get; set; }
+        /// <summary>Word-by-word timings (NetEase "yrc"), when available.</summary>
+        public string? Words { get; set; }
 
         public static CacheEntry From(LrclibItem i) => new()
         {
@@ -418,7 +482,7 @@ public sealed class LyricsService
 
         public static CacheEntry Missing() => new() { NotFound = true };
 
-        public TrackLyrics? ToLyrics() => NotFound ? null : TrackLyrics.FromLrc(Synced, Plain, Instrumental, Duration, Source ?? "LRCLIB");
+        public TrackLyrics? ToLyrics() => NotFound ? null : TrackLyrics.FromLrc(Synced, Plain, Instrumental, Duration, Source ?? "LRCLIB", Words);
     }
 }
 

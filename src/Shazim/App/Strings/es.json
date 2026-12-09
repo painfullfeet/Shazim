@@ -466,6 +466,8 @@
   "settings.voir_le_journal": "Ver el registro",
   "settings.wheel_step": "Paso de la rueda",
   "settings.wheel_step_hint": "Pasa el ratón sobre el volumen o un control deslizante y gira la rueda, sin hacer clic.",
+  "settings.word_by_word": "Letra karaoke palabra por palabra",
+  "settings.word_by_word_hint": "Cada palabra se ilumina cuando se canta, si existe el tiempo (fuente externa NetEase, no oficial). Si no, línea por línea.",
   "settings.youtube_key": "Clave de YouTube (opcional)",
   "settings.ytdlp": "Reproducción de audio directa (yt-dlp)",
   "settings.ytdlp_downloading": "Descargando yt-dlp…",

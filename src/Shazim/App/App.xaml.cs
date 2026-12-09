@@ -297,7 +297,8 @@ public partial class App : Application
                 services.AddSingleton<UpdateService>();
                 services.AddSingleton(sp => new Core.Lyrics.LyricsService(sp.GetRequiredService<IAppHttpClientFactory>(),
                     sp.GetRequiredService<ILogger<Core.Lyrics.LyricsService>>(), System.IO.Path.Combine(Core.AppPaths.DataDirectory, "lyrics"),
-                    () => sp.GetRequiredService<SettingsService>().GetSettings().Lyrics.Provider));
+                    () => sp.GetRequiredService<SettingsService>().GetSettings().Lyrics.Provider,
+                    () => sp.GetRequiredService<SettingsService>().GetSettings().Lyrics.WordByWord));
                 services.AddSingleton<Core.Services.TrackExtrasService>();
                 services.AddSingleton<NowPlayingService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();

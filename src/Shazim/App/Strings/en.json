@@ -466,6 +466,8 @@
   "settings.voir_le_journal": "View the log",
   "settings.wheel_step": "Wheel step",
   "settings.wheel_step_hint": "Hover the volume or a slider and turn the wheel, no click needed.",
+  "settings.word_by_word": "Word-by-word karaoke lyrics",
+  "settings.word_by_word_hint": "Each word lights up as it is sung, when the timing exists (third-party NetEase source, unofficial). Otherwise line by line.",
   "settings.youtube_key": "YouTube key (optional)",
   "settings.ytdlp": "Direct audio playback (yt-dlp)",
   "settings.ytdlp_downloading": "Downloading yt-dlp…",

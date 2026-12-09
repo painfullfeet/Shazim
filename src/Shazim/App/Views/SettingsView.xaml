@@ -294,6 +294,12 @@
                         </StackPanel>
                         <ComboBox x:Name="LyricsSourceCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Player_Changed"/>
                     </Grid>
+                    <ToggleButton x:Name="WordByWordSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.word_by_word}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.word_by_word_hint}" Style="{StaticResource RowHint}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                    </ToggleButton>
                 </StackPanel>
             </Border>
 

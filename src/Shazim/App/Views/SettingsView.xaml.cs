@@ -327,6 +327,7 @@ public partial class SettingsView : UserControl, IRefreshable
         Select(PlayOutputCombo, pl.OutputDevice);
         Select(EqCombo, pl.Equalizer);
         Select(LyricsSourceCombo, s.Lyrics.Provider);
+        WordByWordSwitch.IsChecked = s.Lyrics.WordByWord;
         FoldersText.Text = string.Join("\n", App.MusicFolders(pl));
         FoldersRow.IsEnabled = pl.UseLocalFiles;
         FoldersRow.Opacity = pl.UseLocalFiles ? 1 : 0.5;
@@ -473,6 +474,7 @@ public partial class SettingsView : UserControl, IRefreshable
         if (PlayOutputCombo.SelectedItem is ComboBoxItem { Tag: string dev }) pl.OutputDevice = dev;
         if (EqCombo.SelectedItem is ComboBoxItem { Tag: string eq }) pl.Equalizer = eq;
         if (LyricsSourceCombo.SelectedItem is ComboBoxItem { Tag: string ly }) s.Lyrics.Provider = ly;
+        s.Lyrics.WordByWord = WordByWordSwitch.IsChecked == true;
         FoldersRow.IsEnabled = pl.UseLocalFiles;
         FoldersRow.Opacity = pl.UseLocalFiles ? 1 : 0.5;
         if (pl.UseLocalFiles && !localWasOn) _ = App.Current.ScanMusicAsync(TimeSpan.Zero);

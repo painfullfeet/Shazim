@@ -117,6 +117,9 @@ public class LyricsSettings
 
     /// <summary>Lyrics source: "auto" (LRCLIB + lyrics.ovh), "best" (+ NetEase), "lrclib", "netease".</summary>
     public string Provider { get; set; } = "auto";
+
+    /// <summary>Word-by-word karaoke when available (timings from NetEase, unofficial; only artist and title are sent).</summary>
+    public bool WordByWord { get; set; } = true;
 }
 
 public static class ButtonEffect
