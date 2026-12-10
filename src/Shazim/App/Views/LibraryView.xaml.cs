@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -166,7 +166,7 @@ public partial class LibraryView : UserControl, IRefreshable
             {
                 "Spotify" when Shell.HasHandler("spotify") => "Spotify",
                 "Deezer" when Shell.HasHandler("deezer") => "Deezer",
-                "Apple Music" when Shell.HasHandler("music") => SettingsView.MusicAppName(),
+                "Apple Music" when Shell.HasAppleMusic => "Apple Music",
                 _ => null
             };
             var mi = new MenuItem { Header = app != null && app != l.Platform ? $"{l.Platform} ({app})" : l.Platform };
@@ -175,6 +175,13 @@ public partial class LibraryView : UserControl, IRefreshable
             var url = l.Url;
             mi.Click += (_, _) => Shell.OpenPlatform(url);
             menu.Items.Add(mi);
+        }
+        if (Shell.HasCider)
+        {
+            var cider = new MenuItem { Header = "Cider" };
+            var t = item.Track;
+            cider.Click += (_, _) => { if (Shell.OpenInCider(t)) PlaylistMenu.Flash(b, Loc.T("detail.cider_copied")); };
+            menu.Items.Add(cider);
         }
         var yt = new MenuItem { Header = Loc.T("detail.search_youtube") };
         var q = Uri.EscapeDataString($"{item.Track.Artist} {item.Track.Title}");

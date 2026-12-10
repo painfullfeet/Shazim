@@ -323,7 +323,8 @@ public partial class SettingsView : UserControl, IRefreshable
         var apps = new List<string>();
         if (Shell.HasHandler("spotify")) apps.Add("Spotify");
         if (Shell.HasHandler("deezer")) apps.Add("Deezer");
-        if (Shell.HasHandler("music")) apps.Add(MusicAppName());
+        if (Shell.HasAppleMusic) apps.Add("Apple Music");
+        if (Shell.HasCider) apps.Add("Cider");
         OpenInAppsHint.Text = apps.Count > 0 ? Loc.F("settings.open_in_apps_found", string.Join(", ", apps)) : Loc.T("settings.open_in_apps_none");
         Select(CacheSizeCombo, pl.CacheMaxMb.ToString(System.Globalization.CultureInfo.InvariantCulture));
         if (CacheSizeCombo.SelectedItem == null || (string)((ComboBoxItem)CacheSizeCombo.SelectedItem).Tag != pl.CacheMaxMb.ToString(System.Globalization.CultureInfo.InvariantCulture))

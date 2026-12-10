@@ -1,6 +1,7 @@
 ﻿using System.ComponentModel;
 using System.Diagnostics;
 using System.Globalization;
+using System.IO;
 using System.Runtime.CompilerServices;
 using System.Windows;
 using System.Windows.Data;
@@ -148,6 +149,7 @@ public static class PlatformColors
     {
         "Spotify" => Color.FromRgb(0x1E, 0xD7, 0x60),
         "Apple Music" => Color.FromRgb(0xFA, 0x24, 0x3C),
+        "Cider" => Color.FromRgb(0xB0, 0x5C, 0xF6),
         "Deezer" => Color.FromRgb(0xA2, 0x38, 0xFF),
         "YouTube Music" or "YouTube" => Color.FromRgb(0xFF, 0x00, 0x33),
         _ => Color.FromRgb(0xA3, 0x9E, 0xC6)
@@ -361,6 +363,13 @@ public static class Shell
     public static void OpenPlatform(string? url)
     {
         bool apps = App.Current.Services.GetService(typeof(Shazim.App.SettingsService)) is Shazim.App.SettingsService s && s.GetSettings().General.OpenInApps;
+        // Apple Music links go to Apple's own app (Microsoft Store), whatever else claims "music://".
+        if (apps && AppleMusicPackage is { } family && Core.Security.LinkPolicy.Sanitize(url) is { } am &&
+            Uri.TryCreate(am, UriKind.Absolute, out var amUri) && amUri.Host.Equals("music.apple.com", StringComparison.OrdinalIgnoreCase))
+        {
+            _ = LaunchInPackageAsync("music://music.apple.com" + amUri.PathAndQuery, family, am);
+            return;
+        }
         if (apps && Core.Security.LinkPolicy.Sanitize(url) is { } safe &&
             Core.Security.AppLinks.ToApp(safe, HasHandler) is { } app && Core.Security.AppLinks.IsAppLink(app))
         {
@@ -368,6 +377,77 @@ public static class Shell
             catch { /* fall back to the browser */ }
         }
         Open(url);
+    }
+
+    /// <summary>Package family of Apple's Music app (Microsoft Store), or null when not installed.</summary>
+    public static string? AppleMusicPackage => _appleMusic ??= FindAppleMusic() ?? "";
+    private static string? _appleMusic;
+
+    private static string? FindAppleMusic()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(
+                @"Software\Classes\Local Settings\Software\Microsoft\Windows\CurrentVersion\AppModel\Repository\Packages");
+            var full = key?.GetSubKeyNames().FirstOrDefault(n => n.StartsWith("AppleInc.AppleMusicWin_", StringComparison.OrdinalIgnoreCase));
+            if (full == null) return null;
+            // "Name_Version_Arch_ResourceId_PublisherId" → family "Name_PublisherId"
+            var parts = full.Split('_');
+            return parts.Length >= 5 ? parts[0] + "_" + parts[^1] : null;
+        }
+        catch { return null; }
+    }
+
+    /// <summary>Opens a link in one given Store app; falls back to the browser link.</summary>
+    private static async Task LaunchInPackageAsync(string appUri, string family, string fallback)
+    {
+        try
+        {
+            var ok = await Windows.System.Launcher.LaunchUriAsync(new Uri(appUri),
+                new Windows.System.LauncherOptions { TargetApplicationPackageFamilyName = family });
+            if (ok) return;
+        }
+        catch { }
+        Open(fallback);
+    }
+
+    /// <summary>Cider (the Apple Music player) when installed: its program file, or null.</summary>
+    public static string? CiderExe => _cider ??= FindCider() ?? "";
+    private static string? _cider;
+
+    private static string? FindCider()
+    {
+        foreach (var dir in new[]
+        {
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
+            Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86),
+            Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Programs"),
+        })
+        {
+            var exe = Path.Combine(dir, "Cider", "Cider.exe");
+            if (File.Exists(exe)) return exe;
+        }
+        return null;
+    }
+
+    public static bool HasAppleMusic => !string.IsNullOrEmpty(AppleMusicPackage);
+    public static bool HasCider => !string.IsNullOrEmpty(CiderExe);
+
+    /// <summary>
+    /// Opens Cider on the song. Cider has no link to a song from outside, so "Artist Title" is put
+    /// on the clipboard to paste in its search (Ctrl+V).
+    /// </summary>
+    public static bool OpenInCider(Core.Models.Track track)
+    {
+        if (!HasCider) return false;
+        try { Clipboard.SetText($"{track.Artist} {track.Title}"); } catch { }
+        try
+        {
+            var psi = new ProcessStartInfo(CiderExe!) { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(CiderExe!)! };
+            Process.Start(psi);
+            return true;
+        }
+        catch { return false; }
     }
 
     /// <summary>True when Windows knows an app for this link scheme (HKCR\scheme with "URL Protocol").</summary>

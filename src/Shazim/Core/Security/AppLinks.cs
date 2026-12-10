@@ -22,8 +22,7 @@ public static class AppLinks
         }
         if ((host == "www.deezer.com" || host == "deezer.com") && hasHandler("deezer"))
             return "deezer://www.deezer.com/" + path + u.Query;
-        if (host == "music.apple.com" && hasHandler("music"))
-            return "music://music.apple.com/" + path + u.Query;
+        // Apple Music links are sent to Apple's own app by the App (not to whatever claims "music://").
         return null;
     }
 

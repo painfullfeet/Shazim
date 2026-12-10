@@ -14,7 +14,7 @@ public class AppLinksTests
         Assert.Equal("spotify:track:4uLU6hMCjMI75M1A2tKUQC", AppLinks.ToApp("https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC", All));
         Assert.Equal("spotify:search:Daft%20Punk", AppLinks.ToApp("https://open.spotify.com/search/Daft%20Punk", All));
         Assert.Equal("deezer://www.deezer.com/track/3135553", AppLinks.ToApp("https://www.deezer.com/track/3135553", All));
-        Assert.Equal("music://music.apple.com/fr/album/x/123?i=456", AppLinks.ToApp("https://music.apple.com/fr/album/x/123?i=456", All));
+        Assert.Null(AppLinks.ToApp("https://music.apple.com/fr/album/x/123?i=456", All)); // handled by the app: Apple Music, never a stray "music://" handler
         Assert.True(AppLinks.IsAppLink("music://music.apple.com/fr/album/x/123?i=456"));
     }
 

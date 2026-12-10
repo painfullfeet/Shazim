@@ -345,11 +345,24 @@ public partial class TrackDetailView : UserControl
         var youtube = track.FindLink("YouTube");
 
         foreach (var link in links)
+        {
             PlatformsPanel.Children.Add(PlatformButton(link.Platform, link.Url, primary: true));
+            if (link.Platform == "Apple Music" && Shell.HasCider) PlatformsPanel.Children.Add(CiderButton(track));
+        }
+        if (Shell.HasCider && !links.Any(l => l.Platform == "Apple Music")) PlatformsPanel.Children.Add(CiderButton(track));
         if (youtube != null)
             PlatformsPanel.Children.Add(PlatformButton("YouTube", youtube, primary: false));
 
         PlatformsSection.Visibility = PlatformsPanel.Children.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Cider, apart from Apple Music: opens Cider with "Artist Title" ready to paste in its search.</summary>
+    private Button CiderButton(Track track)
+    {
+        var b = PlatformButton("Cider", "", primary: true);
+        b.ToolTip = Loc.T("detail.open_cider_tip");
+        b.Click += (s, _) => { if (Shell.OpenInCider(track) && s is FrameworkElement fe) PlaylistMenu.Flash(fe, Loc.T("detail.cider_copied")); };
+        return b;
     }
 
     private Button PlatformButton(string platform, string url, bool primary)
@@ -505,7 +518,7 @@ public partial class TrackDetailView : UserControl
         {
             "Spotify" when Shell.HasHandler("spotify") => "Spotify",
             "Deezer" when Shell.HasHandler("deezer") => "Deezer",
-            "Apple Music" when Shell.HasHandler("music") => SettingsView.MusicAppName(),
+            "Apple Music" when Shell.HasAppleMusic => "Apple Music",
             _ => null
         };
     }
