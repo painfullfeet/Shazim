@@ -7,6 +7,15 @@ updates:
     groups:
       microsoft:
         patterns: ["Microsoft.*", "System.*"]
+    # Shazim stays on .NET 10 (LTS): no .NET 11 runtime libraries until the app itself moves.
+    # NAudio 3 is a major rewrite of the audio API: it needs a deliberate port, not a bump.
+    ignore:
+      - dependency-name: "Microsoft.Extensions.*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "Microsoft.Data.Sqlite"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "NAudio*"
+        update-types: ["version-update:semver-major"]
     open-pull-requests-limit: 5
   - package-ecosystem: github-actions
     directory: /
