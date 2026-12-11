@@ -30,8 +30,34 @@ $setup = Join-Path $dist "Shazim-Setup-$version.exe"
 Copy-Item (Join-Path $staging 'Shazim.exe') $setup -Force
 Remove-Item $staging -Recurse -Force
 
+# Portable .zip: the same exe named Shazim.exe, plus "portable.txt" that keeps every file
+# (settings, library, cache, downloaded songs) inside the folder. See issue #7.
+$portableDir = Join-Path $env:TEMP "shazim-portable-$PID"
+if (Test-Path $portableDir) { Remove-Item $portableDir -Recurse -Force }
+New-Item -ItemType Directory -Force $portableDir | Out-Null
+Copy-Item $setup (Join-Path $portableDir 'Shazim.exe')
+@"
+Shazim $version - portable version / version portable
+
+EN  Unzip anywhere (USB stick, D:\Apps\Shazim...) and run Shazim.exe.
+    Settings, library, cache and downloaded songs stay in this folder ("Data" and "Music").
+    Nothing is written to %LOCALAPPDATA%. Updates replace Shazim.exe in place.
+    Delete this file to turn the portable mode off.
+
+FR  Decompressez n'importe ou (cle USB, D:\Apps\Shazim...) et lancez Shazim.exe.
+    Reglages, bibliotheque, cache et morceaux telecharges restent dans ce dossier ("Data" et "Music").
+    Rien n'est ecrit dans %LOCALAPPDATA%. Les mises a jour remplacent Shazim.exe sur place.
+    Supprimez ce fichier pour desactiver le mode portable.
+"@ | Set-Content (Join-Path $portableDir 'portable.txt') -Encoding utf8
+$zip = Join-Path $dist "Shazim-$version-portable-x64.zip"
+Remove-Item $zip -ErrorAction SilentlyContinue
+Compress-Archive -Path (Join-Path $portableDir '*') -DestinationPath $zip -CompressionLevel Optimal
+Remove-Item $portableDir -Recurse -Force
+
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLowerInvariant()
-"$hash  $(Split-Path $setup -Leaf)" | Set-Content (Join-Path $dist 'SHA256SUMS.txt') -Encoding ascii
+$zipHash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+@("$hash  $(Split-Path $setup -Leaf)", "$zipHash  $(Split-Path $zip -Leaf)") | Set-Content (Join-Path $dist 'SHA256SUMS.txt') -Encoding ascii
+Write-Host "OK  $zip  ($([math]::Round((Get-Item $zip).Length / 1MB, 1)) MB)" -ForegroundColor Green
 $mb = [math]::Round((Get-Item $setup).Length / 1MB, 1)
 Write-Host "OK  $setup  ($mb MB)" -ForegroundColor Green
 Write-Host "SHA-256  $hash"

@@ -9,12 +9,29 @@ public static class AppPaths
     public const string AppName = "Shazim";
     private const string LegacyFolder = "ShazamDesktop";
 
-    public static bool IsCustomDataDirectory { get; } =
-        !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SHAZIM_DATA_DIR"));
+    /// <summary>Marker file next to Shazim.exe that turns on portable mode (the .zip ships with it).</summary>
+    public const string PortableMarker = "portable.txt";
 
-    public static string DataDirectory { get; } = IsCustomDataDirectory
-        ? Path.GetFullPath(Environment.GetEnvironmentVariable("SHAZIM_DATA_DIR")!)
-        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppName);
+    /// <summary>The folder of the running Shazim.exe.</summary>
+    public static string AppDirectory { get; } =
+        Path.GetDirectoryName(Environment.ProcessPath ?? AppContext.BaseDirectory) ?? AppContext.BaseDirectory;
+
+    /// <summary>
+    /// Portable mode: a "portable.txt" file sits next to Shazim.exe. Settings, library, cache and
+    /// downloaded songs then stay in that folder ("Data", "Music"), so it can be moved or carried.
+    /// </summary>
+    public static bool IsPortable { get; } =
+        string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SHAZIM_DATA_DIR")) &&
+        File.Exists(Path.Combine(AppDirectory, PortableMarker));
+
+    public static bool IsCustomDataDirectory { get; } =
+        IsPortable || !string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("SHAZIM_DATA_DIR"));
+
+    public static string DataDirectory { get; } = IsPortable
+        ? Path.Combine(AppDirectory, "Data")
+        : IsCustomDataDirectory
+            ? Path.GetFullPath(Environment.GetEnvironmentVariable("SHAZIM_DATA_DIR")!)
+            : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppName);
 
     public static string LogDirectory => Path.Combine(DataDirectory, "logs");
     public static string ArtDirectory => Path.Combine(DataDirectory, "art");

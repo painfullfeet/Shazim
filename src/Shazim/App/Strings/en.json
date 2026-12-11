@@ -4,6 +4,7 @@
   "about.licenses": "Licenses",
   "about.lyrics_credit": "Synced lyrics: LRCLIB (lrclib.net), a free and open database.",
   "about.made_by": "Made by",
+  "about.portable": "portable version",
   "about.title": "About",
   "about.version": "version {0}",
   "about.with_claude": "Built with the help of Claude, Anthropic's AI assistant.",

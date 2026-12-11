@@ -29,7 +29,10 @@ public sealed class MusicDownloadService
     /// <summary>Raised (any thread) when a song was saved, or failed: (track, saved file or null).</summary>
     public event Action<Track, string?>? Finished;
 
-    public static string Folder => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Shazim");
+    /// <summary>Documents\Shazim, or "Music" next to Shazim.exe in portable mode.</summary>
+    public static string Folder => Core.AppPaths.IsPortable
+        ? Path.Combine(Core.AppPaths.AppDirectory, "Music")
+        : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "Shazim");
 
     /// <summary>"Artist - Title" safe for a file name. Public for tests.</summary>
     public static string FileBase(Track t)

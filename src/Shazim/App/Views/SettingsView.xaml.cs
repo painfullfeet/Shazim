@@ -42,6 +42,7 @@ public partial class SettingsView : UserControl, IRefreshable
         BuildLanguages();
         AboutLogo.Source = Brand.Logo;
         VersionText.Text = Loc.F("about.version", AppVersion());
+        if (Core.AppPaths.IsPortable) VersionText.Text += " · " + Loc.T("about.portable");
         BuildAccentButtons();
     }
 

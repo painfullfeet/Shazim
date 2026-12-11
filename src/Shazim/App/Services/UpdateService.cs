@@ -211,6 +211,16 @@ public sealed class UpdateService
             if (!string.Equals(actual, expectedSha256, StringComparison.OrdinalIgnoreCase))
                 throw new UpdateException(Loc.T("update.bad_checksum"));
         }
+        if (Core.AppPaths.IsPortable)
+        {
+            // Portable: no installer. Once Shazim has closed, the new exe replaces this one in its
+            // folder and starts again; the data next to it is untouched.
+            var current = Environment.ProcessPath ?? Path.Combine(Core.AppPaths.AppDirectory, "Shazim.exe");
+            _logger.LogInformation("Replacing the portable exe for the update");
+            var cmd = $"/c ping 127.0.0.1 -n 4 > nul & copy /y \"{installerPath}\" \"{current}\" > nul & start \"\" \"{current}\"";
+            Process.Start(new ProcessStartInfo("cmd.exe", cmd) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = Core.AppPaths.AppDirectory });
+            return;
+        }
         _logger.LogInformation("Starting the installer for the update");
         Process.Start(new ProcessStartInfo(installerPath, "--setup --quiet")
         {
