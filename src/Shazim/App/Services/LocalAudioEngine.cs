@@ -19,7 +19,9 @@ public static class EqPreset
     public const string Radio = "radio";
     /// <summary>Night: less bass and treble, voices forward, for low volume.</summary>
     public const string Night = "night";
-    public static readonly string[] All = { Flat, Bass, Vocal, Treble, Soft, Radio, Night };
+    /// <summary>The user's own ten sliders (<see cref="Core.Audio.GraphicEq"/>).</summary>
+    public const string Custom = "custom";
+    public static readonly string[] All = { Flat, Bass, Vocal, Treble, Soft, Radio, Night, Custom };
 
     /// <summary>(kind, frequency, Q, gain dB). Kind: L low shelf, H high shelf, P peak, LP low pass, HP high pass.</summary>
     public static (char Kind, float Freq, float Q, float Db)[] Bands(string preset) => preset switch
@@ -66,7 +68,7 @@ public sealed class LocalAudioEngine : IDisposable
     public double Duration => _current?.Duration ?? 0;
 
     public void SetVolume(double gain) => _master.Gain = (float)Math.Clamp(gain, 0, 1);
-    public void SetEq(string preset) => _eq.Apply(preset);
+    public void SetEq(string preset, IReadOnlyList<double>? custom = null) => _eq.Apply(preset, custom);
 
     /// <summary>Output device id (Windows), or null for the default one. Applied to the next song.</summary>
     public void SetDevice(string? id)
@@ -326,9 +328,9 @@ public sealed class LocalAudioEngine : IDisposable
         public Equalizer(ISampleProvider source) => _source = source;
         public WaveFormat WaveFormat => _source.WaveFormat;
 
-        public void Apply(string preset)
+        public void Apply(string preset, IReadOnlyList<double>? custom)
         {
-            var bands = EqPreset.Bands(preset);
+            var bands = preset == EqPreset.Custom ? Core.Audio.GraphicEq.Bands(custom) : EqPreset.Bands(preset);
             float rate = Format.SampleRate;
             BiQuadFilter Make((char Kind, float Freq, float Q, float Db) b) => b.Kind switch
             {

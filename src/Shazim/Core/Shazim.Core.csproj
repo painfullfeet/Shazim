@@ -13,6 +13,10 @@
     <PackageReference Include="TagLibSharp" Version="2.3.0" />
   </ItemGroup>
   <ItemGroup>
+    <!-- Country outlines for the radio globe (Natural Earth, public domain) -->
+    <EmbeddedResource Include="Radio\world-map.bin" LogicalName="Shazim.Core.Radio.world-map.bin" />
+  </ItemGroup>
+  <ItemGroup>
     <InternalsVisibleTo Include="Shazim.Tests" />
   </ItemGroup>
 </Project>

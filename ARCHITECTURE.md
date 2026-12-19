@@ -140,10 +140,25 @@ Auto Shazim se met en pause tant que le lecteur joue, pour ne pas reconnaître l
 | `release.ps1` (portable) | Construit aussi `Shazim-<version>-portable-x64.zip` (avec `portable.txt`) et l'ajoute à `SHA256SUMS.txt` |
 | `Shell.DonateUrl`, `Shell.ShareApp` | Boutons Soutenir et Partager (3.1.2), dans la barre latérale et dans *À propos* : Soutenir ouvre Buy Me a Coffee ; Partager copie un court message avec le lien du dépôt (le bouton affiche « Copié ! » 2 s), ou ouvre la page si le presse-papiers est occupé. Masqués quand la fenêtre est trop basse |
 
-## Version 3.3
+## Version 3.3 (en préparation)
 
 | Élément | Rôle |
 |---|---|
+| `Core/Lyrics/LyricsOffsets` | Décalage « − / + » des paroles mémorisé par chanson (artiste principal + titre nettoyé), `lyrics-offsets.json` ; utilisé par la fiche, le grand lecteur, le widget et les paroles sur le bureau |
+| `LyricsSettings.Size/Align`, `WidgetSettings.LyricLines`, `Infrastructure/LyricsLook` | Taille et alignement des paroles partout, 1 à 3 lignes dans le mini-lecteur |
+| `LyricsService.TryAnotherSourceAsync` | « Mauvaises paroles ? » : LRCLIB, NetEase puis lyrics.ovh à tour de rôle ; le choix est gardé par morceau (entrée de cache `choice|<id>`, lue avant l'ordre habituel) |
+| `Core/Lyrics/LyricsTranslator` | Traduction (langue de l'appli) et romanisation sous chaque ligne via le point d'accès web gratuit de Google Traduction ; désactivé par défaut car il reçoit le texte des paroles ; cache `lyrics\translations\` |
+| `Core/Player/SleepTimer`, `Services/SleepTimerService` | Minuteur de sommeil (bouton lune de la barre) : fondu sur les 10 dernières secondes puis pause, ou arrêt à la fin du morceau (`PlayerService.StopAfterCurrent` coupe aussi le fondu enchaîné) |
+| `Core/Player/PlayerSession` | Reprise au redémarrage : morceau, position et file d'attente dans `player-session.json` (enregistré à chaque morceau et à la fermeture, 30 jours max, jamais pour une radio) ; Lecture reprend à la bonne seconde |
+| `Core/Audio/GraphicEq` | Égaliseur « Personnalisé » à dix bandes (32 Hz–16 kHz, ±12 dB) appliqué par le moteur audio (fichiers et morceaux lus via yt-dlp, pas les vidéos) |
+| `Core/Library/ShazamMix` | Playlists « Depuis mes Shazams » : ce soir (depuis 18 h), aujourd'hui, 7 ou 30 jours, dans l'ordre de découverte |
+| `DesktopLyricsWindow`, `Services/DesktopLyricsService` | Paroles sur le bureau : fenêtre transparente toujours au premier plan, traversée par les clics, ligne en cours + suivante, depuis le lecteur ou le dernier Shazam |
+| `Detection.SourceApp`, `SourceApps` | Appli qui jouait le son enregistrée avec chaque Shazam (colonne SQLite `SourceApp`, anciens libellés « Appli · Sortie » relus) ; filtre par appli dans la Bibliothèque, classement dans les Statistiques. `FindPlayingApp` gère enfin la sortie « par défaut » |
+| `Core/Lyrics/LyricsFinder` | Recherche « par les paroles » dans Rechercher : NetEase (recherche de paroles) et LRCLIB (`q`), fusionnés et dédoublonnés ; lancée à Entrée seulement |
+| `Core/Services/YearRecap`, `Views/YearRecapWindow` | Récap annuel depuis les Statistiques : Shazams, heures, top morceaux, artistes, applis, mois et jour les plus actifs |
+| `Services/LyricsClock`, `KaraokeWindow` | Horloge des paroles partagée (lecteur ou dernier Shazam) ; karaoké plein écran depuis le grand lecteur (Échap, Espace, ← →) |
+| `Core/Social/DiscordPresence`, `Services/DiscordStatusService` | Statut Discord « Écoute … » via le pipe local `discord-ipc-N` ; option désactivée par défaut ; l'Application ID est public, aucun secret |
+| `Core/Video/YouTubePlaylistLink` | « Ouvrir sur YouTube » dans Playlists : vidéo de chaque morceau (même recherche que le lecteur, cache), puis lien `watch_videos` sans compte, 50 vidéos par lien |
 | `Core/Catalog/DeezerCatalogService` | Catalogue public de Deezer (sans clé ni compte) : artiste par nom (accents et casse ignorés), titres populaires, albums et singles (un par titre, du plus récent au plus ancien), morceaux d'un album, artistes proches. Seuls des noms d'artistes et des identifiants Deezer sont envoyés ; réponses gardées une heure en mémoire |
 | `Views/ArtistView` | Page artiste : photo, titres populaires, discographie (un clic lit l'album), artistes proches (ouverts dans la même page, Retour revient en arrière), nombre de Shazams de l'artiste. Ouverte depuis le nom de l'artiste sur la fiche d'un morceau et dans la barre du lecteur |
 | `Core/Catalog/NewReleasesService` | Nouveautés des artistes : une fois par jour, les dernières sorties (45 jours) des 25 artistes les plus shazimés ou aimés, via `DeezerCatalogService`. Réponse et sorties déjà annoncées gardées dans `releases.json` : chaque sortie n'est annoncée qu'une fois |

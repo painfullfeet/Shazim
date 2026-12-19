@@ -202,6 +202,8 @@ public sealed class LyricsService
         if (Array.IndexOf(Providers.All, provider) < 0) provider = Providers.Auto;
         bool words = _wordByWord() && provider != Providers.Lrclib;
         var key = (provider == Providers.Auto ? track.Id : track.Id + "|" + provider) + (words ? "|w" : "");
+        // Lyrics the user picked with "Wrong lyrics?" win over the usual order.
+        if (ReadChoice(track) is { } chosen) return chosen;
         lock (_memory) if (_memory.TryGetValue(key, out var known)) return known;
 
         var cacheFile = Path.Combine(_cacheDir, CacheName(key));
@@ -222,6 +224,55 @@ public sealed class LyricsService
         {
             _gate.Release();
         }
+    }
+
+    /// <summary>Sources tried in turn by "Wrong lyrics?", by the name lyrics carry in <see cref="TrackLyrics.Source"/>.</summary>
+    public static readonly string[] Rotation = { "LRCLIB", "NetEase", "lyrics.ovh" };
+
+    /// <summary>
+    /// "Wrong lyrics?": asks the other sources, in turn after <paramref name="currentSource"/>, and keeps
+    /// the first that has lyrics for this track (remembered for next time). Null when none has other lyrics
+    /// or they cannot be reached; the current lyrics then stay.
+    /// </summary>
+    public async Task<TrackLyrics?> TryAnotherSourceAsync(Track track, string? currentSource, CancellationToken ct = default)
+    {
+        if (string.IsNullOrWhiteSpace(track.Title) || string.IsNullOrWhiteSpace(track.Artist)) return null;
+        int start = Math.Max(0, Array.IndexOf(Rotation, currentSource));
+        await _gate.WaitAsync(ct).ConfigureAwait(false);
+        try
+        {
+            for (int k = 1; k < Rotation.Length; k++)
+            {
+                var source = Rotation[(start + k) % Rotation.Length];
+                var entry = source switch
+                {
+                    "LRCLIB" => await FetchAsync(track, ct).ConfigureAwait(false),
+                    "NetEase" => await FetchNetEaseAsync(track, ct).ConfigureAwait(false),
+                    _ => await FetchOvhAsync(track, ct).ConfigureAwait(false),
+                };
+                if (entry is not { NotFound: false } || entry.ToLyrics() is not { IsEmpty: false } lyrics) continue;
+                WriteCache(Path.Combine(_cacheDir, CacheName(ChoiceKey(track))), entry);
+                lock (_memory) _memory[ChoiceKey(track)] = lyrics;
+                return lyrics;
+            }
+            return null;
+        }
+        finally
+        {
+            _gate.Release();
+        }
+    }
+
+    private static string ChoiceKey(Track track) => "choice|" + track.Id;
+
+    private TrackLyrics? ReadChoice(Track track)
+    {
+        var key = ChoiceKey(track);
+        lock (_memory) if (_memory.TryGetValue(key, out var known)) return known;
+        var entry = ReadCache(Path.Combine(_cacheDir, CacheName(key)));
+        var lyrics = entry is { NotFound: false } ? entry.ToLyrics() : null;
+        lock (_memory) _memory[key] = lyrics;
+        return lyrics;
     }
 
     private TrackLyrics? Remember(string id, TrackLyrics? lyrics)

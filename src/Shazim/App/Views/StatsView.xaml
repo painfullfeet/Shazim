@@ -33,7 +33,15 @@
 
     <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
         <StackPanel Margin="40,4,40,32" MaxWidth="900" HorizontalAlignment="Left">
-            <TextBlock Text="{infra:T stats.title}" Style="{StaticResource PageTitle}" Margin="0,0,0,18"/>
+            <DockPanel Margin="0,0,0,18">
+                <Button x:Name="RecapButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Padding="16,9" VerticalAlignment="Center" Click="Recap_Click">
+                    <StackPanel Orientation="Horizontal">
+                        <infra:IconView Data="{StaticResource IconChartBar}" Width="14" Height="14" Foreground="White" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <TextBlock x:Name="RecapButtonText"/>
+                    </StackPanel>
+                </Button>
+                <TextBlock Text="{infra:T stats.title}" Style="{StaticResource PageTitle}"/>
+            </DockPanel>
 
             <!-- Rien encore -->
             <Border x:Name="EmptyPanel" Style="{StaticResource Panel}" Visibility="Collapsed">
@@ -162,6 +170,14 @@
                         </Border>
                     </StackPanel>
                 </UniformGrid>
+
+                <!-- Applications where the songs were heard -->
+                <StackPanel x:Name="AppsSection" Visibility="Collapsed">
+                    <TextBlock Text="{infra:T stats.top_apps}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                    <Border Style="{StaticResource Panel}" Margin="0,0,0,22">
+                        <ItemsControl x:Name="AppList" ItemTemplate="{StaticResource RankRow}"/>
+                    </Border>
+                </StackPanel>
 
                 <!-- Sources -->
                 <TextBlock Text="{infra:T stats.sources}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
