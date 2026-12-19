@@ -83,7 +83,7 @@ public partial class RadioView : UserControl, IRefreshable
             var b = new RadioButton
             {
                 Style = (Style)FindResource("SegmentItem"), GroupName = "radiofilter", Content = label, Tag = key,
-                Margin = new Thickness(0, 0, 6, 6), Height = 34, Padding = new Thickness(14, 0, 14, 0),
+                Margin = new Thickness(0, 0, 6, 6), Height = 34,
                 IsChecked = key == _filter,
             };
             b.Checked += async (_, _) =>

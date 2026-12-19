@@ -121,10 +121,10 @@
                         <TextBlock Text="{infra:T theme.title}" Style="{StaticResource RowLabel}"/>
                         <TextBlock Text="{infra:T theme.hint}" Style="{StaticResource RowHint}"/>
                     </StackPanel>
-                    <Border Width="420" HorizontalAlignment="Right" VerticalAlignment="Center" Background="{DynamicResource InkBrush}" CornerRadius="10" Padding="3">
-                        <UniformGrid Rows="1">
+                    <Border Width="330" HorizontalAlignment="Right" VerticalAlignment="Center" Background="{DynamicResource InkBrush}" CornerRadius="10" Padding="3">
+                        <UniformGrid Rows="2" Columns="3">
                             <RadioButton x:Name="ThemeNight" Style="{StaticResource SegmentItem}" Content="{infra:T theme.nuit}" GroupName="theme" Click="Theme_Click"/>
-                            <RadioButton x:Name="ThemeMidnight" Style="{StaticResource SegmentItem}" Content="{infra:T theme.minuit}" GroupName="theme" Click="Theme_Click"
+                            <RadioButton x:Name="ThemeMidnight" Style="{StaticResource SegmentItem}" Padding="3,6" Content="{infra:T theme.minuit}" GroupName="theme" Click="Theme_Click"
                                          ToolTip="{infra:T theme.minuit_tip}"/>
                             <RadioButton x:Name="ThemeLight" Style="{StaticResource SegmentItem}" Content="{infra:T theme.clair}" GroupName="theme" Click="Theme_Click"/>
                             <RadioButton x:Name="ThemeSystem" Style="{StaticResource SegmentItem}" Content="{infra:T theme.systeme}" GroupName="theme" Click="Theme_Click"

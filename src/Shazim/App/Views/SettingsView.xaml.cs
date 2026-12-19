@@ -623,7 +623,7 @@ public partial class SettingsView : UserControl, IRefreshable
         CategoryPane.Width = compact ? 70 : 210;
         foreach (var (key, tab) in _tabs)
         {
-            tab.Content = compact ? null : Loc.T("settings.cat_" + key);
+            tab.Content = compact ? null : new TextBlock { Text = Loc.T("settings.cat_" + key), TextWrapping = TextWrapping.Wrap };
             tab.ToolTip = compact ? Loc.T("settings.cat_" + key) : null;
         }
     }
