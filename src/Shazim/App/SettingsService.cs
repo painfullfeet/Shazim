@@ -106,6 +106,8 @@ public class PlayerSettings
     public bool Crossfade { get; set; } = true;
     /// <summary>Crossfade length in seconds (1..12).</summary>
     public double CrossfadeSeconds { get; set; } = 5;
+    /// <summary>DJ transitions: when both tempos are known and close, the crossfade lasts whole bars.</summary>
+    public bool DjTransitions { get; set; } = true;
     /// <summary>Also fade when skipping to another track.</summary>
     public bool FadeOnSkip { get; set; } = true;
     /// <summary>Gapless: the next video is started right when the current one ends.</summary>

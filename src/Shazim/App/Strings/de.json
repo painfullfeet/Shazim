@@ -155,6 +155,8 @@
   "discovery.unblock": "Ausgeblendete Künstler ({0})",
   "discovery.unblock_confirm": "Diese Künstler wieder vorschlagen?\n\n{0}",
   "discovery.unblock_tip": "Ausgeblendete Künstler wieder anzeigen",
+  "dj.hint": "Wenn beide Songs ein ähnliches Tempo haben, dauert die Überblendung ganze Takte, um im Rhythmus zu bleiben (Tempo von Deezer).",
+  "dj.setting": "DJ-Übergänge",
   "easter.hint": "Noch {0}…",
   "easter.off": "Bunter Modus aus",
   "easter.on": "🌈 Bunter Modus an!",
