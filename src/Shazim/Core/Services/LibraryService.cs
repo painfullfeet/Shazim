@@ -43,6 +43,7 @@ public class LibraryService
     private sealed record Snapshot(int Version, List<Track> Tracks, string[] SearchKeys);
 
     private volatile Snapshot? _snapshot;
+    private const char Sep = '\u0000'; // cannot appear in a folded title, artist or album (Fold drops it)
     private int _version;
 
     private async Task<Snapshot> GetSnapshotAsync()
@@ -50,7 +51,7 @@ public class LibraryService
         if (_snapshot is { } s && s.Version == Volatile.Read(ref _version)) return s;
         int version = Volatile.Read(ref _version);
         var tracks = await _repository.GetAllTracksAsync().ConfigureAwait(false);
-        var keys = tracks.Select(t => Fold(t.Title) + "\n" + Fold(t.Artist) + "\n" + Fold(t.Album)).ToArray();
+        var keys = tracks.Select(t => Fold(t.Title) + Sep + Fold(t.Artist) + Sep + Fold(t.Album)).ToArray();
         var fresh = new Snapshot(version, tracks, keys);
         if (version == Volatile.Read(ref _version)) _snapshot = fresh; // a change during the read: do not keep it
         return fresh;
@@ -113,7 +114,7 @@ public class LibraryService
         var normalized = s.Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder(normalized.Length);
         foreach (var c in normalized)
-            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+            if (c != Sep && System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
                 sb.Append(char.ToLowerInvariant(c));
         return sb.ToString();
     }
@@ -154,7 +155,7 @@ public class LibraryService
         if (a.Length == 0 || t.Length == 0) return null;
         // The search keys already hold the folded title and artist: no database read, no folding per track.
         var snapshot = await GetSnapshotAsync().ConfigureAwait(false);
-        var prefix = t + "\n" + a + "\n";
+        var prefix = t + Sep + a + Sep;
         int i = Array.FindIndex(snapshot.SearchKeys, k => k.StartsWith(prefix, StringComparison.Ordinal));
         return i < 0 ? null : snapshot.Tracks[i].Clone();
     }
@@ -166,17 +167,21 @@ public class LibraryService
     public async Task<Track> LikeAsync(Track track, bool like)
     {
         var existing = await FindSameAsync(track).ConfigureAwait(false);
-        if (existing == null)
+        if (existing == null && !like) { track.IsFavorite = false; return track; }
+        try
         {
-            if (!like) { track.IsFavorite = false; return track; }
-            await _repository.UpsertTrackAsync(track).ConfigureAwait(false);
-            existing = track;
-            _logger.LogInformation("Track liked from search: {Artist} - {Title}", track.Artist, track.Title);
+            if (existing == null)
+            {
+                await _repository.UpsertTrackAsync(track).ConfigureAwait(false);
+                existing = track;
+                _logger.LogInformation("Track liked from search: {Artist} - {Title}", track.Artist, track.Title);
+            }
+            await _repository.SetFavoriteAsync(existing.Id, like).ConfigureAwait(false);
+            existing.IsFavorite = like;
+            return existing;
         }
-        await _repository.SetFavoriteAsync(existing.Id, like).ConfigureAwait(false);
-        existing.IsFavorite = like;
-        OnChanged();
-        return existing;
+        finally { OnChanged(); } // even after a failure half-way: the track may already be saved
+
     }
 
     public async Task DeleteTrackAsync(string trackId)
