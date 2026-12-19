@@ -98,7 +98,10 @@ public sealed class YouTubeHost : Border
 
     /// <summary>One browser profile for the player and the Deezer sign-in window (same cookies).</summary>
     public static Task<CoreWebView2Environment> SharedEnvironmentAsync() => _environment ??= CoreWebView2Environment.CreateAsync(null,
-        Path.Combine(Core.AppPaths.DataDirectory, "webview"), new CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
+        Path.Combine(Core.AppPaths.DataDirectory, "webview"), new CoreWebView2EnvironmentOptions(
+            // The media keys and the Windows media flyout belong to Shazim's own player (MediaControlsService),
+            // not to a second Chromium media session.
+            "--autoplay-policy=no-user-gesture-required --disable-features=HardwareMediaKeyHandling,MediaSessionService"));
 
     internal static bool IsDeezer(string? url) =>
         Uri.TryCreate(url, UriKind.Absolute, out var u) && u.Scheme == Uri.UriSchemeHttps &&
