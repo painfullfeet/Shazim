@@ -85,6 +85,7 @@ Zeigt Windows „Der Computer wurde durch Windows geschützt“, klicke auf **We
 ## Datenschutz
 
 - Audio bleibt höchstens 12 Sekunden im Speicher und wird nie auf die Festplatte geschrieben.
+- Ohne Verbindung wird nur der spektrale Fingerabdruck auf dem PC behalten (höchstens 50, höchstens 30 Tage), um ihn zu senden, sobald das Internet zurück ist.
 - Gesendet wird nur ein auf deinem PC berechneter spektraler Fingerabdruck, nie der Ton.
 - Kein Konto, keine Werbung, keine Nutzungsstatistik, keine Standortdaten.
 - Deine Daten bleiben auf deinem PC, in `%LOCALAPPDATA%\Shazim`.

@@ -85,6 +85,7 @@ If Windows shows "Windows protected your PC", click **More info** then **Run any
 ## Privacy
 
 - Audio stays in memory for 12 seconds at most and is never written to disk.
+- Without a connection, only the spectral fingerprint is kept on the PC (50 at most, for 30 days at most) to be sent when Internet is back.
 - Only a spectral fingerprint computed on your PC is sent for recognition, never the sound itself.
 - No account, no ads, no usage statistics, no geolocation.
 - Your data stays on your PC, in `%LOCALAPPDATA%\Shazim`.

@@ -35,6 +35,12 @@ public class RecognitionResult
     public static RecognitionResult Failed(string provider, string error, bool fatal = false) =>
         new() { Status = RecognitionStatus.Error, Provider = provider, Error = error, IsFatal = fatal };
 
+    /// <summary>The service could not be reached (no Internet, no answer): the request can be sent again later.</summary>
+    public bool IsOffline { get; init; }
+
+    public static RecognitionResult Unreachable(string provider, string error) =>
+        new() { Status = RecognitionStatus.Error, Provider = provider, Error = error, IsFatal = true, IsOffline = true };
+
     /// <summary>
     /// The service answered in a way Shazim does not understand (unknown address, new response format):
     /// retrying will not help, only a Shazim update will.

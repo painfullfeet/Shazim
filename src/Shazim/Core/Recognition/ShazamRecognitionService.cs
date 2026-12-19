@@ -11,7 +11,7 @@ namespace Shazim.Core.Recognition;
 /// Recognition through the public Shazam "tag" endpoint, with a locally computed
 /// signature (no audio leaves the machine, no API key required).
 /// </summary>
-public class ShazamRecognitionService : IMusicRecognitionService
+public class ShazamRecognitionService : IMusicRecognitionService, ISignatureRecognizer
 {
     public const string Name = "Shazam";
     private const string Endpoint = "https://amp.shazam.com/discovery/v5/fr/FR/android/-/tag/{0}/{1}" +
@@ -76,12 +76,19 @@ public class ShazamRecognitionService : IMusicRecognitionService
             return RecognitionResult.NoMatch(Name);
         }
 
+        _logger.LogDebug("Shazam request: {Ms} ms of audio, {Peaks} peaks", signature.SampleMilliseconds, signature.PeakCount);
+        return await IdentifySignatureAsync(signature.ToDataUri(), signature.SampleMilliseconds, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends a signature computed earlier (kept while offline). Same answers as <see cref="IdentifyAsync"/>.</summary>
+    public async Task<RecognitionResult> IdentifySignatureAsync(string dataUri, int sampleMilliseconds, CancellationToken cancellationToken = default)
+    {
         var nowMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
         var body = new
         {
             // Fixed, generic position (centre of France) on purpose: the user's real location is never sent.
             geolocation = new { altitude = 300, latitude = 45, longitude = 2 },
-            signature = new { samplems = signature.SampleMilliseconds, timestamp = (uint)nowMs, uri = signature.ToDataUri() },
+            signature = new { samplems = sampleMilliseconds, timestamp = (uint)nowMs, uri = dataUri },
             timestamp = (uint)nowMs,
             timezone = TimeZoneInfo.TryConvertWindowsIdToIanaId(TimeZoneInfo.Local.Id, out var iana) ? iana : "Europe/Paris"
         };
@@ -96,7 +103,6 @@ public class ShazamRecognitionService : IMusicRecognitionService
 
         try
         {
-            _logger.LogDebug("Shazam request: {Ms} ms of audio, {Peaks} peaks", signature.SampleMilliseconds, signature.PeakCount);
             using var response = await _http.CreateClient().SendAsync(request, timeout.Token).ConfigureAwait(false);
             if (!response.IsSuccessStatusCode)
             {
@@ -118,12 +124,17 @@ public class ShazamRecognitionService : IMusicRecognitionService
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning("Shazam request timed out");
-            return RecognitionResult.Failed(Name, CoreText.L("core.timeout", "Le service de reconnaissance ne répond pas."));
+            // Not fatal: the next checkpoint tries again; offline: the signature can be kept for later.
+            return new RecognitionResult
+            {
+                Status = RecognitionStatus.Error, Provider = Name, IsOffline = true,
+                Error = CoreText.L("core.timeout", "Le service de reconnaissance ne répond pas.")
+            };
         }
         catch (HttpRequestException ex)
         {
             _logger.LogWarning("Shazam network error: {Message}", ex.Message);
-            return RecognitionResult.Failed(Name, CoreText.L("core.offline", "Pas de connexion Internet."), fatal: true);
+            return RecognitionResult.Unreachable(Name, CoreText.L("core.offline", "Pas de connexion Internet."));
         }
     }
 
