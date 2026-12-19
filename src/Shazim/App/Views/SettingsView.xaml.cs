@@ -565,21 +565,67 @@ public partial class SettingsView : UserControl, IRefreshable
         }
         foreach (var (key, icon) in Categories)
         {
-            var content = new StackPanel { Orientation = Orientation.Horizontal };
-            if (TryFindResource(icon) is Geometry g)
-                content.Children.Add(new IconView { Data = g, Width = 14, Height = 14, Margin = new Thickness(0, 0, 7, 0), VerticalAlignment = VerticalAlignment.Center, Foreground = (Brush)FindResource("MistBrush") });
-            content.Children.Add(new TextBlock { Text = Loc.T("settings.cat_" + key), VerticalAlignment = VerticalAlignment.Center });
             var tab = new RadioButton
             {
-                Style = (Style)FindResource("SegmentItem"), GroupName = "settingscat", Content = content, Tag = key,
-                Margin = new Thickness(0, 0, 6, 6), Height = 36, Padding = new Thickness(14, 0, 14, 0),
+                Style = (Style)FindResource("NavItem"), GroupName = "settingscat", Tag = TryFindResource(icon) as Geometry,
+                Content = Loc.T("settings.cat_" + key), FontSize = 13.5,
             };
             System.Windows.Automation.AutomationProperties.SetName(tab, Loc.T("settings.cat_" + key));
             tab.Checked += (_, _) => SelectCategory(key);
             _tabs[key] = tab;
             CategoryBar.Children.Add(tab);
         }
+        SizeChanged += (_, e) => { if (e.WidthChanged) UpdateCategoryPane(); };
+        UpdateCategoryPane();
+        SplitRows(SectionsPanel);
+        SectionsPanel.SizeChanged += (_, e) => { if (e.WidthChanged) FitFields(); };
         SelectCategory(_category);
+    }
+
+    private readonly Dictionary<TextBlock, Thickness> _titleMargin = new();
+    private readonly List<(FrameworkElement Field, double Width)> _fields = new();
+
+    /// <summary>
+    /// Puts each row's control in its own column, so a long label wraps instead of running under it
+    /// now that the categories take the left of the page.
+    /// </summary>
+    private void SplitRows(DependencyObject parent)
+    {
+        foreach (var child in LogicalTreeHelper.GetChildren(parent).OfType<DependencyObject>())
+        {
+            if (child is Grid { ColumnDefinitions.Count: 0 } row && row.Style == (Style)FindResource("Row"))
+            {
+                var field = row.Children.OfType<FrameworkElement>().LastOrDefault(c => c.HorizontalAlignment == HorizontalAlignment.Right);
+                if (field != null && row.Children.Count > 1)
+                {
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                    row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                    Grid.SetColumn(field, 1);
+                    if (double.IsFinite(field.Width)) _fields.Add((field, field.Width));
+                }
+            }
+            SplitRows(child);
+        }
+    }
+
+    /// <summary>Fields give up some width on a narrow page, never below three quarters of their size.</summary>
+    private void FitFields()
+    {
+        double row = SectionsPanel.ActualWidth - 44; // the panels' padding
+        if (row <= 0) return;
+        foreach (var (field, width) in _fields) field.Width = Math.Min(width, Math.Max(width * 0.75, row * 0.55));
+    }
+
+    /// <summary>On a narrow window the category list keeps only its icons, so the settings keep their room.</summary>
+    private void UpdateCategoryPane()
+    {
+        bool compact = ActualWidth > 0 && ActualWidth < 720;
+        CategoryPane.Width = compact ? 70 : 210;
+        foreach (var (key, tab) in _tabs)
+        {
+            tab.Content = compact ? null : Loc.T("settings.cat_" + key);
+            tab.ToolTip = compact ? Loc.T("settings.cat_" + key) : null;
+        }
     }
 
     public void SelectCategory(string key)
@@ -589,6 +635,14 @@ public partial class SettingsView : UserControl, IRefreshable
         if (_tabs[key].IsChecked != true) _tabs[key].IsChecked = true;
         foreach (var (el, cat) in _sectionOf) el.Visibility = cat == key ? Visibility.Visible : Visibility.Collapsed;
         // The first visible title must not keep the big gap meant to separate sections.
+        bool first = true;
+        foreach (var (el, cat) in _sectionOf)
+        {
+            if (cat != key || el is not TextBlock { Style: { } st } title || st != (Style)FindResource("SectionTitle")) continue;
+            if (!_titleMargin.TryGetValue(title, out var m)) _titleMargin[title] = m = title.Margin;
+            title.Margin = first ? new Thickness(m.Left, 0, m.Right, m.Bottom) : m;
+            first = false;
+        }
         SettingsScroll.ScrollToTop();
     }
 

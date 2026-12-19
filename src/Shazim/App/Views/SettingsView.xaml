@@ -31,23 +31,31 @@
         <RowDefinition Height="Auto"/>
         <RowDefinition Height="*"/>
     </Grid.RowDefinitions>
-    <StackPanel Margin="40,4,40,0" MaxWidth="760" HorizontalAlignment="Left">
-        <DockPanel Margin="0,0,0,14">
-            <TextBlock x:Name="SavedText" DockPanel.Dock="Right" Style="{StaticResource MutedText}" VerticalAlignment="Bottom"
-                       Foreground="{DynamicResource WaveBrush}" Margin="0,0,0,5" Opacity="0"/>
-            <TextBlock Text="{infra:T mainwin.reglages}" Style="{StaticResource PageTitle}"/>
-        </DockPanel>
-        <!-- Sous-catégories -->
-        <WrapPanel x:Name="CategoryBar" Margin="0,0,0,16"/>
-    </StackPanel>
-    <ScrollViewer x:Name="SettingsScroll" Grid.Row="1" VerticalScrollBarVisibility="Auto" Focusable="False">
+    <DockPanel Margin="40,4,40,18">
+        <TextBlock x:Name="SavedText" DockPanel.Dock="Right" Style="{StaticResource MutedText}" VerticalAlignment="Bottom"
+                   Foreground="{DynamicResource WaveBrush}" Margin="0,0,0,5" Opacity="0"/>
+        <TextBlock Text="{infra:T mainwin.reglages}" Style="{StaticResource PageTitle}"/>
+    </DockPanel>
+    <!-- Categories on the left, the settings of the selected one on the right -->
+    <Grid Grid.Row="1">
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="Auto"/>
+            <ColumnDefinition Width="*"/>
+        </Grid.ColumnDefinitions>
+        <Border x:Name="CategoryPane" Width="210" Margin="28,0,0,24" Padding="0,0,12,0"
+                BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                <StackPanel x:Name="CategoryBar" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+            </ScrollViewer>
+        </Border>
+    <ScrollViewer x:Name="SettingsScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
         <!-- Fixed width (up to 760): hiding the other categories must not make the page narrower -->
         <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" MaxWidth="840"/>
+            <ColumnDefinition Width="*" MaxWidth="800"/>
             <ColumnDefinition Width="0"/>
         </Grid.ColumnDefinitions>
-        <StackPanel x:Name="SectionsPanel" Margin="40,4,40,32">
+        <StackPanel x:Name="SectionsPanel" Margin="28,0,32,32">
 
             <!-- Source audio -->
             <TextBlock Text="{infra:T settings.ce_que_shazim_ecoute}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
@@ -614,5 +622,6 @@
         </StackPanel>
         </Grid>
     </ScrollViewer>
+    </Grid>
     </Grid>
 </UserControl>

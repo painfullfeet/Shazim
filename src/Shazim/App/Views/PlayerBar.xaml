@@ -85,7 +85,8 @@
                     <Button x:Name="AutoplayButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconInfinity}" Width="34" Height="34" FontSize="17"
                             Click="Autoplay_Click" AutomationProperties.Name="{infra:T player.autoplay}"/>
                 </StackPanel>
-                <Grid Margin="0,4,0,0">
+                <!-- Hidden for a radio: a live stream has no length to seek in -->
+                <Grid x:Name="TimelineRow" Margin="0,4,0,0">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="44"/>
                         <ColumnDefinition Width="*"/>
