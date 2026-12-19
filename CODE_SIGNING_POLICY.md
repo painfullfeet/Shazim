@@ -42,6 +42,7 @@ et pourquoi :*
 | Shazam (`amp.shazam.com`) | You identify a song, or Auto Shazim is on / Identification ou Auto Shazim | A spectral fingerprint of up to 12 s (never the audio) and a fixed, generic location / Une empreinte spectrale (jamais le son) et une position fixe et générique |
 | LRCLIB (`lrclib.net`), then NetEase Music and lyrics.ovh as fallbacks / puis NetEase Music et lyrics.ovh en secours | Lyrics (can be turned off) / Paroles (désactivable) | Artist, title, album, duration / Artiste, titre, album, durée |
 | Google Translate (`translate.googleapis.com`) | Lyrics translation or romanization, off by default / Traduction ou romanisation des paroles, désactivée par défaut | The lyrics text / Le texte des paroles |
+| NetEase Music and LRCLIB search / Recherche NetEase et LRCLIB | Search by lyrics / Recherche par paroles | The words you type / Les mots tapés |
 | Apple iTunes Search | The Search page / Page Rechercher | The words you type / Les mots tapés |
 | Deezer, MusicBrainz | Track details / Fiche du morceau | Artist and title / Artiste et titre |
 | YouTube, Shazam video service, yt-dlp | Playing a full song / Écoute en entier | Artist and title, or the video id / Artiste et titre, ou l'identifiant de la vidéo |

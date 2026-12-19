@@ -361,6 +361,7 @@ public partial class App : Application
                 services.AddSingleton<Core.Services.TrackExtrasService>();
                 services.AddSingleton<Core.Lyrics.LyricsOffsets>();
                 services.AddSingleton<Core.Lyrics.LyricsTranslator>();
+                services.AddSingleton<Core.Lyrics.LyricsFinder>();
                 services.AddSingleton<NowPlayingService>();
                 services.AddSingleton<SleepTimerService>();
                 services.AddSingleton<DesktopLyricsService>();
