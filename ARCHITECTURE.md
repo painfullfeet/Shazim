@@ -154,3 +154,8 @@ Auto Shazim se met en pause tant que le lecteur joue, pour ne pas reconnaître l
 | `Core/Library/ShazamMix` | Playlists « Depuis mes Shazams » : ce soir (depuis 18 h), aujourd'hui, 7 ou 30 jours, dans l'ordre de découverte |
 | `DesktopLyricsWindow`, `Services/DesktopLyricsService` | Paroles sur le bureau : fenêtre transparente toujours au premier plan, traversée par les clics, ligne en cours + suivante, depuis le lecteur ou le dernier Shazam |
 | `Detection.SourceApp`, `SourceApps` | Appli qui jouait le son enregistrée avec chaque Shazam (colonne SQLite `SourceApp`, anciens libellés « Appli · Sortie » relus) ; filtre par appli dans la Bibliothèque, classement dans les Statistiques. `FindPlayingApp` gère enfin la sortie « par défaut » |
+| `Core/Lyrics/LyricsFinder` | Recherche « par les paroles » dans Rechercher : NetEase (recherche de paroles) et LRCLIB (`q`), fusionnés et dédoublonnés ; lancée à Entrée seulement |
+| `Core/Services/YearRecap`, `Views/YearRecapWindow` | Récap annuel depuis les Statistiques : Shazams, heures, top morceaux, artistes, applis, mois et jour les plus actifs |
+| `Services/LyricsClock`, `KaraokeWindow` | Horloge des paroles partagée (lecteur ou dernier Shazam) ; karaoké plein écran depuis le grand lecteur (Échap, Espace, ← →) |
+| `Core/Social/DiscordPresence`, `Services/DiscordStatusService` | Statut Discord « Écoute … » via le pipe local `discord-ipc-N` ; option désactivée par défaut ; l'Application ID est public, aucun secret |
+| `Core/Video/YouTubePlaylistLink` | « Ouvrir sur YouTube » dans Playlists : vidéo de chaque morceau (même recherche que le lecteur, cache), puis lien `watch_videos` sans compte, 50 vidéos par lien |

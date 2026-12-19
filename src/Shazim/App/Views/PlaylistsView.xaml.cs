@@ -1,4 +1,5 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -9,6 +10,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Shazim.App.Infrastructure;
 using Shazim.App.Services;
 using Shazim.Core.Library;
+using Shazim.Core.Video;
 
 namespace Shazim.App.Views;
 
@@ -18,6 +20,7 @@ public partial class PlaylistsView : UserControl, IRefreshable
     private readonly PlaylistService _playlists;
     private readonly PlayerService _player;
     private readonly Core.Services.LibraryService _library;
+    private readonly YouTubeVideoService _videos;
     private string? _selectedId;
     private List<Row> _rows = new();
 
@@ -31,6 +34,7 @@ public partial class PlaylistsView : UserControl, IRefreshable
         _playlists = services.GetRequiredService<PlaylistService>();
         _player = services.GetRequiredService<PlayerService>();
         _library = services.GetRequiredService<Core.Services.LibraryService>();
+        _videos = services.GetRequiredService<YouTubeVideoService>();
         InitializeComponent();
         _playlists.Changed += (_, _) => Dispatcher.BeginInvoke(Reload);
         _player.PropertyChanged += OnPlayerChanged;
@@ -81,7 +85,7 @@ public partial class PlaylistsView : UserControl, IRefreshable
         bool empty = p.Tracks.Count == 0;
         EmptyOne.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         TrackList.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
-        PlayButton.IsEnabled = ShuffleButton.IsEnabled = !empty;
+        PlayButton.IsEnabled = ShuffleButton.IsEnabled = YouTubeButton.IsEnabled = !empty;
     }
 
     private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
@@ -131,6 +135,53 @@ public partial class PlaylistsView : UserControl, IRefreshable
             Select(_playlists.Create(name, songs).Id);
         }
         finally { MixButton.IsEnabled = true; }
+    }
+
+    /// <summary>
+    /// Opens the playlist on YouTube, without an account: finds each song's video (cached, the same
+    /// lookup the player uses), then opens a watch_videos link that YouTube plays as a temporary playlist.
+    /// </summary>
+    private async void YouTube_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedId is not { } id || _playlists.Get(id) is not { } p || p.Tracks.Count == 0) return;
+        YouTubeButton.IsEnabled = false;
+        try
+        {
+            var ids = new List<string?>();
+            int done = 0, missing = 0;
+            foreach (var batch in p.Tracks.Chunk(4))
+            {
+                var found = await Task.WhenAll(batch.Select(async t =>
+                {
+                    try { return YouTubePlaylistLink.PickId(await _videos.FindAsync(t)); }
+                    catch (Exception ex) when (ex is YouTubeLookupException or System.Net.Http.HttpRequestException or TaskCanceledException) { return null; }
+                }));
+                ids.AddRange(found);
+                missing += found.Count(f => f == null);
+                done += batch.Length;
+                YouTubeText.Text = Loc.F("youtube_list.progress", done, p.Tracks.Count);
+            }
+            var links = YouTubePlaylistLink.Build(ids);
+            var owner = Window.GetWindow(this);
+            if (links.Count == 0)
+            {
+                MessageBox.Show(owner, Loc.T("youtube_list.none"), Loc.T("youtube_list.button"), MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var notes = new List<string>();
+            if (missing > 0) notes.Add(Loc.F("youtube_list.missing", missing));
+            if (links.Count > 1) notes.Add(Loc.F("youtube_list.parts", links.Count));
+            if (notes.Count > 0 &&
+                MessageBox.Show(owner, string.Join("\n\n", notes), Loc.T("youtube_list.button"), MessageBoxButton.OKCancel, MessageBoxImage.Information) != MessageBoxResult.OK)
+                return;
+            foreach (var link in links)
+                try { Process.Start(new ProcessStartInfo(link) { UseShellExecute = true }); } catch { }
+        }
+        finally
+        {
+            YouTubeText.Text = Loc.T("youtube_list.button");
+            YouTubeButton.IsEnabled = _playlists.Get(_selectedId ?? "")?.Tracks.Count > 0;
+        }
     }
 
     private void Rename_Click(object sender, RoutedEventArgs e)
