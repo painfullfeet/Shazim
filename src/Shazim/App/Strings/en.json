@@ -247,6 +247,7 @@
   "player.close": "Close the player",
   "player.collapse": "Collapse",
   "player.deezer_notice": "Deezer player: use its own buttons in the big view (sign in to Deezer for full songs)",
+  "player.error": "couldn't play this song, try again",
   "player.expand": "Expand the player",
   "player.instrumental": "Instrumental track.",
   "player.items_many": "{0} items",

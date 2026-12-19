@@ -247,6 +247,7 @@
   "player.close": "Fermer le lecteur",
   "player.collapse": "Réduire",
   "player.deezer_notice": "Lecteur Deezer : utilisez ses boutons dans la grande vue (connexion Deezer pour les morceaux en entier)",
+  "player.error": "lecture impossible, réessayez",
   "player.expand": "Agrandir le lecteur",
   "player.instrumental": "Morceau instrumental.",
   "player.items_many": "{0} éléments",

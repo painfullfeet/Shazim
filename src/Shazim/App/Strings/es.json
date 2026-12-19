@@ -247,6 +247,7 @@
   "player.close": "Cerrar el reproductor",
   "player.collapse": "Reducir",
   "player.deezer_notice": "Reproductor de Deezer: usa sus botones en la vista grande (inicia sesión en Deezer para canciones enteras)",
+  "player.error": "no se pudo reproducir, inténtalo de nuevo",
   "player.expand": "Ampliar el reproductor",
   "player.instrumental": "Canción instrumental.",
   "player.items_many": "{0} elementos",

@@ -145,7 +145,14 @@ public sealed class YouTubeHost : Border
     public async void Load(string videoId, double startSeconds, int volume)
     {
         if (!YouTubeVideoService.IsVideoId(videoId)) { Failed?.Invoke(2); return; }
-        await EnsureReadyAsync();
+        try { await EnsureReadyAsync(); }
+        catch (Exception ex)
+        {
+            // WebView2 could not start: same path as a missing runtime (the player falls back to audio or a preview).
+            Log.LogError(ex, "Video player could not start");
+            Failed?.Invoke(-1);
+            return;
+        }
         if (!IsAvailable) return;
         if (!_pageReady) { _pending = (videoId, startSeconds, volume); return; }
         Run(string.Create(CultureInfo.InvariantCulture, $"load('{videoId}',{Math.Max(0, startSeconds):0.##},{Math.Clamp(volume, 0, 100)})"));
