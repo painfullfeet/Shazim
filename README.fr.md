@@ -9,6 +9,15 @@
 Reconnaissance musicale gratuite et open source pour Windows 10 et 11.<br>
 Sans compte, sans pub, sans clé API.
 
+[![Version](https://img.shields.io/github/v/release/painfullfeet/Shazim?style=for-the-badge&label=Version&color=ff4d6d)](https://github.com/painfullfeet/Shazim/releases/latest)
+[![Téléchargements](https://img.shields.io/github/downloads/painfullfeet/Shazim/total?style=for-the-badge&label=T%C3%A9l%C3%A9chargements&color=2b2540)](https://github.com/painfullfeet/Shazim/releases)
+[![Cette version](https://img.shields.io/github/downloads/painfullfeet/Shazim/latest/total?style=for-the-badge&label=Cette%20version&color=2b2540)](https://github.com/painfullfeet/Shazim/releases/latest)
+[![Étoiles](https://img.shields.io/github/stars/painfullfeet/Shazim?style=for-the-badge&label=%C3%89toiles&color=2b2540)](https://github.com/painfullfeet/Shazim/stargazers)<br>
+[![Build](https://img.shields.io/github/actions/workflow/status/painfullfeet/Shazim/build.yml?branch=main&label=Build)](https://github.com/painfullfeet/Shazim/actions/workflows/build.yml)
+[![Sortie le](https://img.shields.io/github/release-date/painfullfeet/Shazim?label=Sortie%20le&color=ff4d6d)](https://github.com/painfullfeet/Shazim/releases/latest)
+![Windows 10 | 11](https://img.shields.io/badge/Windows-10%20%7C%2011-0078D4)
+[![Licence GPL-3.0](https://img.shields.io/badge/Licence-GPL--3.0-blue)](LICENSE)
+
 [Télécharger pour Windows](https://github.com/painfullfeet/Shazim/releases/latest) · [Toutes les versions](https://github.com/painfullfeet/Shazim/releases)
 
 [English](README.md) · **Français** · [Español](README.es.md) · [Deutsch](README.de.md)
