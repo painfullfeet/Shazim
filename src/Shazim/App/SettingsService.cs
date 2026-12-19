@@ -111,6 +111,9 @@ public class PlayerSettings
     public string OutputDevice { get; set; } = "";
     /// <summary>Listening mode (equaliser preset) for files, see EqPreset.</summary>
     public string Equalizer { get; set; } = "flat";
+
+    /// <summary>The ten sliders of the "custom" equaliser, in dB (32 Hz … 16 kHz).</summary>
+    public List<double> EqBands { get; set; } = new();
     /// <summary>Same loudness for every file (ReplayGain tag, or measured once).</summary>
     public bool Normalize { get; set; } = true;
 
@@ -405,6 +408,7 @@ public class SettingsService
         s.Player.OutputDevice ??= "";
         s.Player.CacheMaxMb = Math.Clamp(s.Player.CacheMaxMb, 100, 10000);
         if (Array.IndexOf(Services.EqPreset.All, s.Player.Equalizer) < 0) s.Player.Equalizer = Services.EqPreset.Flat;
+        s.Player.EqBands = Core.Audio.GraphicEq.Normalize(s.Player.EqBands).ToList();
         if (Array.IndexOf(Core.Lyrics.LyricsService.Providers.All, s.Lyrics.Provider) < 0) s.Lyrics.Provider = Core.Lyrics.LyricsService.Providers.Auto;
         s.Player.VolumeWheelStep = Math.Clamp(double.IsFinite(s.Player.VolumeWheelStep) ? s.Player.VolumeWheelStep : 0.05, 0.01, 0.1);
         s.Updates.SkippedVersion ??= "";

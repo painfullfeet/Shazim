@@ -305,6 +305,17 @@
                         </StackPanel>
                         <ComboBox x:Name="EqCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Player_Changed"/>
                     </Grid>
+                    <!-- Custom equaliser: ten sliders, shown when "Custom" is picked -->
+                    <Border x:Name="EqPanel" Background="{DynamicResource InkBrush}" CornerRadius="14" Padding="16,12" Margin="0,2,0,10" Visibility="Collapsed">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="10,3" FontSize="12"
+                                        Content="{infra:T eq.reset}" Click="EqReset_Click"/>
+                                <TextBlock Text="{infra:T eq.custom_hint}" Style="{StaticResource RowHint}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <UniformGrid x:Name="EqSliders" Rows="1"/>
+                        </DockPanel>
+                    </Border>
                     <ToggleButton x:Name="NormalizeSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
                         <StackPanel>
                             <TextBlock Text="{infra:T settings.normalize}" Style="{StaticResource RowLabel}"/>

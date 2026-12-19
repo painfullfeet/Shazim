@@ -203,7 +203,7 @@ public sealed class PlayerService : ObservableObject
     {
         var p = _settings.GetSettings().Player;
         _engine.SetVolume(_preview.Gain);
-        _engine.SetEq(p.Equalizer);
+        _engine.SetEq(p.Equalizer, p.EqBands);
         _engine.SetDevice(string.IsNullOrEmpty(p.OutputDevice) ? null : p.OutputDevice);
     }
     public bool IsPlaying { get => _isPlaying; private set => Set(ref _isPlaying, value); }
