@@ -259,11 +259,13 @@ public partial class App : Application
         {
             var result = await Services.GetRequiredService<UpdateService>().CheckAsync(manual: true);
             _logger.LogInformation("Recognition service changed; update check: {Status}", result.Status.ToString());
+            if (result.Status == UpdateCheckStatus.Failed) _lookedForFix = false; // offline: try again next time
             if (result is { Status: UpdateCheckStatus.Available, Release: { } release } && !_exiting)
                 _main?.ShowUpdate(release);
         }
         catch (Exception ex)
         {
+            _lookedForFix = false;
             _logger.LogWarning("Update check after a service change failed: {Message}", ex.Message);
         }
     }

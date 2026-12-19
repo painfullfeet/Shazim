@@ -12,6 +12,7 @@ public class ServiceChangedTests
 {
     [Theory]
     [InlineData("""{ "error": "unsupported client" }""")]
+    [InlineData("""{ "errors": [ { "code": 1 } ] }""")]
     [InlineData("""{ "matches": null }""")]
     [InlineData("[]")]
     [InlineData("<html>Moved</html>")]
@@ -22,6 +23,30 @@ public class ServiceChangedTests
         Assert.Equal(RecognitionStatus.Error, r.Status);
         Assert.True(r.ServiceChanged);
         Assert.True(r.IsFatal);
+    }
+
+    [Fact]
+    public void Parse_RetryOnly_IsANoMatchWithRetry()
+    {
+        var r = ShazamRecognitionService.Parse("""{ "retryms": 2000 }""");
+        Assert.Equal(RecognitionStatus.NoMatch, r.Status);
+        Assert.Equal(2000, r.RetryAfterMs);
+    }
+
+    [Fact]
+    public async Task Identify_OneOddAnswerIsNotYetAServiceChange_ANormalAnswerResetsTheCount()
+    {
+        int call = 0;
+        var handler = new FakeHandler(_ => ++call == 3 ? (HttpStatusCode.OK, """{ "matches": [] }""") : (HttpStatusCode.NotFound, ""));
+        var svc = new ShazamRecognitionService(new FakeHttpFactory(handler), new NullLogger<ShazamRecognitionService>());
+        var clip = new AudioClip(Signals.Melody(16000, 6), 16000, 1);
+
+        var results = new List<RecognitionResult>();
+        for (int i = 0; i < 6; i++) results.Add(await svc.IdentifyAsync(clip));
+
+        // 404, 404, ok (reset), 404, 404, 404 → only the 6th is the service change.
+        Assert.Equal(new[] { false, false, false, false, false, true }, results.Select(r => r.ServiceChanged));
+        Assert.False(results[0].IsFatal);
     }
 
     [Fact]
@@ -41,7 +66,9 @@ public class ServiceChangedTests
     public async Task Identify_HttpStatus_TellsAServiceChangeFromAPassingProblem(HttpStatusCode code, bool changed)
     {
         var svc = new ShazamRecognitionService(new FakeHttpFactory(new FakeHandler(_ => (code, ""))), new NullLogger<ShazamRecognitionService>());
-        var r = await svc.IdentifyAsync(new AudioClip(Signals.Melody(16000, 6), 16000, 1));
+        RecognitionResult r = null!;
+        for (int i = 0; i < ShazamRecognitionService.AnomaliesBeforeChange; i++)
+            r = await svc.IdentifyAsync(new AudioClip(Signals.Melody(16000, 6), 16000, 1));
         Assert.Equal(RecognitionStatus.Error, r.Status);
         Assert.Equal(changed, r.ServiceChanged);
     }

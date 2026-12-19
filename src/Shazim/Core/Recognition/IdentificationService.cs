@@ -167,9 +167,10 @@ public class IdentificationService
                     return await SaveAsync(match.Result, request, match.Session.DeviceName, kind, DateTime.UtcNow - started, anchor, app).ConfigureAwait(false);
                 }
 
+                // A no-match wins (some source works); among errors, the most telling one.
                 lastResult = results.Any(r => r.Result.Status == RecognitionStatus.NoMatch)
                     ? results.First(r => r.Result.Status == RecognitionStatus.NoMatch).Result
-                    : results[0].Result;
+                    : results.Select(r => r.Result).OrderByDescending(r => r.ServiceChanged).ThenByDescending(r => r.IsFatal).First();
 
                 // Network problems will not fix themselves in 4 seconds.
                 if (lastResult.Status == RecognitionStatus.Error && IsFatal(lastResult))
