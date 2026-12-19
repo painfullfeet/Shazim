@@ -83,13 +83,21 @@ public class ShazamRecognitionService : IMusicRecognitionService
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("Shazam returned HTTP {Status}", (int)response.StatusCode);
+                if (IsChangedServiceStatus((int)response.StatusCode))
+                {
+                    _logger.LogError(null, "Shazam endpoint refused the request (HTTP {Status}): the service probably changed", (int)response.StatusCode);
+                    return RecognitionResult.ChangedService(Name);
+                }
                 return (int)response.StatusCode == 429
                     ? RecognitionResult.Failed(Name, CoreText.L("core.rate_limited", "Trop de requêtes, réessayez dans quelques instants."), fatal: true)
                     : RecognitionResult.Failed(Name, CoreText.F("core.http_error", "Le service de reconnaissance a répondu {0}.", (int)response.StatusCode));
             }
 
             var json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
-            return Parse(json);
+            var result = Parse(json);
+            if (result.ServiceChanged)
+                _logger.LogError(null, "Unknown Shazam response format: {Start}", json.Length > 300 ? json[..300] : json);
+            return result;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -103,11 +111,24 @@ public class ShazamRecognitionService : IMusicRecognitionService
         }
     }
 
+    /// <summary>
+    /// Answers that mean the request itself is no longer accepted (moved, removed, new format required),
+    /// as opposed to a passing problem (429, 5xx).
+    /// </summary>
+    internal static bool IsChangedServiceStatus(int status) => status is 400 or 404 or 405 or 410 or 415 or 422;
+
     /// <summary>Parses a Shazam tag response. Public for tests.</summary>
     public static RecognitionResult Parse(string json)
     {
-        using var doc = JsonDocument.Parse(json);
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(json); }
+        catch (JsonException) { return RecognitionResult.ChangedService(Name); }
+        using var _ = doc;
         var root = doc.RootElement;
+
+        // Every answer, match or not, has a "matches" array: without it, this is a format Shazim does not know.
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("matches", out var m0) || m0.ValueKind != JsonValueKind.Array)
+            return RecognitionResult.ChangedService(Name);
 
         bool hasMatch = root.TryGetProperty("matches", out var matches)
                         && matches.ValueKind == JsonValueKind.Array && matches.GetArrayLength() > 0;

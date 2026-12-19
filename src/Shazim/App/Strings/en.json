@@ -35,6 +35,7 @@
   "core.no_match": "Track not found. Try again during a more distinctive part (chorus, melody).",
   "core.offline": "No Internet connection.",
   "core.rate_limited": "Too many requests, try again in a moment.",
+  "core.service_changed": "The recognition service has changed and Shazim no longer understands it. A Shazim update will fix this: Settings → About → Check for updates.",
   "core.silence": "No sound detected on {0}. Play some music and try again.",
   "core.timeout": "The recognition service is not responding.",
   "core.unexpected": "Unexpected error during recognition.",

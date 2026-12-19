@@ -35,6 +35,19 @@ public class RecognitionResult
     public static RecognitionResult Failed(string provider, string error, bool fatal = false) =>
         new() { Status = RecognitionStatus.Error, Provider = provider, Error = error, IsFatal = fatal };
 
+    /// <summary>
+    /// The service answered in a way Shazim does not understand (unknown address, new response format):
+    /// retrying will not help, only a Shazim update will.
+    /// </summary>
+    public bool ServiceChanged { get; init; }
+
+    public static RecognitionResult ChangedService(string provider) => new()
+    {
+        Status = RecognitionStatus.Error, Provider = provider, IsFatal = true, ServiceChanged = true,
+        Error = CoreText.L("core.service_changed",
+            "Le service de reconnaissance a changé et Shazim ne le comprend plus. Une mise à jour de Shazim corrigera le problème.")
+    };
+
     public static RecognitionResult Matched(string provider, Track track, float confidence) =>
         new() { Status = RecognitionStatus.Match, Provider = provider, Track = track, Confidence = confidence };
 }

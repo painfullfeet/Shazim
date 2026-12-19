@@ -172,6 +172,8 @@ public partial class App : Application
 
         _logger.LogInformation("Shazim started");
         _ = CheckUpdatesLaterAsync();
+        // Shazam changed its service: the fix comes as an update, so look for one right away.
+        Services.GetRequiredService<IdentificationService>().ServiceChanged += (_, _) => Dispatcher.BeginInvoke(() => _ = LookForFixAsync());
         _ = ScanMusicAsync(TimeSpan.FromSeconds(12));
         _ = PrepareYtDlpAsync();
     }
@@ -242,6 +244,29 @@ public partial class App : Application
 
     public static IReadOnlyList<string> MusicFolders(PlayerSettings p) =>
         p.MusicFolders.Count > 0 ? p.MusicFolders : new[] { Environment.GetFolderPath(Environment.SpecialFolder.MyMusic) };
+
+    private bool _lookedForFix;
+
+    /// <summary>
+    /// Once per run, when the recognition service stops understanding Shazim: checks GitHub at once (even if
+    /// already checked today or that version was skipped) and offers the update when there is one.
+    /// </summary>
+    private async Task LookForFixAsync()
+    {
+        if (_lookedForFix || _exiting) return;
+        _lookedForFix = true;
+        try
+        {
+            var result = await Services.GetRequiredService<UpdateService>().CheckAsync(manual: true);
+            _logger.LogInformation("Recognition service changed; update check: {Status}", result.Status.ToString());
+            if (result is { Status: UpdateCheckStatus.Available, Release: { } release } && !_exiting)
+                _main?.ShowUpdate(release);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Update check after a service change failed: {Message}", ex.Message);
+        }
+    }
 
     /// <summary>Once a day, a little after start-up (never slows the first window down).</summary>
     private async Task CheckUpdatesLaterAsync()

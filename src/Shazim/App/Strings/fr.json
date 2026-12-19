@@ -35,6 +35,7 @@
   "core.no_match": "Morceau introuvable. Réessayez pendant un passage plus caractéristique (refrain, mélodie).",
   "core.offline": "Pas de connexion Internet.",
   "core.rate_limited": "Trop de requêtes, réessayez dans quelques instants.",
+  "core.service_changed": "Le service de reconnaissance a changé et Shazim ne le comprend plus. Une mise à jour de Shazim corrigera le problème : Réglages → À propos → Rechercher les mises à jour.",
   "core.silence": "Aucun son détecté sur {0}. Lancez une musique puis réessayez.",
   "core.timeout": "Le service de reconnaissance ne répond pas.",
   "core.unexpected": "Erreur inattendue pendant la reconnaissance.",
