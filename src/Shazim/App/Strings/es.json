@@ -701,6 +701,8 @@
   "settings.source_deezer_tip": "Cuenta Deezer gratuita, inicio de sesión una vez",
   "settings.source_hint": "Se usa cuando la canción no está en tu PC.",
   "settings.lyrics_title": "Letras",
+  "settings.search": "Buscar un ajuste",
+  "settings.search_none": "Ningún ajuste coincide. Prueba otra palabra.",
   "settings.source_title": "Fuentes y sonido",
   "settings.source_youtube_tip": "Sin cuenta, con el vídeo",
   "settings.speed": "Control de velocidad",
