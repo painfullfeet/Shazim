@@ -19,13 +19,21 @@ public static class LyricFx
     private static (TranslateTransform Move, ScaleTransform Scale) Transforms(FrameworkElement el)
     {
         if (el.RenderTransform is TransformGroup g && g.Children.Count == 2 &&
-            g.Children[0] is ScaleTransform s && g.Children[1] is TranslateTransform t) return (t, s);
+            g.Children[0] is ScaleTransform s && g.Children[1] is TranslateTransform t)
+        {
+            el.RenderTransformOrigin = Origin(el);
+            return (t, s);
+        }
         var scale = new ScaleTransform();
         var move = new TranslateTransform();
         el.RenderTransform = new TransformGroup { Children = { scale, move } };
-        el.RenderTransformOrigin = new Point(0, 0.5);
+        el.RenderTransformOrigin = Origin(el);
         return (move, scale);
     }
+
+    /// <summary>Centered lyrics grow from their middle, left-aligned ones from their start.</summary>
+    private static Point Origin(FrameworkElement el) =>
+        new(el is System.Windows.Controls.TextBlock { TextAlignment: TextAlignment.Center } ? 0.5 : 0, 0.5);
 
     /// <summary>The new current line: from smaller, lower, blurred and faint to crisp.</summary>
     public static void Enter(FrameworkElement el, double fromScale = 0.82, double fromY = 16)

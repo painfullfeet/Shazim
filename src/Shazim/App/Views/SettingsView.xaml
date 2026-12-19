@@ -305,6 +305,17 @@
                         </StackPanel>
                         <ComboBox x:Name="EqCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Player_Changed"/>
                     </Grid>
+                    <!-- Custom equaliser: ten sliders, shown when "Custom" is picked -->
+                    <Border x:Name="EqPanel" Background="{DynamicResource InkBrush}" CornerRadius="14" Padding="16,12" Margin="0,2,0,10" Visibility="Collapsed">
+                        <DockPanel>
+                            <DockPanel DockPanel.Dock="Top" Margin="0,0,0,6">
+                                <Button DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="10,3" FontSize="12"
+                                        Content="{infra:T eq.reset}" Click="EqReset_Click"/>
+                                <TextBlock Text="{infra:T eq.custom_hint}" Style="{StaticResource RowHint}" VerticalAlignment="Center" TextWrapping="Wrap"/>
+                            </DockPanel>
+                            <UniformGrid x:Name="EqSliders" Rows="1"/>
+                        </DockPanel>
+                    </Border>
                     <ToggleButton x:Name="NormalizeSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
                         <StackPanel>
                             <TextBlock Text="{infra:T settings.normalize}" Style="{StaticResource RowLabel}"/>
@@ -324,6 +335,13 @@
                             <TextBlock Text="{infra:T settings.word_by_word_hint}" Style="{StaticResource RowHint}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"/>
                         </StackPanel>
                     </ToggleButton>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T lyrics.extras}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T lyrics.extras_hint}" Style="{StaticResource RowHint}" TextWrapping="Wrap" MaxWidth="460" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                        <ComboBox x:Name="LyricsExtrasCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Player_Changed"/>
+                    </Grid>
                 </StackPanel>
             </Border>
 
@@ -337,6 +355,18 @@
                         <StackPanel>
                             <TextBlock Text="{infra:T settings.autoplay}" Style="{StaticResource RowLabel}"/>
                             <TextBlock Text="{infra:T settings.autoplay_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="ResumeSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.resume}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.resume_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
+                    <ToggleButton x:Name="DiscordSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T discord.setting}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T discord.hint}" Style="{StaticResource RowHint}"/>
                         </StackPanel>
                     </ToggleButton>
                     <ToggleButton x:Name="CrossfadeSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
@@ -455,6 +485,33 @@
                     </Grid>
                     <ToggleButton x:Name="WidgetLyricsSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Any_Click">
                         <TextBlock Text="{infra:T widget.show_lyrics}" Style="{StaticResource RowLabel}"/>
+                    </ToggleButton>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T widget.lyric_lines}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T widget.lyric_lines_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="WidgetLinesCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Any_Changed"/>
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T lyrics.size}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T lyrics.size_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="LyricsSizeCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Any_Changed"/>
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T lyrics.align}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T lyrics.align_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="LyricsAlignCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Any_Changed"/>
+                    </Grid>
+                    <ToggleButton x:Name="DesktopLyricsSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Any_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T desktop_lyrics.setting}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T desktop_lyrics.hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
                     </ToggleButton>
                     <ToggleButton x:Name="LyricsSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Any_Click">
                         <StackPanel>

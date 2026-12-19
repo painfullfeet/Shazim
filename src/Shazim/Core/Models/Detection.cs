@@ -16,6 +16,9 @@ public class Detection
     /// <summary>"pc" (what the PC played) or "mic"; empty for detections saved before 2.1.</summary>
     [JsonPropertyName("sourceKind")] public string SourceKind { get; set; } = string.Empty;
 
+    /// <summary>Application that was playing the song ("Discord", "Google Chrome"…), empty when unknown or heard by the microphone.</summary>
+    [JsonPropertyName("sourceApp")] public string SourceApp { get; set; } = string.Empty;
+
     /// <summary>Joined track (filled by history queries).</summary>
     [JsonIgnore] public Track? Track { get; set; }
 

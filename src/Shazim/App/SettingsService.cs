@@ -19,6 +19,16 @@ public class AppSettings
     public WidgetSettings Widget { get; set; } = new();
     public LyricsSettings Lyrics { get; set; } = new();
     public PlayerSettings Player { get; set; } = new();
+    public RadioSettings Radio { get; set; } = new();
+}
+
+/// <summary>Radio page: the country of "Popular" and the view shown (list or globe).</summary>
+public class RadioSettings
+{
+    /// <summary>Two-letter code chosen for "Popular"; empty = the country of Windows (France if unknown).</summary>
+    public string Country { get; set; } = "";
+    /// <summary>"list" or "globe".</summary>
+    public string View { get; set; } = "list";
 }
 
 public static class NotificationStyle
@@ -59,6 +69,9 @@ public class WidgetSettings
     /// <summary>0.55 (see-through) .. 1 (opaque).</summary>
     public double Opacity { get; set; } = 1;
     public bool ShowLyrics { get; set; } = true;
+
+    /// <summary>Lines of lyrics shown by the widget: 1 (current), 2 (+ next), 3 (previous, current, next).</summary>
+    public int LyricLines { get; set; } = 2;
 }
 
 public class PlayerSettings
@@ -110,8 +123,14 @@ public class PlayerSettings
     public string OutputDevice { get; set; } = "";
     /// <summary>Listening mode (equaliser preset) for files, see EqPreset.</summary>
     public string Equalizer { get; set; } = "flat";
+
+    /// <summary>The ten sliders of the "custom" equaliser, in dB (32 Hz … 16 kHz).</summary>
+    public List<double> EqBands { get; set; } = new();
     /// <summary>Same loudness for every file (ReplayGain tag, or measured once).</summary>
     public bool Normalize { get; set; } = true;
+
+    /// <summary>At start, show the last song played (paused at the same spot) with its queue.</summary>
+    public bool ResumeOnStart { get; set; } = true;
 }
 
 public class LyricsSettings
@@ -124,6 +143,26 @@ public class LyricsSettings
 
     /// <summary>Word-by-word karaoke when available (timings from NetEase, unofficial; only artist and title are sent).</summary>
     public bool WordByWord { get; set; } = true;
+
+    public static readonly string[] Sizes = { "small", "normal", "large", "huge" };
+    public static readonly string[] Alignments = { "left", "center" };
+
+    /// <summary>Text size of the lyrics: "small", "normal", "large", "huge".</summary>
+    public string Size { get; set; } = "normal";
+
+    /// <summary>"left" or "center".</summary>
+    public string Align { get; set; } = "left";
+
+    public static readonly string[] ExtraModes = { "none", "translation", "romanization", "both" };
+
+    /// <summary>
+    /// Under each line: "none", "translation" (into the app's language), "romanization" (Latin letters for
+    /// Japanese, Korean…) or "both". Uses Google Translate (sends the lyrics text), so off by default.
+    /// </summary>
+    public string Extras { get; set; } = "none";
+
+    /// <summary>Show the line being sung over every window, low on the screen like subtitles.</summary>
+    public bool Desktop { get; set; }
 }
 
 public static class ButtonEffect
@@ -218,6 +257,9 @@ public class GeneralSettings
 
     /// <summary>Closing the window keeps the app running in the notification area.</summary>
     public bool CloseToTray { get; set; } = true;
+
+    /// <summary>Show the song playing in Shazim on the user's Discord profile (local Discord app only).</summary>
+    public bool DiscordStatus { get; set; }
     public bool StartWithWindows { get; set; }
 
     /// <summary>When launched with Windows, start hidden in the notification area.</summary>
@@ -387,6 +429,7 @@ public class SettingsService
         s.Player.OutputDevice ??= "";
         s.Player.CacheMaxMb = Math.Clamp(s.Player.CacheMaxMb, 100, 10000);
         if (Array.IndexOf(Services.EqPreset.All, s.Player.Equalizer) < 0) s.Player.Equalizer = Services.EqPreset.Flat;
+        s.Player.EqBands = Core.Audio.GraphicEq.Normalize(s.Player.EqBands).ToList();
         if (Array.IndexOf(Core.Lyrics.LyricsService.Providers.All, s.Lyrics.Provider) < 0) s.Lyrics.Provider = Core.Lyrics.LyricsService.Providers.Auto;
         s.Player.VolumeWheelStep = Math.Clamp(double.IsFinite(s.Player.VolumeWheelStep) ? s.Player.VolumeWheelStep : 0.05, 0.01, 0.1);
         s.Updates.SkippedVersion ??= "";
@@ -394,6 +437,10 @@ public class SettingsService
         s.Notifications.Enabled = s.Notifications.Style != NotificationStyle.None;
         if (s.General.Theme is not (ThemeMode.Night or ThemeMode.Midnight or ThemeMode.Light or ThemeMode.System or ThemeMode.Ascii)) s.General.Theme = ThemeMode.Night;
         if (Services.ThemeService.ParseHex(s.General.CustomAccent) == null) s.General.CustomAccent = "#FF4F7E";
+        if (Array.IndexOf(LyricsSettings.Sizes, s.Lyrics.Size) < 0) s.Lyrics.Size = "normal";
+        if (Array.IndexOf(LyricsSettings.Alignments, s.Lyrics.Align) < 0) s.Lyrics.Align = "left";
+        if (Array.IndexOf(LyricsSettings.ExtraModes, s.Lyrics.Extras) < 0) s.Lyrics.Extras = "none";
+        s.Widget.LyricLines = Math.Clamp(s.Widget.LyricLines, 1, 3);
         s.Widget.Opacity = Math.Clamp(double.IsFinite(s.Widget.Opacity) ? s.Widget.Opacity : 1, 0.55, 1);
         if (s.Audio.Source is not (AudioSource.Pc or AudioSource.Mic or AudioSource.Both)) s.Audio.Source = AudioSource.Pc;
         if (string.IsNullOrWhiteSpace(s.Audio.OutputDeviceId)) s.Audio.OutputDeviceId = AudioDevice.DefaultId;
@@ -405,5 +452,8 @@ public class SettingsService
         s.AutoShazam.DuplicateWindowMinutes = Math.Clamp(s.AutoShazam.DuplicateWindowMinutes, 1, 1440);
         s.General.PreviewVolume = Math.Clamp(s.General.PreviewVolume, 0, 1);
         if (Array.IndexOf(ButtonEffect.All, s.General.ButtonEffect) < 0) s.General.ButtonEffect = ButtonEffect.Aura;
+        s.Radio ??= new();
+        s.Radio.Country = (s.Radio.Country ?? "").Trim().ToUpperInvariant() is { Length: 2 } rc && rc.All(char.IsAsciiLetterUpper) ? rc : "";
+        if (s.Radio.View is not ("list" or "globe")) s.Radio.View = "list";
     }
 }

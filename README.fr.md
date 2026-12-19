@@ -157,6 +157,7 @@ Créé par **Painfullfeet**, avec l'aide de [Claude](https://claude.ai), l'assis
 | Logos des plateformes | [Simple Icons](https://simpleicons.org) | CC0 1.0 |
 | Paroles synchronisées | [LRCLIB](https://lrclib.net) | |
 | Radios | [Radio Browser](https://www.radio-browser.info) | |
+| Carte du globe des radios | [Natural Earth](https://www.naturalearthdata.com) via [world-atlas](https://github.com/topojson/world-atlas) | Domaine public, [ISC](assets/licenses/world-atlas-ISC.txt) |
 | Crédits et suggestions | [MusicBrainz](https://musicbrainz.org), [ListenBrainz](https://listenbrainz.org), [API Deezer](https://developers.deezer.com) | |
 | Morceaux en entier | [Lecteur YouTube IFrame](https://developers.google.com/youtube/iframe_api_reference) dans [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Conditions d'utilisation de YouTube |
 | Inspiration design | [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | |

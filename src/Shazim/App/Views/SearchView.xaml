@@ -11,7 +11,18 @@
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <TextBlock Text="{infra:T mainwin.rechercher}" Style="{StaticResource PageTitle}" Margin="0,0,0,18"/>
+        <DockPanel Margin="0,0,0,18">
+            <!-- Search by title/artist, or by a line of the lyrics -->
+            <Border DockPanel.Dock="Right" Background="{DynamicResource NightBrush}" CornerRadius="8" Padding="3" Height="40" VerticalAlignment="Center" Margin="0,0,8,0">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="ModeCatalog" Style="{StaticResource SegmentItem}" Content="{infra:T search.mode_catalog}" GroupName="searchmode"
+                                 IsChecked="True" Checked="Mode_Checked"/>
+                    <RadioButton x:Name="ModeLyrics" Style="{StaticResource SegmentItem}" Content="{infra:T search.mode_lyrics}" GroupName="searchmode"
+                                 Checked="Mode_Checked" ToolTip="{infra:T search.mode_lyrics_tip}"/>
+                </StackPanel>
+            </Border>
+            <TextBlock Text="{infra:T mainwin.rechercher}" Style="{StaticResource PageTitle}"/>
+        </DockPanel>
 
         <!-- Big search field -->
         <Grid Grid.Row="1" MaxWidth="760" HorizontalAlignment="Stretch" Margin="0,0,8,12">
@@ -19,7 +30,7 @@
                      AutomationProperties.Name="{infra:T search.placeholder}"/>
             <infra:IconView Data="{StaticResource IconMagnifyingGlass}" Width="20" Height="20" Foreground="{DynamicResource MistBrush}" VerticalAlignment="Center"
                             HorizontalAlignment="Left" Margin="16,0,0,0" IsHitTestVisible="False"/>
-            <TextBlock Text="{infra:T search.placeholder}" Style="{StaticResource MutedText}" FontSize="17" Margin="49,0,0,0"
+            <TextBlock x:Name="Placeholder" Text="{infra:T search.placeholder}" Style="{StaticResource MutedText}" FontSize="17" Margin="49,0,0,0"
                        VerticalAlignment="Center" IsHitTestVisible="False"
                        Visibility="{Binding Text, ElementName=QueryBox, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"/>
             <Button x:Name="ClearButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconX}" FontSize="15" Width="36" Height="36"
