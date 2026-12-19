@@ -93,8 +93,10 @@
                         ToolTip="{infra:T miniwin.fermer_le_mini_lecteur}" AutomationProperties.Name="{infra:T miniwin.fermer_le_mini_lecteur}"/>
             </Grid>
 
-            <!-- Paroles synchronisées : ligne en cours + suivante -->
+            <!-- Paroles synchronisées : (précédente) + ligne en cours + (suivante), selon les réglages -->
             <StackPanel x:Name="LyricsPanel" Margin="4,10,4,2" Visibility="Collapsed">
+                <TextBlock x:Name="LyricPrev" Style="{StaticResource MutedText}" FontSize="12" Margin="0,0,0,2" TextTrimming="CharacterEllipsis" Opacity="0.5"
+                           Visibility="Collapsed"/>
                 <TextBlock x:Name="LyricNow" Style="{StaticResource BodyText}" FontSize="15" FontWeight="Bold" TextTrimming="CharacterEllipsis"
                            Foreground="{DynamicResource PaperBrush}"/>
                 <TextBlock x:Name="LyricNext" Style="{StaticResource MutedText}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" Opacity="0.75"/>

@@ -86,7 +86,10 @@ public sealed class AudioCaptureService : IAudioCaptureService
         {
             using var enumerator = new MMDeviceEnumerator();
             var device = ResolveDevice(enumerator, deviceId, out bool isInput);
-            if (device == null || isInput) return null;
+            if (isInput) { device?.Dispose(); return null; }
+            // "Default output" resolves to null: ask Windows for it (until 3.3 the app was never found there).
+            device ??= enumerator.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+            using var _ = device;
             var sessions = device.AudioSessionManager.Sessions;
             int self = Environment.ProcessId;
             string? best = null;

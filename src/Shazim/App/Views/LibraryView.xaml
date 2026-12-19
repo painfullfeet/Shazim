@@ -67,13 +67,17 @@
 
             <local:VolumeButton Grid.Column="2" HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,6,0"/>
 
-            <ComboBox x:Name="SortCombo" Grid.Column="3" Width="170" Margin="10,0,0,0" SelectionChanged="Sort_Changed"
+            <StackPanel Grid.Column="3" Orientation="Horizontal">
+            <ComboBox x:Name="AppCombo" Width="170" Margin="10,0,0,0" SelectionChanged="App_Changed" Visibility="Collapsed"
+                      AutomationProperties.Name="{infra:T library.by_app}" ToolTip="{infra:T library.by_app_tip}"/>
+            <ComboBox x:Name="SortCombo" Width="170" Margin="10,0,0,0" SelectionChanged="Sort_Changed"
                       AutomationProperties.Name="{infra:T library.trier}">
                 <ComboBoxItem Content="{infra:T library.recents}" Tag="Recent" IsSelected="True"/>
                 <ComboBoxItem Content="{infra:T library.plus_ecoutes}" Tag="MostPlayed"/>
                 <ComboBoxItem Content="{infra:T library.artiste_a_z}" Tag="Artist"/>
                 <ComboBoxItem Content="{infra:T library.titre_a_z}" Tag="Title"/>
             </ComboBox>
+            </StackPanel>
 
             <StackPanel Grid.Column="4" Orientation="Horizontal">
                 <Button x:Name="ImportButton" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Height="40" Click="Import_Click"

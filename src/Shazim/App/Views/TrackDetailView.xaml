@@ -107,7 +107,11 @@
                             <StackPanel x:Name="LyricsLines"/>
                         </ScrollViewer>
                     </Border>
-                    <TextBlock x:Name="LyricsSourceText" Text="{infra:T lyrics.source}" Style="{StaticResource MutedText}" FontSize="11" Margin="2,6,0,0"/>
+                    <DockPanel Margin="2,6,0,0">
+                        <Button x:Name="WrongLyricsButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="10,3" FontSize="11"
+                                Content="{infra:T lyrics.wrong}" ToolTip="{infra:T lyrics.wrong_tip}" Click="WrongLyrics_Click" Visibility="Collapsed"/>
+                        <TextBlock x:Name="LyricsSourceText" Text="{infra:T lyrics.source}" Style="{StaticResource MutedText}" FontSize="11" VerticalAlignment="Center"/>
+                    </DockPanel>
                 </StackPanel>
 
                 <!-- Informations -->
