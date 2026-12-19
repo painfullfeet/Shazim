@@ -463,7 +463,14 @@ public partial class App : Application
                     sp.GetRequiredService<ILogger<Core.Catalog.ConcertService>>(), () => sp.GetRequiredService<SettingsService>().GetSettings().Concerts.TicketmasterKey));
                 services.AddSingleton<Core.Services.MusicBrainzService>();
                 services.AddSingleton<Core.Radio.RadioService>();
-                services.AddSingleton<SuggestionService>();
+                services.AddSingleton(sp =>
+                {
+                    var s = ActivatorUtilities.CreateInstance<SuggestionService>(sp);
+                    var settings = sp.GetRequiredService<SettingsService>();
+                    s.Discovery = () => settings.GetSettings().Player.Discovery;
+                    s.Blocked = () => settings.GetSettings().Player.BlockedArtists.ToList();
+                    return s;
+                });
                 services.AddSingleton<Core.Video.YtDlpService>();
                 services.AddSingleton<Core.Player.ListeningLog>();
                 services.AddSingleton<Core.Library.PlaylistService>();

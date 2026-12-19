@@ -67,6 +67,7 @@ public partial class SearchView : UserControl, IRefreshable
     private async Task ShowSuggestionsAsync()
     {
         DiscoverBar.Visibility = Visibility.Visible;
+        DiscoveryRow.Visibility = Visibility.Collapsed;
         ChartCountryCombo.Visibility = TabTop.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (TabReleases.IsChecked == true) { await ShowReleasesAsync(); return; }
         if (TabTop.IsChecked == true) { await ShowChartAsync(); return; }
@@ -88,9 +89,76 @@ public partial class SearchView : UserControl, IRefreshable
         foreach (var i in _items) i.SyncWith(_player);
         ResultList.ItemsSource = _items;
         SuggestBasedOn.Text = Loc.F("search.for_you_based", string.Join(", ", s.BasedOn));
+        ShowDiscoveryRow();
         SuggestHeader.Visibility = Visibility.Visible;
         StatusPanel.Visibility = ReleasesPanel.Visibility = Visibility.Collapsed;
         ResultList.Visibility = Visibility.Visible;
+    }
+
+    // ===== Familiar ↔ discovery, and "don't suggest this artist" =====
+
+    private bool _fillingDiscovery;
+
+    private void ShowDiscoveryRow()
+    {
+        var p = _settings.GetSettings().Player;
+        _fillingDiscovery = true;
+        DiscoverySlider.Value = p.Discovery;
+        _fillingDiscovery = false;
+        UnblockButton.Content = Loc.F("discovery.unblock", p.BlockedArtists.Count);
+        UnblockButton.Visibility = p.BlockedArtists.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        DiscoveryRow.Visibility = Visibility.Visible;
+    }
+
+    private bool ForYouShown => TabForYou.IsChecked == true && _lastQuery.Length == 0 && DiscoverBar.Visibility == Visibility.Visible;
+
+    private async Task ReloadSuggestionsAsync()
+    {
+        _suggestions.Invalidate();
+        _items = new();
+        await ShowSuggestionsAsync();
+    }
+
+    private async void Discovery_Changed(object sender, RoutedPropertyChangedEventArgs<double> e)
+    {
+        if (_fillingDiscovery || !IsLoaded) return;
+        var s = _settings.GetSettings();
+        if (Math.Abs(s.Player.Discovery - e.NewValue) < 0.01) return;
+        s.Player.Discovery = e.NewValue;
+        _settings.Save();
+        await ReloadSuggestionsAsync();
+    }
+
+    private void ResultList_ContextMenuOpening(object sender, ContextMenuEventArgs e)
+    {
+        var item = (e.OriginalSource as FrameworkElement)?.DataContext as TrackItem;
+        if (!ForYouShown || item == null) { e.Handled = true; return; }
+        ResultList.SelectedItem = item;
+        BlockArtistItem.Header = Loc.F("discovery.block", Core.Services.TrackExtrasService.MainArtist(item.Track.Artist));
+        BlockArtistItem.Tag = item;
+    }
+
+    private async void BlockArtist_Click(object sender, RoutedEventArgs e)
+    {
+        if (BlockArtistItem.Tag is not TrackItem item) return;
+        var artist = Core.Services.TrackExtrasService.MainArtist(item.Track.Artist);
+        if (string.IsNullOrWhiteSpace(artist)) return;
+        var s = _settings.GetSettings();
+        if (!s.Player.BlockedArtists.Contains(artist, StringComparer.OrdinalIgnoreCase)) s.Player.BlockedArtists.Add(artist);
+        _settings.Save();
+        await ReloadSuggestionsAsync();
+    }
+
+    private async void Unblock_Click(object sender, RoutedEventArgs e)
+    {
+        var s = _settings.GetSettings();
+        if (s.Player.BlockedArtists.Count == 0) return;
+        var answer = MessageBox.Show(Window.GetWindow(this)!, Loc.F("discovery.unblock_confirm", string.Join(", ", s.Player.BlockedArtists.Take(20))),
+            Loc.T("search.for_you"), MessageBoxButton.OKCancel, MessageBoxImage.Question, MessageBoxResult.Cancel);
+        if (answer != MessageBoxResult.OK) return;
+        s.Player.BlockedArtists.Clear();
+        _settings.Save();
+        await ReloadSuggestionsAsync();
     }
 
     /// <summary>Dev tool: types a query and searches.</summary>

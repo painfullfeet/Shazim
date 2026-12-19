@@ -94,6 +94,10 @@ public class PlayerSettings
     public string Repeat { get; set; } = "off";
     /// <summary>Country of the Top tab in the Search page (two letters), "" = the user's country.</summary>
     public string ChartCountry { get; set; } = "";
+    /// <summary>"For you": 0 = artists the user knows, 1 = mostly new artists.</summary>
+    public double Discovery { get; set; } = 0.5;
+    /// <summary>Artists never suggested in "For you" (added with "Don't suggest this artist").</summary>
+    public List<string> BlockedArtists { get; set; } = new();
     /// <summary>Last searches typed in the Search page, newest first.</summary>
     public List<string> RecentSearches { get; set; } = new();
 
@@ -430,6 +434,9 @@ public class SettingsService
         s.Widget ??= new();
         s.Lyrics ??= new();
         s.Player ??= new();
+        s.Player.Discovery = double.IsNaN(s.Player.Discovery) ? 0.5 : Math.Clamp(s.Player.Discovery, 0, 1);
+        s.Player.BlockedArtists = (s.Player.BlockedArtists ?? new()).Where(a => !string.IsNullOrWhiteSpace(a)).Select(a => a.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(500).ToList();
         s.Concerts ??= new();
         s.Concerts.TicketmasterKey = (s.Concerts.TicketmasterKey ?? "").Trim();
         s.Concerts.City = (s.Concerts.City ?? "").Trim();
