@@ -33,8 +33,9 @@ public partial class MainWindow : Window
         _player = services.GetRequiredService<PlayerService>();
         _mediaControls = services.GetRequiredService<MediaControlsService>();
         InitializeComponent();
-        // Media keys and the Windows media flyout, from any application.
-        SourceInitialized += (_, _) => _mediaControls.Attach(this);
+        // Media keys and the Windows media flyout, from any application, even while the window starts hidden in the tray
+        // (Attach creates the window handle without showing the window).
+        _mediaControls.Attach(this);
         _player.Attach(Video);
         _player.PropertyChanged += (_, e) =>
         {

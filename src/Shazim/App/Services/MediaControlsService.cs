@@ -19,6 +19,10 @@ public sealed class MediaControlsService : IDisposable
     private SystemMediaTransportControls? _smtc;
     private Window? _window;
     private string? _shownTrackId;
+    private string? _shownKey;
+
+    /// <summary>What the flyout shows: redrawn when the title, artist or cover of the same song arrives later.</summary>
+    private static string DisplayKey(Track t) => t.DisplayTitle + "\n" + t.DisplayArtist + "\n" + t.AlbumArtUrl;
     private double _lastTimelinePosition = -1;
 
     public MediaControlsService(PlayerService player) => _player = player;
@@ -57,7 +61,6 @@ public sealed class MediaControlsService : IDisposable
             case nameof(PlayerService.Current):
             case nameof(PlayerService.IsPlaying):
             case nameof(PlayerService.IsLoading):
-            case nameof(PlayerService.HasNext):
             case nameof(PlayerService.HasPrevious):
             case nameof(PlayerService.Duration):
                 Refresh();
@@ -78,13 +81,14 @@ public sealed class MediaControlsService : IDisposable
             var track = _player.Current;
             _smtc.IsPlayEnabled = _smtc.IsPauseEnabled = track != null;
             _smtc.IsStopEnabled = track != null;
-            _smtc.IsNextEnabled = track != null && _player.HasNext;
+            // Next can still go somewhere at the end of the queue (autoplay, repeat): PlayerService.Next decides.
+            _smtc.IsNextEnabled = track != null && !_player.IsRadio;
             _smtc.IsPreviousEnabled = track != null && !_player.IsRadio;
             _smtc.PlaybackStatus = track == null ? MediaPlaybackStatus.Closed
                 : _player.IsLoading ? MediaPlaybackStatus.Changing
                 : _player.IsPlaying ? MediaPlaybackStatus.Playing
                 : MediaPlaybackStatus.Paused;
-            if (track?.Id != _shownTrackId) ShowTrack(track);
+            if (track?.Id != _shownTrackId || track != null && DisplayKey(track) != _shownKey) ShowTrack(track);
             UpdateTimeline();
         }
         catch (Exception ex)
@@ -97,6 +101,7 @@ public sealed class MediaControlsService : IDisposable
     {
         if (_smtc == null) return;
         _shownTrackId = track?.Id;
+        _shownKey = track == null ? null : DisplayKey(track);
         var updater = _smtc.DisplayUpdater;
         updater.ClearAll();
         if (track == null) { updater.Update(); return; }
@@ -119,16 +124,23 @@ public sealed class MediaControlsService : IDisposable
     {
         if (_smtc == null) return;
         _lastTimelinePosition = _player.Position;
-        var duration = _player.IsRadio ? 0 : Math.Max(0, _player.Duration);
-        var position = Math.Clamp(_player.Position, 0, duration);
-        _smtc.UpdateTimelineProperties(new SystemMediaTransportControlsTimelineProperties
+        double duration = _player.IsRadio || !double.IsFinite(_player.Duration) ? 0 : Math.Max(0, _player.Duration);
+        double position = double.IsFinite(_player.Position) ? Math.Clamp(_player.Position, 0, duration) : 0;
+        try
         {
-            StartTime = TimeSpan.Zero,
-            MinSeekTime = TimeSpan.Zero,
-            Position = TimeSpan.FromSeconds(position),
-            MaxSeekTime = TimeSpan.FromSeconds(duration),
-            EndTime = TimeSpan.FromSeconds(duration)
-        });
+            _smtc.UpdateTimelineProperties(new SystemMediaTransportControlsTimelineProperties
+            {
+                StartTime = TimeSpan.Zero,
+                MinSeekTime = TimeSpan.Zero,
+                Position = TimeSpan.FromSeconds(position),
+                MaxSeekTime = TimeSpan.FromSeconds(duration),
+                EndTime = TimeSpan.FromSeconds(duration)
+            });
+        }
+        catch (Exception ex)
+        {
+            Log.LogWarning("Media controls timeline update failed: {Message}", ex.Message);
+        }
     }
 
     private void OnButtonPressed(SystemMediaTransportControls sender, SystemMediaTransportControlsButtonPressedEventArgs args)
