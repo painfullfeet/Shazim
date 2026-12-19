@@ -157,6 +157,7 @@ Erstellt von **Painfullfeet**, mit Hilfe von [Claude](https://claude.ai), dem KI
 | Plattform-Logos | [Simple Icons](https://simpleicons.org) | CC0 1.0 |
 | Synchronisierte Songtexte | [LRCLIB](https://lrclib.net) | |
 | Radiosender | [Radio Browser](https://www.radio-browser.info) | |
+| Karte des Radio-Globus | [Natural Earth](https://www.naturalearthdata.com) über [world-atlas](https://github.com/topojson/world-atlas) | Gemeinfrei, [ISC](assets/licenses/world-atlas-ISC.txt) |
 | Credits und Vorschläge | [MusicBrainz](https://musicbrainz.org), [ListenBrainz](https://listenbrainz.org), [Deezer API](https://developers.deezer.com) | |
 | Ganze Titel | [YouTube IFrame Player](https://developers.google.com/youtube/iframe_api_reference) in [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | YouTube-Nutzungsbedingungen |
 | Design-Inspiration | [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | |
