@@ -247,6 +247,7 @@
   "player.close": "Player schließen",
   "player.collapse": "Verkleinern",
   "player.deezer_notice": "Deezer-Player: nutze seine Tasten in der großen Ansicht (Deezer-Anmeldung für ganze Titel)",
+  "player.error": "Wiedergabe fehlgeschlagen, bitte erneut versuchen",
   "player.expand": "Player vergrößern",
   "player.instrumental": "Instrumentaltitel.",
   "player.items_many": "{0} Elemente",
