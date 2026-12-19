@@ -103,6 +103,33 @@ public class RadioGlobeTests : IDisposable
     }
 
     [Fact]
+    public void Group_JoinsInTheFarNorthWhereCellsAreNarrow()
+    {
+        // At 70° N a 0.25° cell of longitude is ~9.5 km wide: cells 92 and 94, ~10 km apart.
+        var places = RadioPlace.Group(new[] { At("a", 70.0, 23.24, clicks: 2), At("b", 70.0, 23.51, clicks: 1) });
+        Assert.Equal(2, Assert.Single(places).Stations.Count);
+    }
+
+    [Fact]
+    public void Group_JoinsAcrossTheDateLine()
+    {
+        var places = RadioPlace.Group(new[] { At("a", -17.0, 179.98, clicks: 2, cc: "FJ"), At("b", -17.0, -179.98, clicks: 1, cc: "FJ") });
+        Assert.Equal(2, Assert.Single(places).Stations.Count);
+    }
+
+    [Fact]
+    public void Group_NullTextFieldsFromTheServiceDoNotCrash()
+    {
+        var list = JsonSerializer.Deserialize<List<RadioStation>>("""
+        [{"stationuuid":"a","name":"A","state":null,"countrycode":null,"country":null,"geo_lat":10,"geo_long":10,
+          "url_resolved":"https://x.example/a.mp3","codec":"MP3"}]
+        """)!;
+        var place = Assert.Single(RadioPlace.Group(RadioService.Playable(list, perCountry: true)));
+        Assert.Equal("Radio", place.Name);
+        Assert.Equal("", place.CountryCode);
+    }
+
+    [Fact]
     public void Kilometres_ParisToLyon()
     {
         var d = RadioPlace.Kilometres(48.8566, 2.3522, 45.7640, 4.8357);
@@ -322,6 +349,16 @@ public class RadioGlobeTests : IDisposable
         var handler = new FakeHandler(_ => (HttpStatusCode.InternalServerError, ""));
         var list = await NewService(handler).GlobeAsync();
         Assert.Equal("old", Assert.Single(list).Id);
+    }
+
+    [Fact]
+    public async Task GlobeAsync_KeepsPagesAlreadyReceivedWhenALaterOneFails()
+    {
+        var full = Json(Enumerable.Range(0, RadioService.GlobePageSize).Select(i => At("p" + i, 10, 10 + i % 100, name: "N" + i)));
+        var handler = new FakeHandler(req => req.RequestUri!.Query.Contains("offset=0") ? (HttpStatusCode.OK, full) : (HttpStatusCode.InternalServerError, ""));
+        var list = await NewService(handler).GlobeAsync();
+        Assert.Equal(RadioService.GlobePageSize, list.Count);
+        Assert.False(File.Exists(GlobeFile)); // not saved: the next session asks again
     }
 
     [Fact]
