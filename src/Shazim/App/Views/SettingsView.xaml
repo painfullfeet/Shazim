@@ -44,9 +44,20 @@
         </Grid.ColumnDefinitions>
         <Border x:Name="CategoryPane" Width="210" Margin="28,0,0,24" Padding="0,0,12,0"
                 BorderBrush="{DynamicResource LineBrush}" BorderThickness="0,0,1,0">
-            <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
-                <StackPanel x:Name="CategoryBar" KeyboardNavigation.DirectionalNavigation="Cycle"/>
-            </ScrollViewer>
+            <DockPanel>
+                <!-- Search across every category -->
+                <Grid x:Name="SearchArea" DockPanel.Dock="Top" Margin="0,0,0,12">
+                    <TextBox x:Name="SearchBox" Padding="32,0,8,0" TextChanged="Search_TextChanged" PreviewKeyDown="Search_PreviewKeyDown"
+                             AutomationProperties.Name="{infra:T settings.search}"/>
+                    <infra:IconView Data="{StaticResource IconMagnifyingGlass}" Width="15" Height="15" Foreground="{DynamicResource MistBrush}" VerticalAlignment="Center"
+                                    HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"/>
+                    <TextBlock Text="{infra:T settings.search}" Style="{StaticResource MutedText}" Margin="33,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False"
+                               Visibility="{Binding Text, ElementName=SearchBox, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"/>
+                </Grid>
+                <ScrollViewer VerticalScrollBarVisibility="Auto" Focusable="False">
+                    <StackPanel x:Name="CategoryBar" KeyboardNavigation.DirectionalNavigation="Cycle"/>
+                </ScrollViewer>
+            </DockPanel>
         </Border>
     <ScrollViewer x:Name="SettingsScroll" Grid.Column="1" VerticalScrollBarVisibility="Auto" Focusable="False">
         <!-- Fixed width (up to 760): hiding the other categories must not make the page narrower -->
@@ -56,6 +67,8 @@
             <ColumnDefinition Width="0"/>
         </Grid.ColumnDefinitions>
         <StackPanel x:Name="SectionsPanel" Margin="28,0,32,32">
+            <TextBlock x:Name="SearchEmpty" Text="{infra:T settings.search_none}" Style="{StaticResource MutedText}" Margin="0,4,0,0"
+                       TextWrapping="Wrap" TextTrimming="None" Visibility="Collapsed"/>
 
             <!-- Source audio -->
             <TextBlock Text="{infra:T settings.ce_que_shazim_ecoute}" Tag="recognition" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
