@@ -36,7 +36,7 @@
             <DockPanel Margin="0,0,0,18">
                 <Button x:Name="RecapButton" DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Padding="16,9" VerticalAlignment="Center" Click="Recap_Click">
                     <StackPanel Orientation="Horizontal">
-                        <infra:IconView Data="{StaticResource IconChartBar}" Width="14" Height="14" Foreground="White" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                        <infra:IconView Data="{StaticResource IconChartBar}" Width="14" Height="14" Foreground="{DynamicResource OnSignalBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                         <TextBlock x:Name="RecapButtonText"/>
                     </StackPanel>
                 </Button>

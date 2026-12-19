@@ -12,7 +12,7 @@
             <StackPanel Orientation="Horizontal">
                 <Grid Width="48" Height="48" Margin="0,0,16,0">
                     <Ellipse Fill="{DynamicResource SignalGradientBrush}"/>
-                    <infra:IconView Data="{StaticResource IconDownload}" Foreground="White" Width="22" Height="22"/>
+                    <infra:IconView Data="{StaticResource IconDownload}" Foreground="{DynamicResource OnSignalBrush}" Width="22" Height="22"/>
                 </Grid>
                 <StackPanel VerticalAlignment="Center">
                     <TextBlock x:Name="TitleText" Style="{StaticResource SectionTitle}" FontSize="19"/>
