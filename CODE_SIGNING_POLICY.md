@@ -42,6 +42,7 @@ et pourquoi :*
 | Shazam (`amp.shazam.com`) | You identify a song, or Auto Shazim is on / Identification ou Auto Shazim | A spectral fingerprint of up to 12 s (never the audio) and a fixed, generic location / Une empreinte spectrale (jamais le son) et une position fixe et générique |
 | LRCLIB (`lrclib.net`), then NetEase Music and lyrics.ovh as fallbacks / puis NetEase Music et lyrics.ovh en secours | Lyrics (can be turned off) / Paroles (désactivable) | Artist, title, album, duration / Artiste, titre, album, durée |
 | Apple iTunes Search | The Search page / Page Rechercher | The words you type / Les mots tapés |
+| Apple chart feeds (`rss.marketingtools.apple.com`) | The Top tab of the Search page / Onglet Top de la page Rechercher | The country you pick / Le pays choisi |
 | Deezer, MusicBrainz | Track details / Fiche du morceau | Artist and title / Artiste et titre |
 | Deezer | Artist page / Page artiste | The artist name, then Deezer ids / Le nom de l'artiste, puis des identifiants Deezer |
 | Deezer | New releases, once a day (can be turned off) / Nouveautés, une fois par jour (désactivable) | The names of your 25 most Shazamed artists / Les noms de vos 25 artistes les plus shazimés |

@@ -34,7 +34,9 @@ public partial class SearchView : UserControl, IRefreshable
         _suggestions = services.GetRequiredService<SuggestionService>();
         _newReleases = services.GetRequiredService<NewReleasesService>();
         _deezer = services.GetRequiredService<DeezerCatalogService>();
+        _charts = services.GetRequiredService<ChartsService>();
         InitializeComponent();
+        FillChartCountries();
 
         _debounce.Tick += async (_, _) => { _debounce.Stop(); await SearchAsync(QueryBox.Text, remember: false); };
         _player.PropertyChanged += OnPlayerChanged;
@@ -49,6 +51,7 @@ public partial class SearchView : UserControl, IRefreshable
     private readonly SuggestionService _suggestions;
     private readonly NewReleasesService _newReleases;
     private readonly DeezerCatalogService _deezer;
+    private readonly ChartsService _charts;
 
     public Task RefreshAsync()
     {
@@ -61,13 +64,15 @@ public partial class SearchView : UserControl, IRefreshable
     private async Task ShowSuggestionsAsync()
     {
         DiscoverBar.Visibility = Visibility.Visible;
+        ChartCountryCombo.Visibility = TabTop.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (TabReleases.IsChecked == true) { await ShowReleasesAsync(); return; }
+        if (TabTop.IsChecked == true) { await ShowChartAsync(); return; }
         SuggestTitle.Text = Loc.T("search.for_you");
         if (_items.Count == 0) ShowStatus("IconMagnifyingGlass", Loc.T("search.for_you_loading"), "");
         Suggestions s;
         try { s = await _suggestions.GetAsync(); }
         catch (Exception) { s = new Suggestions(Array.Empty<Core.Models.Track>(), Array.Empty<string>()); }
-        if (_lastQuery.Length > 0 || QueryBox.Text.Trim().Length >= 2 || TabReleases.IsChecked == true) return; // the user typed or switched meanwhile
+        if (_lastQuery.Length > 0 || QueryBox.Text.Trim().Length >= 2 || TabForYou.IsChecked != true) return; // the user typed or switched meanwhile
         if (s.Tracks.Count == 0)
         {
             SuggestHeader.Visibility = Visibility.Collapsed;
@@ -177,6 +182,64 @@ public partial class SearchView : UserControl, IRefreshable
         StatusPanel.Visibility = Visibility.Visible;
         ResultList.Visibility = Visibility.Collapsed;
         ReleasesPanel.Visibility = Visibility.Collapsed;
+    }
+
+    // ===== Top songs of a country =====
+
+    private bool _fillingCountries;
+
+    private void FillChartCountries()
+    {
+        _fillingCountries = true;
+        var saved = _settings.GetSettings().Player.ChartCountry;
+        var home = ChartsService.HomeCountry();
+        var codes = ChartsService.Countries.Contains(home) ? ChartsService.Countries : ChartsService.Countries.Prepend(home).ToArray();
+        var items = codes.Select(c => new ComboBoxItem { Content = CountryName(c), Tag = c })
+                         .OrderBy(i => (string)i.Tag == home ? 0 : 1).ThenBy(i => (string)i.Content, StringComparer.CurrentCultureIgnoreCase).ToList();
+        ChartCountryCombo.ItemsSource = items;
+        ChartCountryCombo.SelectedItem = items.FirstOrDefault(i => (string)i.Tag == (saved.Length == 2 ? saved : home)) ?? items[0];
+        _fillingCountries = false;
+    }
+
+    private static string CountryName(string code)
+    {
+        try { return new System.Globalization.RegionInfo(code).DisplayName; }
+        catch (ArgumentException) { return code; }
+    }
+
+    private string ChartCountry => (ChartCountryCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? ChartsService.HomeCountry();
+
+    private void ChartCountry_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_fillingCountries || !IsInitialized) return;
+        _settings.GetSettings().Player.ChartCountry = ChartCountry;
+        _settings.Save();
+        _items = new();
+        _ = ShowSuggestionsAsync();
+    }
+
+    private async Task ShowChartAsync()
+    {
+        var country = ChartCountry;
+        SuggestTitle.Text = Loc.F("charts.title", CountryName(country));
+        SuggestBasedOn.Text = Loc.T("charts.subtitle");
+        SuggestHeader.Visibility = Visibility.Visible;
+        if (_items.Count == 0) ShowStatus("IconChartBar", Loc.T("charts.loading"), "");
+        List<Core.Models.Track> tracks;
+        try { tracks = await _charts.TopAsync(country); }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            if (TabTop.IsChecked == true && _lastQuery.Length == 0) ShowStatus("IconGlobe", Loc.T("search.offline_title"), Loc.T("search.offline_text"));
+            return;
+        }
+        if (TabTop.IsChecked != true || ChartCountry != country || _lastQuery.Length > 0 || QueryBox.Text.Trim().Length >= 2) return;
+        if (tracks.Count == 0) { ShowStatus("IconChartBar", Loc.T("charts.empty"), ""); return; }
+        var favorites = await _library.GetFavoritesAsync();
+        _items = tracks.Select(t => new TrackItem(t) { IsFavorite = IsLiked(t, favorites) }).ToList();
+        foreach (var i in _items) i.SyncWith(_player);
+        ResultList.ItemsSource = _items;
+        StatusPanel.Visibility = ReleasesPanel.Visibility = Visibility.Collapsed;
+        ResultList.Visibility = Visibility.Visible;
     }
 
     // ===== New releases of the library's artists =====
