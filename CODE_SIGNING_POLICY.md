@@ -46,6 +46,7 @@ et pourquoi :*
 | Discord app on this PC (local pipe) / Application Discord de ce PC (canal local) | "Show the song on Discord", off by default / « Afficher le morceau sur Discord », désactivé par défaut | Title, artist, album, artwork link / Titre, artiste, album, lien de la pochette |
 | Apple iTunes Search | The Search page / Page Rechercher | The words you type / Les mots tapés |
 | Deezer, MusicBrainz | Track details / Fiche du morceau | Artist and title / Artiste et titre |
+| Deezer | Artist page / Page artiste | The artist name, then Deezer ids / Le nom de l'artiste, puis des identifiants Deezer |
 | YouTube, Shazam video service, yt-dlp | Playing a full song / Écoute en entier | Artist and title, or the video id / Artiste et titre, ou l'identifiant de la vidéo |
 | Radio Browser | The Radio page / Page Radio | Your country code and searches / Code pays et recherches |
 | GitHub (`api.github.com`) | Update check, once a day (can be turned off) / Mises à jour, une fois par jour (désactivable) | Nothing personal / Rien de personnel |

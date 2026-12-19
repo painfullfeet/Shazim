@@ -216,6 +216,12 @@ public partial class PlayerBar : UserControl
 
     private void Expand_Click(object sender, RoutedEventArgs e) => _player.IsExpanded = !_player.IsExpanded;
     private void Art_Click(object sender, MouseButtonEventArgs e) => _player.IsExpanded = true;
+
+    /// <summary>The artist's page (not for a radio station, whose "artist" is its country or style).</summary>
+    private void Artist_Click(object sender, MouseButtonEventArgs e)
+    {
+        if (_player.Current is { Artist.Length: > 0 } t && !_player.IsRadio) App.Current.ShowArtist(t.Artist);
+    }
     private void Close_Click(object sender, RoutedEventArgs e) => _player.Stop();
 
     private async void Like_Click(object sender, RoutedEventArgs e)

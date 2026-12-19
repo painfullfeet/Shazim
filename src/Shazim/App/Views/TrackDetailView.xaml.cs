@@ -640,6 +640,11 @@ public partial class TrackDetailView : UserControl
 
     private void Shazam_Click(object sender, RoutedEventArgs e) => Shell.Open(_track?.FindLink("Shazam"));
 
+    private void Artist_Click(object sender, System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if (_track is { Artist.Length: > 0 } t) App.Current.ShowArtist(t.Artist);
+    }
+
     private async void Delete_Click(object sender, RoutedEventArgs e)
     {
         if (_track == null) return;
