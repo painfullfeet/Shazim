@@ -335,6 +335,7 @@ public partial class App : Application
                     sp.GetRequiredService<ILogger<Core.Video.YouTubeVideoService>>(), () => sp.GetRequiredService<SettingsService>().GetSettings().Player.YouTubeApiKey));
                 services.AddSingleton<Core.Local.LocalMusicLibrary>();
                 services.AddSingleton<PlayerService>();
+                services.AddSingleton<MediaControlsService>();
                 services.AddSingleton<AutoShazamService>();
                 services.AddHostedService(sp => sp.GetRequiredService<AutoShazamService>());
             })

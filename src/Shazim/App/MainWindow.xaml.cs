@@ -1,4 +1,4 @@
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
@@ -19,6 +19,7 @@ public partial class MainWindow : Window
     private readonly AutoShazamService _auto;
     private readonly SettingsService _settings;
     private readonly PlayerService _player;
+    private readonly MediaControlsService _mediaControls;
     private readonly Dictionary<string, UserControl> _views = new();
     private readonly Dictionary<RadioButton, string> _navKeys = new();
     private bool _collapsed;
@@ -30,7 +31,10 @@ public partial class MainWindow : Window
         _auto = services.GetRequiredService<AutoShazamService>();
         _settings = services.GetRequiredService<SettingsService>();
         _player = services.GetRequiredService<PlayerService>();
+        _mediaControls = services.GetRequiredService<MediaControlsService>();
         InitializeComponent();
+        // Media keys and the Windows media flyout, from any application.
+        SourceInitialized += (_, _) => _mediaControls.Attach(this);
         _player.Attach(Video);
         _player.PropertyChanged += (_, e) =>
         {
@@ -136,7 +140,8 @@ public partial class MainWindow : Window
             e.Handled = true;
             return;
         }
-        switch (e.Key)
+        // Windows already sends the media keys to the media controls: handling them here too would toggle twice.
+        if (!_mediaControls.IsActive) switch (e.Key)
         {
             case Key.MediaPlayPause: _player.TogglePlay(); e.Handled = true; return;
             case Key.MediaNextTrack: _player.Next(); e.Handled = true; return;
