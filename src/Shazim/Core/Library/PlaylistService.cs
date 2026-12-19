@@ -89,6 +89,16 @@ public sealed class PlaylistService
         p.UpdatedUtc = DateTime.UtcNow;
     });
 
+    /// <summary>Replaces the order of the tracks (same songs only: anything else is ignored).</summary>
+    public void SetOrder(string id, IReadOnlyList<Track> order) => Mutate(all =>
+    {
+        if (Find(all, id) is not { } p || order.Count != p.Tracks.Count) return;
+        var keys = p.Tracks.Select(KeyOf).OrderBy(k => k, StringComparer.Ordinal);
+        if (!keys.SequenceEqual(order.Select(KeyOf).OrderBy(k => k, StringComparer.Ordinal))) return;
+        p.Tracks = order.ToList();
+        p.UpdatedUtc = DateTime.UtcNow;
+    });
+
     public bool Contains(string id, Track track) { lock (_lock) { Load(); return Find(_all!, id)?.Tracks.Any(t => KeyOf(t) == KeyOf(track)) == true; } }
 
     public static string CleanName(string name)

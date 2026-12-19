@@ -89,6 +89,7 @@ public partial class PlaylistsView : UserControl, IRefreshable
         EmptyOne.Visibility = empty ? Visibility.Visible : Visibility.Collapsed;
         TrackList.Visibility = empty ? Visibility.Collapsed : Visibility.Visible;
         PlayButton.IsEnabled = ShuffleButton.IsEnabled = YouTubeButton.IsEnabled = !empty;
+        OrderButton.IsEnabled = p.Tracks.Count > 2;
     }
 
     private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
@@ -225,6 +226,52 @@ public partial class PlaylistsView : UserControl, IRefreshable
         {
             YouTubeText.Text = Loc.T("youtube_list.button");
             YouTubeButton.IsEnabled = _playlists.Get(_selectedId ?? "")?.Tracks.Count > 0;
+        }
+    }
+
+    /// <summary>Reorder by tempo: a smooth chain, or slow to fast. Tempos come from Deezer (cached), one song at a time.</summary>
+    private void Order_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = OrderButton, Placement = PlacementMode.Bottom };
+        foreach (var mode in new[] { "smooth", "rising" })
+        {
+            var item = new MenuItem { Header = Loc.T("order." + mode), ToolTip = Loc.T("order." + mode + "_tip") };
+            item.Click += async (_, _) => await ReorderAsync(mode);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
+    private async Task ReorderAsync(string mode)
+    {
+        if (_selectedId is not { } id || _playlists.Get(id) is not { } p || p.Tracks.Count < 3) return;
+        var extras = App.Current.Services.GetRequiredService<Core.Services.TrackExtrasService>();
+        OrderButton.IsEnabled = false;
+        try
+        {
+            var bpm = new Dictionary<string, double?>();
+            for (int i = 0; i < p.Tracks.Count; i++)
+            {
+                InfoText.Text = Loc.F("order.reading", i + 1, p.Tracks.Count);
+                var t = p.Tracks[i];
+                try { bpm[t.Id] = (await extras.GetAsync(t))?.Bpm; } catch (Exception) { bpm[t.Id] = null; }
+            }
+            int known = bpm.Values.Count(v => v is > 30);
+            if (known < 2)
+            {
+                MessageBox.Show(Window.GetWindow(this), Loc.T("order.no_tempo"), Loc.T("order.button"), MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            double? Of(Core.Models.Track t) => bpm.TryGetValue(t.Id, out var v) ? v : null;
+            var order = mode == "rising" ? PlaylistOrder.Rising(p.Tracks, Of) : PlaylistOrder.Smooth(p.Tracks, Of);
+            _playlists.SetOrder(id, order);
+            if (known < p.Tracks.Count)
+                MessageBox.Show(Window.GetWindow(this), Loc.F("order.partial", p.Tracks.Count - known), Loc.T("order.button"), MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        finally
+        {
+            OrderButton.IsEnabled = true;
+            if (_selectedId == id) ShowPlaylist(id);
         }
     }
 

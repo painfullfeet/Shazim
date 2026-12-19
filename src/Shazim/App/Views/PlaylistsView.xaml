@@ -105,6 +105,8 @@
                                     <TextBlock Text="{infra:T playlist.shuffle}"/>
                                 </StackPanel>
                             </Button>
+                            <Button x:Name="OrderButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconSortAscending}" Width="38" Height="38" FontSize="16" Margin="0,0,8,6"
+                                    Click="Order_Click" ToolTip="{infra:T order.button}" AutomationProperties.Name="{infra:T order.button}"/>
                             <Button x:Name="YouTubeButton" Style="{StaticResource SecondaryButton}" Padding="16,9" Margin="0,0,8,6" Click="YouTube_Click"
                                     ToolTip="{infra:T youtube_list.tip}">
                                 <StackPanel Orientation="Horizontal">
