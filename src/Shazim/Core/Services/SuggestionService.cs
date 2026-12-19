@@ -50,6 +50,31 @@ public sealed class SuggestionService
 
     public void Invalidate() => _cached = null;
 
+    /// <summary>0 = only the artists the user knows, 1 = mostly new artists (the "familiar ↔ discovery" slider).</summary>
+    public Func<double> Discovery { get; set; } = () => 0.5;
+
+    /// <summary>Artists the user asked never to be suggested (main artist names, any case).</summary>
+    public Func<IReadOnlyCollection<string>> Blocked { get; set; } = () => Array.Empty<string>();
+
+    /// <summary>How many songs per known artist, per related artist, and how many related artists, for a slider value.</summary>
+    public static (int PerKnown, int PerRelated, int RelatedArtists) Plan(double discovery)
+    {
+        var d = Math.Clamp(double.IsNaN(discovery) ? 0.5 : discovery, 0, 1);
+        int perKnown = (int)Math.Round(3 * (1 - d));
+        int perRelated = (int)Math.Round(3 * d);
+        int related = d <= 0 ? 0 : 4 + (int)Math.Round(8 * d);
+        if (perKnown == 0 && perRelated == 0) perKnown = 1;
+        return (perKnown, perRelated, related);
+    }
+
+    /// <summary>True when the track's main artist is one the user blocked.</summary>
+    public static bool IsBlocked(string artist, IReadOnlyCollection<string> blocked)
+    {
+        if (blocked.Count == 0) return false;
+        var main = TrackExtrasService.MainArtist(artist);
+        return blocked.Any(b => string.Equals(b.Trim(), main, StringComparison.OrdinalIgnoreCase) || string.Equals(b.Trim(), artist.Trim(), StringComparison.OrdinalIgnoreCase));
+    }
+
     public async Task<Suggestions> GetAsync(CancellationToken ct = default)
     {
         if (_cached is { } c && DateTime.UtcNow - _cachedAt < KeepFor) return c;
@@ -75,7 +100,9 @@ public sealed class SuggestionService
         }
         for (int i = 0; i < played.Count; i++) Add(played[i].Artist, 2.0 / (1 + i * 0.3));
 
-        var seeds = weights.Values.OrderByDescending(x => x.W).Take(4).Select(x => x.Name).ToList();
+        var blocked = Blocked();
+        var plan = Plan(Discovery());
+        var seeds = weights.Values.Where(x => !IsBlocked(x.Name, blocked)).OrderByDescending(x => x.W).Take(4).Select(x => x.Name).ToList();
         if (seeds.Count == 0) return new Suggestions(Array.Empty<Track>(), Array.Empty<string>());
 
         var known = new HashSet<string>(all.Select(Key));
@@ -83,16 +110,21 @@ public sealed class SuggestionService
         var picks = new List<Track>();
         var seen = new HashSet<string>(known);
 
-        // 1. Other songs by the artists heard lately (2 each).
-        var byArtist = await Task.WhenAll(seeds.Select(a => SearchArtistAsync(a, ct))).ConfigureAwait(false);
-        // 2. Related artists (Deezer), 2 songs each, for discovery.
-        var related = (await Task.WhenAll(seeds.Take(3).Select(a => RelatedAsync(a, ct))).ConfigureAwait(false))
-            .SelectMany(r => r).Where(r => !weights.ContainsKey(r.ToLowerInvariant())).Distinct(StringComparer.OrdinalIgnoreCase).Take(8).ToList();
+        // 1. Other songs by the artists heard lately (how many depends on the slider).
+        var byArtist = plan.PerKnown > 0
+            ? await Task.WhenAll(seeds.Select(a => SearchArtistAsync(a, ct))).ConfigureAwait(false)
+            : Array.Empty<List<Track>>();
+        // 2. Related artists (Deezer), for discovery.
+        var related = plan.RelatedArtists == 0 ? new List<string>() :
+            (await Task.WhenAll(seeds.Take(3).Select(a => RelatedAsync(a, ct))).ConfigureAwait(false))
+            .SelectMany(r => r).Where(r => !weights.ContainsKey(r.ToLowerInvariant()) && !IsBlocked(r, blocked))
+            .Distinct(StringComparer.OrdinalIgnoreCase).Take(plan.RelatedArtists).ToList();
         var byRelated = await Task.WhenAll(related.Select(a => SearchArtistAsync(a, ct))).ConfigureAwait(false);
 
         // Interleave: favourite artists first, discoveries woven in.
-        var lists = byArtist.Select(l => l.Take(2)).Concat(byRelated.Select(l => l.Take(2))).Select(l => l.ToList()).ToList();
-        for (int round = 0; round < 2; round++)
+        var lists = byArtist.Select(l => l.Take(plan.PerKnown)).Concat(byRelated.Select(l => l.Take(Math.Max(1, plan.PerRelated))))
+            .Select(l => l.Where(t => !IsBlocked(t.Artist, blocked)).ToList()).ToList();
+        for (int round = 0; round < 3; round++)
             foreach (var l in lists)
                 if (round < l.Count && seen.Add(Key(l[round]))) picks.Add(l[round]);
 
