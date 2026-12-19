@@ -114,7 +114,10 @@ public sealed class UpdateService
     }
 
     /// <summary>
-    /// Downloads the installer to %TEMP%\Shazim-Update and verifies it. Returns its path.
+    /// Downloads the new Shazim.exe to a fresh %TEMP%\Shazim-Update-* folder and verifies it. Returns its path.
+    /// The compressed portable .zip is preferred (about 2.5 times smaller than the uncompressed installer) when the
+    /// signed checksums list it; the installer itself is the fallback. Either way, nothing runs unless the
+    /// downloaded file matches the signed SHA256SUMS.txt.
     /// Throws <see cref="UpdateException"/> with a readable message on any problem.
     /// </summary>
     public async Task<string> DownloadAsync(ReleaseInfo release, IProgress<double>? progress, CancellationToken ct = default)
@@ -126,7 +129,7 @@ public sealed class UpdateService
 
         try
         {
-            // 1. The expected checksum, signed with the release key (kept off GitHub).
+            // 1. The expected checksums, signed with the release key (kept off GitHub).
             var sumsBytes = await GetBytesAsync(client, sumsAsset.DownloadUrl, 64 * 1024, ct).ConfigureAwait(false);
             var signature = System.Text.Encoding.ASCII.GetString(await GetBytesAsync(client, sigAsset.DownloadUrl, 4 * 1024, ct).ConfigureAwait(false));
             if (!UpdateTrust.VerifySignature(sumsBytes, signature, TrustedPublicKey))
@@ -135,46 +138,36 @@ public sealed class UpdateService
                 throw new UpdateException(Loc.T("update.bad_signature"));
             }
             var sums = System.Text.Encoding.UTF8.GetString(sumsBytes);
-            var expected = UpdateParser.FindChecksum(sums, setup.Name) ?? throw new UpdateException(Loc.T("update.no_checksum"));
 
-            // 2. The installer, with progress.
             // A fresh, unpredictable folder: nothing can be planted there in advance.
             var dir = Path.Combine(Path.GetTempPath(), "Shazim-Update-" + Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(8)));
             Directory.CreateDirectory(dir);
             var target = Path.Combine(dir, Path.GetFileName(setup.Name));
-            var partial = target + ".part";
 
-            if (setup.Size > 1L << 30) throw new UpdateException(Loc.T("update.download_failed"));
-            using (var request = Get(setup.DownloadUrl))
-            using (var timeout = Timeout(ct, 600))
-            using (var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false))
+            // 2. The small package first, when its checksum is signed too.
+            if (release.PortableAsset is { } zip && UpdateParser.FindChecksum(sums, zip.Name) is { } zipHash)
             {
-                response.EnsureSuccessStatusCode();
-                long total = response.Content.Headers.ContentLength ?? setup.Size;
-                await using var input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
-                await using var output = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);
-                var buffer = new byte[1 << 16];
-                long done = 0;
-                int read;
-                while ((read = await input.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
+                try
                 {
-                    await output.WriteAsync(buffer.AsMemory(0, read), timeout.Token).ConfigureAwait(false);
-                    done += read;
-                    if (done > (1L << 30)) throw new IOException("installer too large");
-                    if (total > 0) progress?.Report(Math.Min(1, (double)done / total));
+                    var zipPath = await DownloadVerifiedAsync(client, zip, zipHash, Path.Combine(dir, Path.GetFileName(zip.Name)), progress, ct).ConfigureAwait(false);
+                    var exeHash = await ExtractExeAsync(zipPath, target, ct).ConfigureAwait(false);
+                    TryDelete(zipPath);
+                    _verified[Path.GetFullPath(target)] = exeHash;
+                    progress?.Report(1);
+                    _logger.LogInformation("Update downloaded from the compressed package ({Size} MB)", zip.Size >> 20);
+                    return target;
+                }
+                catch (InvalidDataException ex)
+                {
+                    // An odd archive: the installer is always there to fall back on.
+                    _logger.LogWarning("Update package unusable, downloading the installer: {Message}", ex.Message);
+                    progress?.Report(0);
                 }
             }
 
-            // 3. Refuse anything that does not match the published checksum.
-            var actual = await UpdateParser.HashFileAsync(partial, ct).ConfigureAwait(false);
-            if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
-            {
-                TryDelete(partial);
-                _logger.LogWarning("Update rejected: checksum mismatch");
-                throw new UpdateException(Loc.T("update.bad_checksum"));
-            }
-            TryDelete(target);
-            File.Move(partial, target);
+            // 3. The installer.
+            var expected = UpdateParser.FindChecksum(sums, setup.Name) ?? throw new UpdateException(Loc.T("update.no_checksum"));
+            await DownloadVerifiedAsync(client, setup, expected, target, progress, ct).ConfigureAwait(false);
             _verified[Path.GetFullPath(target)] = expected;
             progress?.Report(1);
             return target;
@@ -193,6 +186,79 @@ public sealed class UpdateService
             _logger.LogWarning("Update download failed: {Message}", ex.Message);
             throw new UpdateException(Loc.T("update.download_failed"));
         }
+    }
+
+    private const long MaxDownload = 1L << 30;
+
+    /// <summary>Downloads <paramref name="asset"/> to <paramref name="target"/> with progress; refuses a checksum mismatch.</summary>
+    private async Task<string> DownloadVerifiedAsync(HttpClient client, ReleaseAsset asset, string expected, string target,
+        IProgress<double>? progress, CancellationToken ct)
+    {
+        var partial = target + ".part";
+        if (asset.Size > MaxDownload) throw new UpdateException(Loc.T("update.download_failed"));
+        using (var request = Get(asset.DownloadUrl))
+        using (var timeout = Timeout(ct, 600))
+        using (var response = await client.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false))
+        {
+            response.EnsureSuccessStatusCode();
+            long total = response.Content.Headers.ContentLength ?? asset.Size;
+            await using var input = await response.Content.ReadAsStreamAsync(timeout.Token).ConfigureAwait(false);
+            await using var output = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true);
+            var buffer = new byte[1 << 16];
+            long done = 0;
+            int read;
+            while ((read = await input.ReadAsync(buffer, timeout.Token).ConfigureAwait(false)) > 0)
+            {
+                await output.WriteAsync(buffer.AsMemory(0, read), timeout.Token).ConfigureAwait(false);
+                done += read;
+                if (done > MaxDownload) throw new IOException("download too large");
+                if (total > 0) progress?.Report(Math.Min(1, (double)done / total));
+            }
+        }
+
+        // Refuse anything that does not match the published checksum.
+        var actual = await UpdateParser.HashFileAsync(partial, ct).ConfigureAwait(false);
+        if (!string.Equals(actual, expected, StringComparison.OrdinalIgnoreCase))
+        {
+            TryDelete(partial);
+            _logger.LogWarning("Update rejected: checksum mismatch ({Name})", asset.Name);
+            throw new UpdateException(Loc.T("update.bad_checksum"));
+        }
+        TryDelete(target);
+        File.Move(partial, target);
+        return target;
+    }
+
+    /// <summary>
+    /// Takes Shazim.exe out of the verified portable package and returns its SHA-256 (checked again by
+    /// <see cref="Install"/> right before it starts). Throws <see cref="InvalidDataException"/> for an unexpected archive.
+    /// </summary>
+    internal static async Task<string> ExtractExeAsync(string zipPath, string target, CancellationToken ct)
+    {
+        using (var archive = System.IO.Compression.ZipFile.OpenRead(zipPath))
+        {
+            var entry = archive.Entries.FirstOrDefault(e => e.FullName.Equals("Shazim.exe", StringComparison.OrdinalIgnoreCase))
+                ?? throw new InvalidDataException("Shazim.exe missing from the package");
+            if (entry.Length <= 0 || entry.Length > MaxDownload) throw new InvalidDataException("unexpected Shazim.exe size");
+            var partial = target + ".part";
+            await using (var input = entry.Open())
+            await using (var output = new FileStream(partial, FileMode.Create, FileAccess.Write, FileShare.None, 1 << 16, useAsync: true))
+            {
+                // Bounded copy: the size in the archive header is not trusted on its own.
+                var buffer = new byte[1 << 16];
+                long done = 0;
+                int read;
+                while ((read = await input.ReadAsync(buffer, ct).ConfigureAwait(false)) > 0)
+                {
+                    done += read;
+                    if (done > entry.Length) throw new InvalidDataException("Shazim.exe larger than announced");
+                    await output.WriteAsync(buffer.AsMemory(0, read), ct).ConfigureAwait(false);
+                }
+            }
+            TryDelete(target);
+            File.Move(partial, target);
+        }
+        return await UpdateParser.HashFileAsync(target, ct).ConfigureAwait(false);
     }
 
     /// <summary>
