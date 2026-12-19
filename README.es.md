@@ -85,6 +85,7 @@ Si Windows muestra «Windows protegió su PC», pulsa **Más información** y lu
 ## Privacidad
 
 - El audio se queda en memoria 12 segundos como máximo y nunca se escribe en el disco.
+- Sin conexión, solo se guarda en el PC la huella espectral (50 como máximo, 30 días como máximo) para enviarla cuando vuelva Internet.
 - Solo se envía una huella espectral calculada en tu PC, nunca el sonido.
 - Sin cuenta, sin anuncios, sin estadísticas de uso, sin geolocalización.
 - Tus datos se quedan en tu PC, en `%LOCALAPPDATA%\Shazim`.

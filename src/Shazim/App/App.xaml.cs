@@ -180,6 +180,7 @@ public partial class App : Application
         Services.GetRequiredService<IdentificationService>().ServiceChanged += (_, _) => Dispatcher.BeginInvoke(() => _ = LookForFixAsync());
         _ = ScanMusicAsync(TimeSpan.FromSeconds(12));
         _ = WatchNewReleasesAsync();
+        _ = RetryOfflineShazamsAsync();
         _ = PrepareYtDlpAsync();
     }
 
@@ -208,6 +209,52 @@ public partial class App : Application
             catch (Exception ex) { _logger.LogInformation("New releases not checked: {Message}", ex.Message); }
             await Task.Delay(TimeSpan.FromHours(6));
         }
+    }
+
+    /// <summary>
+    /// Shazams made offline are sent again when Windows says the network is back, and every two minutes
+    /// while some are waiting. Found songs are told in one notification.
+    /// </summary>
+    private async Task RetryOfflineShazamsAsync()
+    {
+        var pending = Services.GetRequiredService<PendingShazamService>();
+        var recognizer = Services.GetRequiredService<IMusicRecognitionService>() as ISignatureRecognizer;
+        if (recognizer == null) return;
+        var wake = new SemaphoreSlim(0);
+        System.Net.NetworkInformation.NetworkChange.NetworkAvailabilityChanged += (_, e) => { if (e.IsAvailable) wake.Release(); };
+        pending.Changed += (_, _) => { if (pending.Count > 0) wake.Release(); };
+        await Task.Delay(TimeSpan.FromSeconds(20));
+        while (!_exiting)
+        {
+            if (pending.Count > 0)
+            {
+                try
+                {
+                    if (System.Net.NetworkInformation.NetworkInterface.GetIsNetworkAvailable())
+                    {
+                        var found = await pending.RetryAsync(recognizer);
+                        if (found.Count > 0 && !_exiting) Dispatcher.BeginInvoke(() => NotifyOfflineFound(found));
+                    }
+                }
+                catch (Exception ex) { _logger.LogInformation("Offline Shazams not sent: {Message}", ex.Message); }
+            }
+            // A network change or a new pending Shazam wakes the loop early; otherwise every 2 minutes.
+            await wake.WaitAsync(pending.Count > 0 ? TimeSpan.FromMinutes(2) : TimeSpan.FromMinutes(30));
+            await Task.Delay(TimeSpan.FromSeconds(5)); // let the connection settle
+            while (wake.CurrentCount > 0) wake.Wait(0);
+        }
+    }
+
+    private void NotifyOfflineFound(IReadOnlyList<PendingMatch> found)
+    {
+        var n = Services.GetRequiredService<SettingsService>().GetSettings().Notifications;
+        if (!n.Enabled) return;
+        var first = found[0].Track;
+        string title = found.Count == 1 ? Loc.T("offline.found_one") : Loc.F("offline.found_many", found.Count);
+        string text = found.Count == 1 ? $"{first.DisplayTitle} · {first.DisplayArtist}"
+            : string.Join(", ", found.Select(f => f.Track.DisplayTitle).Take(4));
+        void Open() { ShowMainWindow(); if (found.Count == 1) ShowTrackInMain(first); else NavigateMain("library"); }
+        _tray?.Notify(title, text, Open, n.Sound);
     }
 
     private void NotifyReleases(IReadOnlyList<Core.Catalog.NewRelease> fresh)
@@ -387,6 +434,7 @@ public partial class App : Application
 
                 services.AddSingleton<IAudioCaptureService, AudioCaptureService>();
                 services.AddSingleton<IMusicRecognitionService, ShazamRecognitionService>();
+                services.AddSingleton<PendingShazamService>();
                 services.AddSingleton<IdentificationService>();
 
                 services.AddSingleton<IdentifyController>();

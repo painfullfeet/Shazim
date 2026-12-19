@@ -67,7 +67,8 @@ public class LibraryService
 
     public Task<Track?> GetTrackAsync(string id) => _repository.GetTrackByIdAsync(id);
 
-    public async Task<int> RecordDetectionAsync(string trackId, float confidence, string audioDevice, bool isAuto, string sourceKind = "", string sourceApp = "")
+    public async Task<int> RecordDetectionAsync(string trackId, float confidence, string audioDevice, bool isAuto, string sourceKind = "", string sourceApp = "",
+        DateTime? detectedAtUtc = null)
     {
         var id = await _repository.AddDetectionAsync(new Detection
         {
@@ -77,7 +78,7 @@ public class LibraryService
             IsAuto = isAuto,
             SourceKind = sourceKind,
             SourceApp = sourceApp ?? "",
-            DetectedAt = DateTime.UtcNow
+            DetectedAt = detectedAtUtc ?? DateTime.UtcNow
         }).ConfigureAwait(false);
         OnChanged();
         return id;

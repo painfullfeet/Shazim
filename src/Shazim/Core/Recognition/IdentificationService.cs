@@ -32,6 +32,9 @@ public sealed class IdentifyOutcome
     public bool IsDuplicate { get; init; }
     public TimeSpan Duration { get; init; }
 
+    /// <summary>Offline: the signature was kept and will be sent when Internet is back.</summary>
+    public bool Queued { get; init; }
+
     /// <summary>Where the song was when it was heard (for synced lyrics), if Shazam said.</summary>
     public Lyrics.PlaybackAnchor? Anchor { get; init; }
 }
@@ -60,10 +63,12 @@ public class IdentificationService
     private readonly LibraryService _library;
     private readonly DeduplicationService _dedup;
     private readonly ILogger<IdentificationService> _logger;
+    private readonly PendingShazamService? _pending;
 
     public IdentificationService(IAudioCaptureService capture, IMusicRecognitionService recognition, LibraryService library,
-        DeduplicationService dedup, ILogger<IdentificationService> logger)
+        DeduplicationService dedup, ILogger<IdentificationService> logger, PendingShazamService? pending = null)
     {
+        _pending = pending;
         _capture = capture;
         _recognition = recognition;
         _library = library;
@@ -112,6 +117,7 @@ public class IdentificationService
         try
         {
             RecognitionResult? lastResult = null;
+            List<(ICaptureSession Session, AudioClip Clip)> lastAudible = new();
             bool heardSomething = false;
             var clock = sessions[0];
 
@@ -135,6 +141,7 @@ public class IdentificationService
                 }
 
                 heardSomething = true;
+                lastAudible = audible.Select(x => (x.Session, x.Clip)).ToList();
                 progress?.Report(new IdentifyProgress(IdentifyPhase.Searching, clock.Elapsed, max, sessions.Max(s => s.Level)));
 
                 var results = await Task.WhenAll(audible.Select(async x =>
@@ -195,6 +202,12 @@ public class IdentificationService
                     try { ServiceChanged?.Invoke(this, EventArgs.Empty); }
                     catch (Exception ex) { _logger.LogError(ex, "ServiceChanged handler failed"); }
                 }
+                if (lastResult.IsOffline && KeepForLater(lastAudible, deviceOf, request.IsAuto))
+                    return new IdentifyOutcome
+                    {
+                        Kind = IdentifyOutcomeKind.Error, IsAuto = request.IsAuto, Queued = true,
+                        Message = CoreText.L("core.offline_kept", "Pas de connexion. Shazim a gardé l'empreinte du morceau et le cherchera dès le retour d'Internet.")
+                    };
                 return new IdentifyOutcome
                 {
                     Kind = IdentifyOutcomeKind.Error, IsAuto = request.IsAuto, ServiceChanged = lastResult.ServiceChanged,
@@ -220,6 +233,34 @@ public class IdentificationService
     }
 
     private static bool IsFatal(RecognitionResult result) => result.IsFatal;
+
+    /// <summary>Offline: keeps the signature of the longest clip heard (never the audio) to send it later.</summary>
+    private bool KeepForLater(List<(ICaptureSession Session, AudioClip Clip)> audible, Dictionary<ICaptureSession, string> deviceOf, bool isAuto)
+    {
+        if (_pending == null || audible.Count == 0) return false;
+        try
+        {
+            var best = audible.OrderByDescending(x => x.Clip.Duration).First();
+            var signature = ShazamSignature.FromClip(best.Clip);
+            if (signature.PeakCount < 20) return false;
+            var deviceId = deviceOf.GetValueOrDefault(best.Session);
+            string? app = deviceId == null ? null : _capture.FindPlayingApp(deviceId);
+            return _pending.Add(new PendingShazam
+            {
+                Signature = signature.ToDataUri(),
+                SampleMs = signature.SampleMilliseconds,
+                SourceName = string.IsNullOrEmpty(app) ? best.Session.DeviceName : $"{app} · {best.Session.DeviceName}",
+                SourceKind = SourceKinds.FromDeviceId(deviceId),
+                SourceApp = app,
+                IsAuto = isAuto,
+            });
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Offline Shazam not kept: {Message}", ex.Message);
+            return false;
+        }
+    }
 
     internal static List<TimeSpan> BuildCheckpoints(TimeSpan max)
     {

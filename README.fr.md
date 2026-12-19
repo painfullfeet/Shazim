@@ -85,6 +85,7 @@ Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Info
 ## Confidentialité
 
 - L'audio reste en mémoire 12 secondes au plus et n'est jamais enregistré sur le disque.
+- Sans connexion, seule l'empreinte spectrale est gardée sur le PC (50 au plus, 30 jours au plus) pour être envoyée au retour d'Internet.
 - Seule une empreinte spectrale calculée sur ton PC est envoyée pour la reconnaissance, jamais le son.
 - Pas de compte, pas de pub, pas de statistiques d'utilisation, pas de géolocalisation.
 - Tes données restent sur ton PC, dans `%LOCALAPPDATA%\Shazim`.
