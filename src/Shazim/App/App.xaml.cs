@@ -357,6 +357,7 @@ public partial class App : Application
                     () => sp.GetRequiredService<SettingsService>().GetSettings().Lyrics.Provider,
                     () => sp.GetRequiredService<SettingsService>().GetSettings().Lyrics.WordByWord));
                 services.AddSingleton<Core.Services.TrackExtrasService>();
+                services.AddSingleton<Core.Lyrics.LyricsOffsets>();
                 services.AddSingleton<NowPlayingService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
                 services.AddSingleton<Core.Services.MusicBrainzService>();

@@ -198,6 +198,7 @@
   "lyrics.loading": "Buscando la letra…",
   "lyrics.none": "No se encontró la letra de esta canción.",
   "lyrics.nudge": "Desfase {0} s",
+  "lyrics.nudge_reset": "Volver a la sincronización original",
   "lyrics.provider_auto": "Auto (LRCLIB, luego lyrics.ovh)",
   "lyrics.provider_auto_tip": "Fuentes libres y gratuitas",
   "lyrics.provider_best": "Mejor disponible (+ NetEase)",

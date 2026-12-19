@@ -198,6 +198,7 @@
   "lyrics.loading": "Looking for lyrics…",
   "lyrics.none": "No lyrics found for this track.",
   "lyrics.nudge": "Offset {0} s",
+  "lyrics.nudge_reset": "Back to the original timing",
   "lyrics.provider_auto": "Auto (LRCLIB, then lyrics.ovh)",
   "lyrics.provider_auto_tip": "Free and open sources",
   "lyrics.provider_best": "Best available (+ NetEase)",

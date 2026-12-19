@@ -189,8 +189,7 @@ public partial class TrackDetailView : UserControl
     private bool _rendering;
     private readonly List<(System.Windows.Media.GradientStop A, System.Windows.Media.GradientStop B, TimeSpan Start, TimeSpan Length)> _fills = new();
 
-    private static string SongKey(Track t) =>
-        (Core.Services.TrackExtrasService.MainArtist(t.Artist) + "\u0001" + Core.Services.TrackExtrasService.CleanTitle(t.Title)).ToLowerInvariant();
+    private static string SongKey(Track t) => Core.Lyrics.LyricsOffsets.Key(t);
 
     /// <summary>This song is playing in full in Shazim's player: its clock is exact.</summary>
     private bool PlayerFollows =>
@@ -205,7 +204,7 @@ public partial class TrackDetailView : UserControl
             double pos = _anchorPos;
             if (Full.IsPlaying && !Full.IsLoading)
                 pos += Math.Min(1.0, (System.Diagnostics.Stopwatch.GetTimestamp() - _anchorTicks) / (double)System.Diagnostics.Stopwatch.Frequency);
-            return pos + _now.Nudge;
+            return pos + _now.NudgeFor(_track);
         }
         return _track != null && _now.IsLive(_track.Id, DateTime.UtcNow) ? _now.Position(DateTime.UtcNow)?.TotalSeconds : null;
     }
@@ -217,7 +216,7 @@ public partial class TrackDetailView : UserControl
         bool live = _lyrics is { IsSynced: true } && _track != null && (player || _now.IsLive(_track.Id, DateTime.UtcNow));
         LyricsBadge.Text = live ? Loc.T(player ? "lyrics.live_player" : "lyrics.live") : "";
         NudgePanel.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
-        NudgeText.Text = Loc.F("lyrics.nudge", _now.Nudge.ToString("+0.0;-0.0;0", Loc.Instance.Culture));
+        NudgeText.Text = Loc.F("lyrics.nudge", _now.NudgeFor(_track).ToString("+0.0;-0.0;0", Loc.Instance.Culture));
         if (live && IsLoaded)
         {
             if (!_rendering) { _rendering = true; CompositionTarget.Rendering += OnRendering; }
@@ -333,8 +332,8 @@ public partial class TrackDetailView : UserControl
         else UpdateLive();
     }
 
-    private void NudgeEarlier_Click(object sender, RoutedEventArgs e) { _now.AddNudge(-0.5); _currentLine = -2; UpdateLive(); }
-    private void NudgeLater_Click(object sender, RoutedEventArgs e) { _now.AddNudge(0.5); _currentLine = -2; UpdateLive(); }
+    private void NudgeEarlier_Click(object sender, RoutedEventArgs e) { _now.AddNudge(-Core.Lyrics.LyricsOffsets.Step, _track); _currentLine = -2; UpdateLive(); }
+    private void NudgeLater_Click(object sender, RoutedEventArgs e) { _now.AddNudge(Core.Lyrics.LyricsOffsets.Step, _track); _currentLine = -2; UpdateLive(); }
 
     // ===== Plateformes =====
 

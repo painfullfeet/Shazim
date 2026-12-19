@@ -198,6 +198,7 @@
   "lyrics.loading": "Songtext wird gesucht…",
   "lyrics.none": "Kein Songtext für diesen Titel gefunden.",
   "lyrics.nudge": "Versatz {0} s",
+  "lyrics.nudge_reset": "Zurück zum ursprünglichen Timing",
   "lyrics.provider_auto": "Auto (LRCLIB, dann lyrics.ovh)",
   "lyrics.provider_auto_tip": "Freie, kostenlose Quellen",
   "lyrics.provider_best": "Beste verfügbare (+ NetEase)",

@@ -15,13 +15,15 @@ public sealed class NowPlayingService
 
     private readonly LyricsService _lyrics;
     private readonly SettingsService _settings;
+    private readonly LyricsOffsets _offsets;
     private CancellationTokenSource? _cts;
     private int _version;
 
-    public NowPlayingService(LyricsService lyrics, SettingsService settings, IdentifyController controller, AutoShazamService auto)
+    public NowPlayingService(LyricsService lyrics, SettingsService settings, IdentifyController controller, AutoShazamService auto, LyricsOffsets offsets)
     {
         _lyrics = lyrics;
         _settings = settings;
+        _offsets = offsets;
         controller.Completed += (_, o) => OnMatch(o);
         auto.Matched += (_, o) => System.Windows.Application.Current?.Dispatcher.BeginInvoke(() => OnMatch(o));
     }
@@ -30,8 +32,11 @@ public sealed class NowPlayingService
     public PlaybackAnchor? Anchor { get; private set; }
     public TrackLyrics? Lyrics { get; private set; }
 
-    /// <summary>Correction chosen with the "±" buttons, in seconds.</summary>
-    public double Nudge { get; private set; }
+    /// <summary>Correction chosen with the "±" buttons for the song found, in seconds (remembered per song).</summary>
+    public double Nudge => _offsets.Get(Track);
+
+    /// <summary>Correction remembered for any song (the player's, a track page's).</summary>
+    public double NudgeFor(Track? track) => _offsets.Get(track);
 
     /// <summary>Raised when the track, its lyrics or the nudge changed.</summary>
     public event EventHandler? Changed;
@@ -45,7 +50,6 @@ public sealed class NowPlayingService
         else if (!sameTrack) Anchor = null;
         if (!sameTrack)
         {
-            Nudge = 0;
             Lyrics = null;
             _ = LoadLyricsAsync(o.Track);
         }
@@ -95,13 +99,22 @@ public sealed class NowPlayingService
         Track = track;
         Anchor = anchor;
         Lyrics = lyrics;
-        Nudge = 0;
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    public void AddNudge(double seconds)
+    /// <summary>Moves the lyrics of <paramref name="track"/> (the song found when null) and remembers it.</summary>
+    public void AddNudge(double seconds, Track? track = null)
     {
-        Nudge = Math.Clamp(Nudge + seconds, -30, 30);
+        if ((track ?? Track) is not { } t) return;
+        _offsets.Add(t, seconds);
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>Back to the timing of the lyrics source.</summary>
+    public void ResetNudge(Track? track = null)
+    {
+        if ((track ?? Track) is not { } t) return;
+        _offsets.Reset(t);
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }

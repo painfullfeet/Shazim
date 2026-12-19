@@ -18,6 +18,9 @@ public partial class ExpandedPlayerView : UserControl
 {
     private readonly PlayerService _player;
     private readonly LyricsService _lyricsService;
+    private readonly NowPlayingService _now;
+    /// <summary>Offset of the current song's lyrics (seconds added to the position), remembered per song.</summary>
+    private double _offset;
     private TrackLyrics? _lyrics;
     private string? _lyricsFor;
     private int _currentLine = -1;
@@ -29,6 +32,8 @@ public partial class ExpandedPlayerView : UserControl
         var services = App.Current.Services;
         _player = services.GetRequiredService<PlayerService>();
         _lyricsService = services.GetRequiredService<LyricsService>();
+        _now = services.GetRequiredService<NowPlayingService>();
+        _now.Changed += (_, _) => { if (IsVisible) RefreshNudge(); };
         _player.PropertyChanged += OnPlayerChanged;
         _player.PropertyChanged += (_, e) =>
         {
@@ -74,6 +79,7 @@ public partial class ExpandedPlayerView : UserControl
         Backdrop.Background = art != null ? new ImageBrush(art) { Stretch = Stretch.UniformToFill } : null;
 
         if (_lyricsFor != t.Id) _ = LoadLyricsAsync(t);
+        else NudgePanel.Visibility = _lyrics is { IsSynced: true } && FollowsSong ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private async Task LoadLyricsAsync(Core.Models.Track track)
@@ -84,6 +90,7 @@ public partial class ExpandedPlayerView : UserControl
         _lines.Clear();
         _fills.Clear();
         LyricsPanel.Children.Clear();
+        RefreshNudge();
         LyricsEmpty.Text = Loc.T("player.lyrics_loading");
         LyricsEmpty.Visibility = Visibility.Visible;
 
@@ -98,6 +105,7 @@ public partial class ExpandedPlayerView : UserControl
             return;
         }
         LyricsEmpty.Visibility = Visibility.Collapsed;
+        RefreshNudge();
         var paper = (TryFindResource("PaperBrush") as SolidColorBrush)?.Color ?? Colors.White;
         var rest = Color.FromArgb(0x5A, paper.R, paper.G, paper.B);
         for (int n = 0; n < lyrics.Lines.Count; n++)
@@ -199,7 +207,7 @@ public partial class ExpandedPlayerView : UserControl
     private void FollowLyrics()
     {
         if (_lyrics is not { IsSynced: true } || !FollowsSong || _lines.Count == 0) return;
-        var now = TimeSpan.FromSeconds(NowSeconds() + 0.08);
+        var now = TimeSpan.FromSeconds(Math.Max(0, NowSeconds() + 0.08 + _offset));
         int index = _lyrics.IndexAt(now);
         if (index != _currentLine)
         {
@@ -241,6 +249,20 @@ public partial class ExpandedPlayerView : UserControl
             _player.ChooseVideo(v);
         }
     }
+
+    /// <summary>Shows the "− 0 s +" buttons for synced lyrics that follow the song.</summary>
+    private void RefreshNudge()
+    {
+        _offset = _now.NudgeFor(_player.Current);
+        bool show = _lyrics is { IsSynced: true } && FollowsSong;
+        NudgePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+        NudgeText.Content = Loc.F("lyrics.nudge", _offset.ToString("+0.0;-0.0;0", Loc.Instance.Culture));
+        _currentLine = -2; // redraw the sung line at the new timing
+    }
+
+    private void NudgeEarlier_Click(object sender, RoutedEventArgs e) => _now.AddNudge(-LyricsOffsets.Step, _player.Current);
+    private void NudgeLater_Click(object sender, RoutedEventArgs e) => _now.AddNudge(LyricsOffsets.Step, _player.Current);
+    private void NudgeReset_Click(object sender, RoutedEventArgs e) => _now.ResetNudge(_player.Current);
 
     private void VideoChoice_Click(object sender, RoutedEventArgs e) => VideoPopup.IsOpen = !VideoPopup.IsOpen;
 }

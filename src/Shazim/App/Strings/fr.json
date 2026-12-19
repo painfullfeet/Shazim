@@ -198,6 +198,7 @@
   "lyrics.loading": "Recherche des paroles…",
   "lyrics.none": "Pas de paroles trouvées pour ce morceau.",
   "lyrics.nudge": "Décalage {0} s",
+  "lyrics.nudge_reset": "Revenir au minutage d'origine",
   "lyrics.provider_auto": "Auto (LRCLIB, puis lyrics.ovh)",
   "lyrics.provider_auto_tip": "Sources libres et gratuites",
   "lyrics.provider_best": "Meilleure disponible (+ NetEase)",
