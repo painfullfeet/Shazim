@@ -75,6 +75,7 @@ It can also use your microphone to recognise the music in the room, or both at t
 | 📃 **Playlists** *(new in 3.0)* | Create your own playlists and add songs from Search, a song's page or the player. |
 | 📊 **Listening stats** *(new in 3.0)* | Listening time, most played songs and artists, where the sound comes from. Search suggests songs from what you listened to lately. |
 | 📻 **Radio** *(new in 3.1)* | 50,000+ internet radios ([Radio Browser](https://www.radio-browser.info)): popular in your country, styles, search, favourites. With Auto Shazim on, every song on the radio lands in your library. Song pages get credits and the original release from [MusicBrainz](https://musicbrainz.org); suggestions use [ListenBrainz](https://listenbrainz.org) listening data. |
+| 💜 **Donate and Share** *(new in 3.1.2)* | Two buttons in the sidebar and in *About*: **Donate** opens [Buy Me a Coffee](https://buymeacoffee.com/painfullfeet) to support Shazim, **Share** copies a short message with the link to Shazim, ready to paste to a friend. |
 | 🔎 **Where it came from** | Auto Shazim tells you which app was playing the song (Spotify, Chrome, Discord…). |
 | 🥚 **A hidden surprise** | Click the logo in *About* a few times… |
 | 🎨 **Themes and colours** | 4 themes (*Night*, *Midnight* pure black for OLED, *Light*, *Follow Windows*), 5 accent colours or your own (hue + hex code). |
@@ -291,5 +292,5 @@ Shazim is free software released under the **[GNU GPL v3](LICENSE)**.
 <div align="center">
 <sub>Keywords: music recognition for PC · identify a song on Windows · Shazam for PC · Shazam for Windows alternative · what song is this · audio fingerprinting · song identifier desktop app</sub>
 <br><br>
-<sub>Made with ❤ by Painfullfeet · If Shazim helps you, leave a ⭐!</sub>
+<sub>Made with ❤ by Painfullfeet · If Shazim helps you, leave a ⭐ or <a href="https://buymeacoffee.com/painfullfeet">buy me a coffee</a>!</sub>
 </div>

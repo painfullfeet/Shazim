@@ -62,6 +62,7 @@ También puede usar el micrófono para reconocer la música de la habitación, o
 | 📃 **Listas** *(nuevo en 3.0)* | Crea tus listas y añade canciones desde Buscar, la ficha o el reproductor. |
 | 📊 **Estadísticas de escucha** *(nuevo en 3.0)* | Tiempo de escucha, canciones y artistas más escuchados. Buscar sugiere canciones según lo que escuchaste. |
 | 📻 **Radio** *(nuevo en 3.1)* | Más de 50 000 radios (Radio Browser): populares en tu país, por estilo, búsqueda, favoritas. Con Auto Shazim, cada canción de la radio llega a tu biblioteca. Créditos y lanzamiento original de MusicBrainz; sugerencias con ListenBrainz. |
+| 💜 **Donar y Compartir** *(nuevo en 3.1.2)* | Dos botones en la barra lateral y en *Acerca de*: **Donar** abre [Buy Me a Coffee](https://buymeacoffee.com/painfullfeet) para apoyar Shazim, **Compartir** copia un mensaje corto con el enlace de Shazim, listo para enviárselo a un amigo. |
 | 🪟 **Widget compacto** | Pequeña tarjeta siempre visible: carátula, título, artista, Auto Shazim, botón Shazimear y la línea de la letra. |
 | 📊 **Estadísticas** | Canciones y shazims, gráfico de 30 días, canción del mes, la más shazimeada, la primera, artistas y géneros, PC / micro / Auto. |
 | 🔔 **Pop-up Shazim** | Cuando Auto Shazim encuentra una canción aparece una tarjetita sobre la barra de tareas, sin robar el foco. O una notificación de Windows, con o sin sonido. |
