@@ -41,7 +41,7 @@ public static class ThemeService
             Rgb(0x4FE88A), Rgb(0xFF6A6A), Argb(0x1433FF66), Argb(0x2433FF66), Rgb(0x0E2A12), Rgb(0x183A18)),
         // Clair: light, with the same violet hint.
         new Palette(ThemeMode.Light, true, Rgb(0xF5F4FA), Rgb(0xFFFFFF), Rgb(0xE9E7F3), Rgb(0xD9D5E8), Rgb(0x1A1730), Rgb(0x5E5978),
-            Rgb(0x0A8C9E), Rgb(0xD23B3B), Argb(0x10000000), Argb(0x1C000000), Rgb(0xD9D2F2), Rgb(0xF0D3E2)),
+            Rgb(0x067585), Rgb(0xD23B3B), Argb(0x10000000), Argb(0x1C000000), Rgb(0xD9D2F2), Rgb(0xF0D3E2)),
     };
 
     /// <summary>The palette in use (after "Suivre Windows" is resolved).</summary>
@@ -201,6 +201,10 @@ public static class ThemeService
         res["SignalBrush"] = Frozen(new SolidColorBrush(a.Main));
         res["SignalDeepBrush"] = Frozen(new SolidColorBrush(a.Deep));
         res["SignalSoftBrush"] = Frozen(new SolidColorBrush(Color.FromArgb(0x33, a.Main.R, a.Main.G, a.Main.B)));
+        // Text and icons drawn on the accent: white while it stays readable, dark ink on light accents (green, orange...).
+        var on = OnAccent(a.Main);
+        res["OnSignalColor"] = on;
+        res["OnSignalBrush"] = Frozen(new SolidColorBrush(on));
 
         // The big listening button: lit from the top-left, like a glossy disc.
         res["SignalGradientBrush"] = Frozen(new RadialGradientBrush
@@ -224,6 +228,14 @@ public static class ThemeService
             }
         });
     }
+
+    private static readonly Color OnAccentDark = Rgb(0x17142B);
+
+    /// <summary>
+    /// Colour for text and icons on top of the accent. White is kept while it reaches 3:1 (the shade of
+    /// the default accents); below that, as on green or orange, the dark ink reads far better.
+    /// </summary>
+    public static Color OnAccent(Color accent) => Contrast(Colors.White, accent) >= 3 ? Colors.White : OnAccentDark;
 
     /// <summary>Accent built from any colour: a darker and a lighter shade around it.</summary>
     public static Accent FromColor(Color main)
