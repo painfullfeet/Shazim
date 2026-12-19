@@ -32,6 +32,8 @@ public partial class SearchView : UserControl, IRefreshable
         _player = services.GetRequiredService<PlayerService>();
         _settings = services.GetRequiredService<SettingsService>();
         _suggestions = services.GetRequiredService<SuggestionService>();
+        _newReleases = services.GetRequiredService<NewReleasesService>();
+        _deezer = services.GetRequiredService<DeezerCatalogService>();
         InitializeComponent();
 
         _debounce.Tick += async (_, _) => { _debounce.Stop(); await SearchAsync(QueryBox.Text, remember: false); };
@@ -41,9 +43,12 @@ public partial class SearchView : UserControl, IRefreshable
         UpdateRecent();
         Loaded += (_, _) => QueryBox.Focus();
         _ = ShowSuggestionsAsync();
+        _ = UpdateReleasesBadgeAsync();
     }
 
     private readonly SuggestionService _suggestions;
+    private readonly NewReleasesService _newReleases;
+    private readonly DeezerCatalogService _deezer;
 
     public Task RefreshAsync()
     {
@@ -55,11 +60,14 @@ public partial class SearchView : UserControl, IRefreshable
     /// <summary>Empty search: "For you", picked from recent listens.</summary>
     private async Task ShowSuggestionsAsync()
     {
+        DiscoverBar.Visibility = Visibility.Visible;
+        if (TabReleases.IsChecked == true) { await ShowReleasesAsync(); return; }
+        SuggestTitle.Text = Loc.T("search.for_you");
         if (_items.Count == 0) ShowStatus("IconMagnifyingGlass", Loc.T("search.for_you_loading"), "");
         Suggestions s;
         try { s = await _suggestions.GetAsync(); }
         catch (Exception) { s = new Suggestions(Array.Empty<Core.Models.Track>(), Array.Empty<string>()); }
-        if (_lastQuery.Length > 0 || QueryBox.Text.Trim().Length >= 2) return; // the user typed meanwhile
+        if (_lastQuery.Length > 0 || QueryBox.Text.Trim().Length >= 2 || TabReleases.IsChecked == true) return; // the user typed or switched meanwhile
         if (s.Tracks.Count == 0)
         {
             SuggestHeader.Visibility = Visibility.Collapsed;
@@ -72,7 +80,7 @@ public partial class SearchView : UserControl, IRefreshable
         ResultList.ItemsSource = _items;
         SuggestBasedOn.Text = Loc.F("search.for_you_based", string.Join(", ", s.BasedOn));
         SuggestHeader.Visibility = Visibility.Visible;
-        StatusPanel.Visibility = Visibility.Collapsed;
+        StatusPanel.Visibility = ReleasesPanel.Visibility = Visibility.Collapsed;
         ResultList.Visibility = Visibility.Visible;
     }
 
@@ -117,7 +125,7 @@ public partial class SearchView : UserControl, IRefreshable
             await ShowSuggestionsAsync();
             return;
         }
-        SuggestHeader.Visibility = Visibility.Collapsed;
+        SuggestHeader.Visibility = DiscoverBar.Visibility = ReleasesPanel.Visibility = Visibility.Collapsed;
         if (query == _lastQuery) { if (remember && _items.Count > 0) Remember(query); return; }
 
         _cts?.Cancel();
@@ -168,6 +176,133 @@ public partial class SearchView : UserControl, IRefreshable
         StatusText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
         StatusPanel.Visibility = Visibility.Visible;
         ResultList.Visibility = Visibility.Collapsed;
+        ReleasesPanel.Visibility = Visibility.Collapsed;
+    }
+
+    // ===== New releases of the library's artists =====
+
+    private List<ReleaseCard> _releaseCards = new();
+
+    /// <summary>Opens the "New releases" tab (from the notification).</summary>
+    public void ShowReleasesTab()
+    {
+        QueryBox.Clear();
+        if (TabReleases.IsChecked == true) _ = ShowSuggestionsAsync();
+        else TabReleases.IsChecked = true;
+    }
+
+    private void Tab_Checked(object sender, RoutedEventArgs e)
+    {
+        if (!IsInitialized) return;
+        _items = new();
+        ResultList.ItemsSource = null;
+        SuggestHeader.Visibility = Visibility.Collapsed;
+        _ = ShowSuggestionsAsync();
+    }
+
+    private async Task ShowReleasesAsync()
+    {
+        SuggestTitle.Text = Loc.T("releases.title");
+        SuggestBasedOn.Text = Loc.T("releases.subtitle");
+        SuggestHeader.Visibility = Visibility.Visible;
+        ResultList.Visibility = Visibility.Collapsed;
+        if (_releaseCards.Count == 0) ShowStatus("IconMusicNotes", Loc.T("releases.loading"), "");
+        IReadOnlyList<NewRelease> releases;
+        try { releases = await _newReleases.GetAsync(); }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            if (TabReleases.IsChecked == true && _lastQuery.Length == 0) ShowStatus("IconGlobe", Loc.T("search.offline_title"), Loc.T("search.offline_text"));
+            return;
+        }
+        if (TabReleases.IsChecked != true || _lastQuery.Length > 0 || QueryBox.Text.Trim().Length >= 2) return;
+        _releaseCards = releases.Select(r => new ReleaseCard(r)).ToList();
+        ShowReleasesBadge(_releaseCards.Count(c => c.IsThisWeek));
+        if (_releaseCards.Count == 0)
+        {
+            ShowStatus("IconMusicNotes", Loc.T("releases.none_title"), Loc.T("releases.none_text"));
+            return;
+        }
+        ReleasesList.ItemsSource = _releaseCards;
+        StatusPanel.Visibility = Visibility.Collapsed;
+        ReleasesPanel.Visibility = Visibility.Visible;
+    }
+
+    private async Task UpdateReleasesBadgeAsync()
+    {
+        try
+        {
+            await Task.Delay(1500); // after the suggestions
+            var releases = await _newReleases.GetAsync();
+            ShowReleasesBadge(releases.Count(r => ReleaseCard.DaysAgo(r) <= 7));
+        }
+        catch (Exception) { /* offline: no badge */ }
+    }
+
+    private void ShowReleasesBadge(int count)
+    {
+        ReleasesCount.Text = count.ToString(Loc.Instance.Culture);
+        ReleasesBadge.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>Plays the release in order.</summary>
+    private async void Release_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not ReleaseCard card || sender is not Button b) return;
+        b.IsEnabled = false;
+        try
+        {
+            var tracks = await _deezer.AlbumTracksAsync(card.Release.Album);
+            if (tracks.Count > 0) _player.PlayList(tracks);
+            else PlaylistMenu.Flash(b, Loc.T("artist.album_empty"));
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            PlaylistMenu.Flash(b, Loc.T("search.offline_title"));
+        }
+        finally { b.IsEnabled = true; }
+    }
+
+    private void ReleaseArtist_Click(object sender, MouseButtonEventArgs e)
+    {
+        e.Handled = true; // not a click on the card: the release is not played
+        if ((sender as FrameworkElement)?.DataContext is ReleaseCard card) App.Current.ShowArtist(card.Release.Artist);
+    }
+
+    public sealed class ReleaseCard
+    {
+        public ReleaseCard(NewRelease release) => Release = release;
+        public NewRelease Release { get; }
+        public string Title => Release.Album.Title;
+        public string Artist => Release.Artist;
+        public string CoverUrl => Release.Album.CoverUrl;
+        public string AccessibleName => $"{Title}, {Artist}";
+        public bool IsThisWeek => DaysAgo(Release) <= 7;
+
+        public static int DaysAgo(NewRelease r) => r.Album.Released is { } d ? Math.Max(0, (DateTime.Today - d.Date).Days) : int.MaxValue;
+
+        /// <summary>"Single · 3 days ago".</summary>
+        public string Subtitle
+        {
+            get
+            {
+                var kind = Release.Album.Kind switch
+                {
+                    "single" => Loc.T("artist.kind_single"),
+                    "ep" => "EP",
+                    "compile" => Loc.T("artist.kind_compilation"),
+                    _ => Loc.T("artist.kind_album")
+                };
+                int days = DaysAgo(Release);
+                var when = days switch
+                {
+                    0 => Loc.T("releases.today"),
+                    1 => Loc.T("releases.yesterday"),
+                    < 7 => Loc.F("releases.days_ago", days),
+                    _ => Release.Album.Released?.ToString("d MMM", Loc.Instance.Culture) ?? ""
+                };
+                return string.Join(" · ", new[] { kind, when }.Where(s => s.Length > 0));
+            }
+        }
     }
 
     private void OnPlayerChanged(object? sender, PropertyChangedEventArgs e)
