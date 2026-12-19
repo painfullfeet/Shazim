@@ -17,6 +17,7 @@ public partial class PlaylistsView : UserControl, IRefreshable
 {
     private readonly PlaylistService _playlists;
     private readonly PlayerService _player;
+    private readonly Core.Services.LibraryService _library;
     private string? _selectedId;
     private List<Row> _rows = new();
 
@@ -29,6 +30,7 @@ public partial class PlaylistsView : UserControl, IRefreshable
     {
         _playlists = services.GetRequiredService<PlaylistService>();
         _player = services.GetRequiredService<PlayerService>();
+        _library = services.GetRequiredService<Core.Services.LibraryService>();
         InitializeComponent();
         _playlists.Changed += (_, _) => Dispatcher.BeginInvoke(Reload);
         _player.PropertyChanged += OnPlayerChanged;
@@ -96,6 +98,39 @@ public partial class PlaylistsView : UserControl, IRefreshable
     private void New_Click(object sender, RoutedEventArgs e)
     {
         if (NamePrompt.Ask(Window.GetWindow(this), Loc.T("playlist.new"), "") is { } name) Select(_playlists.Create(name).Id);
+    }
+
+    /// <summary>"From my Shazams": a playlist of the songs found tonight, today, this week or this month.</summary>
+    private void Mix_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = MixButton, Placement = PlacementMode.Bottom };
+        foreach (var period in ShazamMix.Periods)
+        {
+            var item = new MenuItem { Header = Loc.T("mix.period_" + period) };
+            item.Click += async (_, _) => await CreateMixAsync(period);
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
+    private async Task CreateMixAsync(string period)
+    {
+        MixButton.IsEnabled = false;
+        try
+        {
+            var now = DateTime.Now;
+            var detections = await _library.GetHistoryAsync(5000);
+            var tracks = (await _library.GetAllAsync()).GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
+            var songs = ShazamMix.Build(detections, tracks, ShazamMix.Start(period, now));
+            if (songs.Count == 0)
+            {
+                MessageBox.Show(Window.GetWindow(this), Loc.T("mix.none"), Loc.T("mix.button"), MessageBoxButton.OK, MessageBoxImage.Information);
+                return;
+            }
+            var name = Loc.F("mix.name_" + period, now.ToString("d MMM", Loc.Instance.Culture));
+            Select(_playlists.Create(name, songs).Id);
+        }
+        finally { MixButton.IsEnabled = true; }
     }
 
     private void Rename_Click(object sender, RoutedEventArgs e)

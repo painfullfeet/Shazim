@@ -15,6 +15,13 @@
                     <TextBlock Text="{infra:T playlist.new}"/>
                 </StackPanel>
             </Button>
+            <Button x:Name="MixButton" DockPanel.Dock="Right" Style="{StaticResource SecondaryButton}" Padding="16,9" Margin="0,0,10,0" Click="Mix_Click"
+                    VerticalAlignment="Center" ToolTip="{infra:T mix.tip}">
+                <StackPanel Orientation="Horizontal">
+                    <infra:IconView Data="{StaticResource IconWaveform}" Width="14" Height="14" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <TextBlock Text="{infra:T mix.button}"/>
+                </StackPanel>
+            </Button>
             <TextBlock Text="{infra:T mainwin.playlists}" Style="{StaticResource PageTitle}"/>
         </DockPanel>
 
