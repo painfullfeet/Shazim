@@ -24,6 +24,7 @@ public partial class StatsView : UserControl, IRefreshable
         _library.Changed += (_, _) => _dirty = true;
         _listens.Changed += (_, _) => _dirty = true;
         _cache.Changed += (_, _) => _dirty = true;
+        Loaded += (_, _) => RecapButtonText.Text = Loc.F("recap.button_year", RecapYear);
     }
 
     private readonly Core.Player.ListeningLog _listens;
@@ -114,6 +115,8 @@ public partial class StatsView : UserControl, IRefreshable
             Highlights.Children.Add(Highlight(Loc.T("stats.first_ever"), firstTrack, Formats.Full(first.DetectedAt)));
 
         ArtistList.ItemsSource = Rank(s.TopArtists);
+        AppList.ItemsSource = Rank(s.TopApps);
+        AppsSection.Visibility = s.TopApps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         GenreList.ItemsSource = s.TopGenres.Count > 0 ? Rank(s.TopGenres) : new[] { Row(0, Loc.T("stats.no_genre"), 0, 1, "") };
 
         int total = Math.Max(1, s.PlayCount);
@@ -178,5 +181,21 @@ public partial class StatsView : UserControl, IRefreshable
         System.Windows.Automation.AutomationProperties.SetName(button, $"{label} : {track.DisplayTitle}, {track.DisplayArtist}");
         button.Click += (_, _) => (Window.GetWindow(this) as MainWindow)?.ShowTrack(track);
         return button;
+    }
+
+    // ===== Year recap =====
+
+    private int RecapYear => YearRecap.DefaultYear(DateTime.Now);
+
+    private void Recap_Click(object sender, RoutedEventArgs e)
+    {
+        var library = App.Current.Services.GetRequiredService<LibraryService>();
+        async Task<YearRecap> Compute(int year)
+        {
+            var detections = await library.GetHistoryAsync(int.MaxValue);
+            var tracks = (await library.GetAllAsync()).GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
+            return YearRecap.Compute(year, detections, tracks, _listens.All());
+        }
+        new YearRecapWindow(Window.GetWindow(this), RecapYear, Compute).ShowDialog();
     }
 }

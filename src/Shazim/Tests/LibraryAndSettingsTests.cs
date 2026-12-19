@@ -245,6 +245,23 @@ public class SettingsServiceTests
     }
 
     [Fact]
+    public void LyricsLook_UnknownValuesFallBack()
+    {
+        var path = TempPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """
+        { "lyrics": { "size": "gigantic", "align": "right" }, "widget": { "lyricLines": 9 } }
+        """);
+        var s = new SettingsService(path).GetSettings();
+        Assert.Equal("normal", s.Lyrics.Size);
+        Assert.Equal("left", s.Lyrics.Align);
+        Assert.Equal(3, s.Widget.LyricLines);
+
+        var fresh = new SettingsService(TempPath()).GetSettings();
+        Assert.Equal(2, fresh.Widget.LyricLines);
+    }
+
+    [Fact]
     public void LegacyFile_IsMigratedAndKeysAreErased()
     {
         var path = TempPath();

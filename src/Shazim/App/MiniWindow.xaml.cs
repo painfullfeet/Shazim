@@ -183,6 +183,19 @@ public partial class MiniWindow : Window
     }
 
     private int _shownLine = -2;
+    private (int Lines, string Size, string Align) _shownLook;
+
+    /// <summary>Lines shown (1 to 3), text size and alignment from the settings.</summary>
+    private void ApplyLook(int count, string size, string align)
+    {
+        double k = Infrastructure.LyricsLook.Scale(size);
+        var a = Infrastructure.LyricsLook.Alignment(align);
+        LyricNow.FontSize = 15 * k;
+        LyricPrev.FontSize = LyricNext.FontSize = 12 * k;
+        LyricPrev.TextAlignment = LyricNow.TextAlignment = LyricNext.TextAlignment = a;
+        LyricPrev.Visibility = count >= 3 ? Visibility.Visible : Visibility.Collapsed;
+        LyricNext.Visibility = count >= 2 ? Visibility.Visible : Visibility.Collapsed;
+    }
 
     private void UpdateLyrics()
     {
@@ -199,10 +212,15 @@ public partial class MiniWindow : Window
         LyricsPanel.Visibility = Visibility.Visible;
 
         int i = _now.CurrentLine(DateTime.UtcNow);
-        if (i == _shownLine) return;
+        var s = _settings.GetSettings();
+        var look = (s.Widget.LyricLines, s.Lyrics.Size, s.Lyrics.Align);
+        if (i == _shownLine && look == _shownLook) return;
         _shownLine = i;
+        _shownLook = look;
+        ApplyLook(look.LyricLines, look.Size, look.Align);
         var lines = lyrics!.Lines;
         string Line(int k) => k >= 0 && k < lines.Count ? (lines[k].Text.Length > 0 ? lines[k].Text : "♪") : "";
+        LyricPrev.Text = Line(i - 1);
         LyricNow.Text = i < 0 ? "♪" : Line(i);
         LyricNext.Text = Line(i + 1);
         // Same motion as the track page: the line rises in, un-blurs and fills like karaoke.

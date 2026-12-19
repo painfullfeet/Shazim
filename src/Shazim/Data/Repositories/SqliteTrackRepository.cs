@@ -107,6 +107,9 @@ public class SqliteTrackRepository : ITrackRepository
             }
             if (!detectionColumns.Contains("SourceKind"))
                 Execute(conn, "ALTER TABLE Detections ADD COLUMN SourceKind TEXT NOT NULL DEFAULT ''");
+            // v4: the application that was playing the song (Discord, Chrome…), to sort Shazams by app.
+            if (!detectionColumns.Contains("SourceApp"))
+                Execute(conn, "ALTER TABLE Detections ADD COLUMN SourceApp TEXT NOT NULL DEFAULT ''");
 
             // Older versions did not enable foreign keys, which left orphan rows behind.
             Execute(conn, @"
@@ -229,8 +232,8 @@ public class SqliteTrackRepository : ITrackRepository
         await using var conn = await OpenAsync().ConfigureAwait(false);
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = @"
-            INSERT INTO Detections (TrackId, DetectedAt, Confidence, AudioDevice, IsAuto, DurationMs, SourceKind)
-            VALUES (@trackId, @at, @conf, @device, @auto, @dur, @kind);
+            INSERT INTO Detections (TrackId, DetectedAt, Confidence, AudioDevice, IsAuto, DurationMs, SourceKind, SourceApp)
+            VALUES (@trackId, @at, @conf, @device, @auto, @dur, @kind, @app);
             SELECT last_insert_rowid();";
         cmd.Parameters.AddWithValue("@trackId", detection.TrackId);
         cmd.Parameters.AddWithValue("@at", detection.DetectedAt.ToUniversalTime().ToString("O"));
@@ -239,6 +242,7 @@ public class SqliteTrackRepository : ITrackRepository
         cmd.Parameters.AddWithValue("@auto", detection.IsAuto ? 1 : 0);
         cmd.Parameters.AddWithValue("@dur", detection.DurationMs);
         cmd.Parameters.AddWithValue("@kind", detection.SourceKind ?? "");
+        cmd.Parameters.AddWithValue("@app", detection.SourceApp ?? "");
         detection.Id = Convert.ToInt32(await cmd.ExecuteScalarAsync().ConfigureAwait(false));
         return detection.Id;
     }
@@ -253,7 +257,7 @@ public class SqliteTrackRepository : ITrackRepository
         await using var conn = await OpenAsync().ConfigureAwait(false);
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = $@"
-            SELECT {TrackColumns}, d.Id, d.TrackId, d.DetectedAt, d.Confidence, d.AudioDevice, d.IsAuto, d.DurationMs, d.SourceKind
+            SELECT {TrackColumns}, d.Id, d.TrackId, d.DetectedAt, d.Confidence, d.AudioDevice, d.IsAuto, d.DurationMs, d.SourceKind, d.SourceApp
             FROM Detections d INNER JOIN Tracks t ON t.Id = d.TrackId
             {(trackId != null ? "WHERE d.TrackId = @track" : "")}
             ORDER BY d.DetectedAt DESC {(limit.HasValue ? "LIMIT @limit" : "")}";
@@ -275,6 +279,7 @@ public class SqliteTrackRepository : ITrackRepository
                 IsAuto = reader.GetInt32(o + 5) == 1,
                 DurationMs = reader.GetInt64(o + 6),
                 SourceKind = reader.GetString(o + 7),
+                SourceApp = reader.GetString(o + 8),
                 Track = track
             });
         }
