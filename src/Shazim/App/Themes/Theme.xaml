@@ -28,6 +28,7 @@
     <SolidColorBrush x:Key="SignalBrush" Color="{StaticResource SignalColor}"/>
     <SolidColorBrush x:Key="SignalDeepBrush" Color="{StaticResource SignalDeepColor}"/>
     <SolidColorBrush x:Key="SignalSoftBrush" Color="#33FF4F7E"/>
+    <SolidColorBrush x:Key="OnSignalBrush" Color="White"/>          <!-- texte et icônes posés sur l'accent -->
     <SolidColorBrush x:Key="SignalGradientBrush" Color="{StaticResource SignalColor}"/>
     <SolidColorBrush x:Key="AccentGlowBrush" Color="Transparent"/>
     <SolidColorBrush x:Key="WaveBrush" Color="{StaticResource WaveColor}"/>
@@ -220,7 +221,7 @@
 
     <Style x:Key="PrimaryButton" TargetType="Button" BasedOn="{StaticResource PillButton}">
         <Setter Property="Background" Value="{DynamicResource SignalBrush}"/>
-        <Setter Property="Foreground" Value="White"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnSignalBrush}"/>
         <Setter Property="FontWeight" Value="Bold"/>
         <Setter Property="Padding" Value="20,10"/>
     </Style>
@@ -522,7 +523,7 @@
                         <Trigger Property="IsChecked" Value="True">
                             <Setter TargetName="Track" Property="Background" Value="{DynamicResource SignalBrush}"/>
                             <Setter TargetName="Track" Property="BorderBrush" Value="{DynamicResource SignalBrush}"/>
-                            <Setter TargetName="Knob" Property="Fill" Value="White"/>
+                            <Setter TargetName="Knob" Property="Fill" Value="{DynamicResource OnSignalBrush}"/>
                             <Setter TargetName="Knob" Property="HorizontalAlignment" Value="Right"/>
                             <Setter TargetName="Knob" Property="Margin" Value="0,0,4,0"/>
                         </Trigger>

@@ -56,7 +56,7 @@ public partial class LibraryView : UserControl, IRefreshable
         var tracks = await _library.SearchAsync(query, CurrentSort);
         if (FavoritesOnly) tracks = tracks.Where(t => t.IsFavorite).ToList();
         else if (FilterShazimed.IsChecked == true) tracks = tracks.Where(t => t.DetectionCount > 0).ToList();
-        else if (FilterLiked.IsChecked == true) tracks = tracks.Where(t => t.Source == Core.Catalog.CatalogSearchService.SourceName).ToList();
+        else if (FilterLiked.IsChecked == true) tracks = tracks.Where(t => t.DetectionCount == 0).ToList(); // added by hand: the other half of "Shazimed"
         // Apps the songs were heard in: fill the filter, and keep only that app's songs when one is picked.
         var detections = await _library.GetHistoryAsync(20000);
         if (version != _loadVersion) return;

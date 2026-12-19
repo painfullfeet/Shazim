@@ -122,7 +122,7 @@
                                     <Trigger Property="IsChecked" Value="True">
                                         <Setter TargetName="Disc" Property="Fill" Value="{DynamicResource SignalBrush}"/>
                                         <Setter TargetName="Disc" Property="Stroke" Value="{DynamicResource SignalBrush}"/>
-                                        <Setter TargetName="Glyph" Property="Foreground" Value="White"/>
+                                        <Setter TargetName="Glyph" Property="Foreground" Value="{DynamicResource OnSignalBrush}"/>
                                     </Trigger>
                                     <Trigger Property="IsMouseOver" Value="True">
                                         <Setter TargetName="Disc" Property="Opacity" Value="0.85"/>
