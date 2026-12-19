@@ -410,6 +410,7 @@ public partial class App : Application
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
                 services.AddSingleton<Core.Catalog.DeezerCatalogService>();
                 services.AddSingleton<Core.Catalog.NewReleasesService>();
+                services.AddSingleton<Core.Catalog.ChartsService>();
                 services.AddSingleton<Core.Services.MusicBrainzService>();
                 services.AddSingleton<Core.Radio.RadioService>();
                 services.AddSingleton<SuggestionService>();

@@ -56,10 +56,13 @@
 
         <!-- Empty search: "For you" or "New releases" -->
         <StackPanel x:Name="DiscoverBar" Grid.Row="3" Margin="0,4,0,10">
-            <Border Background="{DynamicResource NightBrush}" CornerRadius="8" Padding="3" Height="40" HorizontalAlignment="Left" Margin="0,0,0,12">
+            <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
+            <Border Background="{DynamicResource NightBrush}" CornerRadius="8" Padding="3" Height="40" HorizontalAlignment="Left">
                 <StackPanel Orientation="Horizontal">
                     <RadioButton x:Name="TabForYou" Style="{StaticResource SegmentItem}" Content="{infra:T search.for_you}" GroupName="discover"
                                  IsChecked="True" Checked="Tab_Checked"/>
+                    <RadioButton x:Name="TabTop" Style="{StaticResource SegmentItem}" Content="{infra:T charts.tab}" GroupName="discover"
+                                 Checked="Tab_Checked" ToolTip="{infra:T charts.tab_tip}"/>
                     <RadioButton x:Name="TabReleases" Style="{StaticResource SegmentItem}" GroupName="discover" Checked="Tab_Checked"
                                  ToolTip="{infra:T releases.tab_tip}">
                         <StackPanel Orientation="Horizontal">
@@ -72,6 +75,9 @@
                     </RadioButton>
                 </StackPanel>
             </Border>
+            <ComboBox x:Name="ChartCountryCombo" Width="210" Height="40" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
+                      SelectionChanged="ChartCountry_Changed" AutomationProperties.Name="{infra:T charts.country}" ToolTip="{infra:T charts.country}"/>
+            </StackPanel>
             <StackPanel x:Name="SuggestHeader" Visibility="Collapsed">
                 <TextBlock x:Name="SuggestTitle" Text="{infra:T search.for_you}" Style="{StaticResource SectionTitle}"/>
                 <TextBlock x:Name="SuggestBasedOn" Style="{StaticResource MutedText}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="None"/>

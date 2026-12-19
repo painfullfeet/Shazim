@@ -45,6 +45,7 @@ et pourquoi :*
 | NetEase Music and LRCLIB search / Recherche NetEase et LRCLIB | Search by lyrics / Recherche par paroles | The words you type / Les mots tapés |
 | Discord app on this PC (local pipe) / Application Discord de ce PC (canal local) | "Show the song on Discord", off by default / « Afficher le morceau sur Discord », désactivé par défaut | Title, artist, album, artwork link / Titre, artiste, album, lien de la pochette |
 | Apple iTunes Search | The Search page / Page Rechercher | The words you type / Les mots tapés |
+| Apple chart feeds (`rss.marketingtools.apple.com`) | The Top tab of the Search page / Onglet Top de la page Rechercher | The country you pick / Le pays choisi |
 | Deezer, MusicBrainz | Track details / Fiche du morceau | Artist and title / Artiste et titre |
 | Deezer | Artist page / Page artiste | The artist name, then Deezer ids / Le nom de l'artiste, puis des identifiants Deezer |
 | Deezer | New releases, once a day (can be turned off) / Nouveautés, une fois par jour (désactivable) | The names of your 25 most Shazamed artists / Les noms de vos 25 artistes les plus shazimés |

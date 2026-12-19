@@ -81,6 +81,8 @@ public class PlayerSettings
     public bool Shuffle { get; set; }
     /// <summary>"off", "all" or "one".</summary>
     public string Repeat { get; set; } = "off";
+    /// <summary>Country of the Top tab in the Search page (two letters), "" = the user's country.</summary>
+    public string ChartCountry { get; set; } = "";
     /// <summary>Last searches typed in the Search page, newest first.</summary>
     public List<string> RecentSearches { get; set; } = new();
 
