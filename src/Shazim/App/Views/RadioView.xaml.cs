@@ -92,9 +92,11 @@ public partial class RadioView : UserControl, IRefreshable
         UpdateAutoTip();
         if (_loaded) return;
         _loaded = true;
-        if (GlobeViewButton.IsChecked == true) await LoadGlobeAsync();
+        // The globe's first download can take a while: the list loads at the same time.
+        var globe = GlobeViewButton.IsChecked == true ? LoadGlobeAsync() : Task.CompletedTask;
         if (_radios.Favorites().Count > 0) _filters["favorites"].IsChecked = true;
         else await LoadAsync();
+        await globe;
     }
 
     private RadioSettings Prefs => _settings.GetSettings().Radio;
@@ -257,7 +259,10 @@ public partial class RadioView : UserControl, IRefreshable
         ShowGlobeStatus(Loc.T("radio.globe_loading"), Loc.T("radio.globe_loading_text"));
         try
         {
-            var progress = new Progress<int>(n => GlobeStatusText.Text = Loc.F("radio.globe_loading_count", n.ToString("N0", Loc.Instance.Culture)));
+            var progress = new Progress<int>(n =>
+            {
+                if (_globeLoading) GlobeStatusText.Text = Loc.F("radio.globe_loading_count", n.ToString("N0", Loc.Instance.Culture));
+            });
             var stations = await _radios.GlobeAsync(progress);
             _places = await Task.Run(() => RadioPlace.Group(stations));
             _placeOf = _places.SelectMany(p => p.Stations.Select(s => (s.Id, p))).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().p);
@@ -269,8 +274,10 @@ public partial class RadioView : UserControl, IRefreshable
             Globe.JumpTo(home?.Lat ?? 30, home?.Lon ?? 10, home != null ? 2.2 : 1);
             Sync();
         }
-        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        catch (Exception)
         {
+            // Called from an async void handler: whatever goes wrong (network, odd data), show
+            // the offline message rather than bring the app down.
             ShowGlobeStatus(Loc.T("search.offline_title"), Loc.T("radio.offline"));
         }
         finally { _globeLoading = false; }

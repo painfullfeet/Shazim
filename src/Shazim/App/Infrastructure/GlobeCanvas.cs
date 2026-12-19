@@ -29,6 +29,11 @@ public sealed class GlobeCanvas : FrameworkElement
     private (double Lat, double Lon, double Zoom) _flyFrom, _flyTo;
     private DateTime _flyStart;
     private bool _flying;
+    // The globe itself (sea, land, dots) is kept as a drawing and only rebuilt when it moves,
+    // zooms, resizes, gets new places or a new theme; hover, selection and the playing ring
+    // are drawn over it, so moving the mouse costs almost nothing.
+    private DrawingGroup? _base;
+    private (double Lat, double Lon, double Zoom, double W, double H, bool Fast) _baseKey;
 
     public GlobeCanvas()
     {
@@ -37,11 +42,18 @@ public sealed class GlobeCanvas : FrameworkElement
         ClipToBounds = true;
         Cursor = Cursors.Hand;
         // The theme event is static: listen only while shown, so a closed page can be collected.
-        Loaded += (_, _) => { ThemeService.Changed -= OnThemeChanged; ThemeService.Changed += OnThemeChanged; };
+        Loaded += (_, _) => { ThemeService.Changed -= OnThemeChanged; ThemeService.Changed += OnThemeChanged; Rebuild(); };
         Unloaded += (_, _) => { ThemeService.Changed -= OnThemeChanged; StopFlying(); };
     }
 
-    private void OnThemeChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(InvalidateVisual);
+    private void OnThemeChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(Rebuild);
+
+    /// <summary>Forgets the cached globe (theme or places changed) and redraws.</summary>
+    private void Rebuild()
+    {
+        _base = null;
+        InvalidateVisual();
+    }
 
     /// <summary>Raised when a place is clicked (or chosen with Enter on the hovered one).</summary>
     public event EventHandler<RadioPlace>? PlaceClicked;
@@ -56,7 +68,7 @@ public sealed class GlobeCanvas : FrameworkElement
             _places = value;
             _placeVectors = value.Select(p => GlobeView.Vector(p.Lat, p.Lon)).ToArray();
             _hover = null;
-            InvalidateVisual();
+            Rebuild();
         }
     }
 
@@ -106,6 +118,7 @@ public sealed class GlobeCanvas : FrameworkElement
         if (!_flying) return;
         _flying = false;
         CompositionTarget.Rendering -= OnFlyFrame;
+        InvalidateVisual(); // final frame with the borders
     }
 
     private double Radius => Math.Max(10, Math.Min(ActualWidth, ActualHeight) / 2 * 0.9) * _zoom;
@@ -151,9 +164,11 @@ public sealed class GlobeCanvas : FrameworkElement
         base.OnMouseLeftButtonUp(e);
         var wasClick = _pressAt != null && !_dragged;
         _pressAt = null;
+        var wasDrag = _dragged;
         _dragged = false;
         Cursor = Cursors.Hand;
         ReleaseMouseCapture();
+        if (wasDrag) InvalidateVisual(); // redraw with the borders
         if (wasClick && Pick(e.GetPosition(this)) is { } place) Choose(place);
         e.Handled = true;
     }
@@ -248,50 +263,75 @@ public sealed class GlobeCanvas : FrameworkElement
         dc.DrawRectangle(Brushes.Transparent, null, new Rect(RenderSize)); // the whole area takes the mouse
         if (ActualWidth < 20 || ActualHeight < 20) return;
 
+        // While dragging or flying, borders are left out: they are the costliest part to draw.
+        var fast = _dragged || _flying;
+        var key = (_view.Lat, _view.Lon, _zoom, ActualWidth, ActualHeight, fast);
+        if (_base == null || key != _baseKey)
+        {
+            _base = BuildBase(fast);
+            _baseKey = key;
+        }
+        dc.DrawDrawing(_base);
+
+        var paper = ColorOf(Res("PaperBrush", Brushes.White));
+        var night = ColorOf(Res("NightBrush", Brushes.Black));
+        var paperBrush = new SolidColorBrush(paper);
+        paperBrush.Freeze();
+        DrawRing(dc, _selected, new Pen(paperBrush, 2), 5);
+        DrawRing(dc, _current, new Pen(Res("SignalBrush", Brushes.HotPink), 2.5), 8);
+        if (_hover != null) DrawLabel(dc, _hover, paperBrush, night);
+    }
+
+    private DrawingGroup BuildBase(bool fast)
+    {
         var paper = ColorOf(Res("PaperBrush", Brushes.White));
         var line = ColorOf(Res("LineBrush", Brushes.DimGray));
         var dusk = ColorOf(Res("DuskBrush", Brushes.DimGray));
         var night = ColorOf(Res("NightBrush", Brushes.Black));
         var wave = Res("WaveBrush", Brushes.DeepSkyBlue);
-        var signal = Res("SignalBrush", Brushes.HotPink);
         var c = Center;
         var r = Radius;
-
-        // Sea: a soft radial gradient, lit from the top left.
-        var sea = new RadialGradientBrush(Lerp(dusk, paper, 0.06), night) { GradientOrigin = new Point(0.35, 0.3), Center = new Point(0.45, 0.4), RadiusX = 0.75, RadiusY = 0.75 };
-        sea.Freeze();
-        dc.DrawEllipse(sea, new Pen(new SolidColorBrush(Color.FromArgb(70, line.R, line.G, line.B)), 1), c, r, r);
-
-        // Land: every country filled, borders drawn in the sea colour.
-        var land = new SolidColorBrush(Lerp(line, paper, 0.12));
-        land.Freeze();
-        var border = new Pen(new SolidColorBrush(Color.FromArgb(150, night.R, night.G, night.B)), Math.Clamp(0.35 * Math.Sqrt(_zoom), 0.35, 1.2));
-        border.Freeze();
-        dc.PushClip(new EllipseGeometry(c, r, r));
-        dc.DrawGeometry(land, border, BuildLand(c, r));
-
-        // Places: one geometry per colour.
-        var dots = new StreamGeometry();
-        using (var g = dots.Open())
+        var group = new DrawingGroup();
+        using (var dc = group.Open())
         {
-            for (int i = 0; i < _places.Count; i++)
-            {
-                var (a, b, z) = _placeVectors[i];
-                if (!_view.Project(a, b, z, out var x, out var y)) continue;
-                var p = new Point(c.X + x * r, c.Y - y * r);
-                if (p.X < -10 || p.Y < -10 || p.X > ActualWidth + 10 || p.Y > ActualHeight + 10) continue;
-                AddDot(g, p, DotRadius(_places[i]));
-            }
-        }
-        dots.Freeze();
-        dc.DrawGeometry(wave, null, dots);
-        dc.Pop();
+            // Sea: a soft radial gradient, lit from the top left.
+            var sea = new RadialGradientBrush(Lerp(dusk, paper, 0.06), night) { GradientOrigin = new Point(0.35, 0.3), Center = new Point(0.45, 0.4), RadiusX = 0.75, RadiusY = 0.75 };
+            sea.Freeze();
+            var rim = new Pen(new SolidColorBrush(Color.FromArgb(70, line.R, line.G, line.B)), 1);
+            rim.Freeze();
+            dc.DrawEllipse(sea, rim, c, r, r);
 
-        var paperBrush = new SolidColorBrush(paper);
-        paperBrush.Freeze();
-        DrawRing(dc, _selected, new Pen(paperBrush, 2), 5);
-        DrawRing(dc, _current, new Pen(signal, 2.5), 8);
-        if (_hover != null) DrawLabel(dc, _hover, paperBrush, night);
+            // Land: every country filled, borders drawn in the sea colour.
+            var land = new SolidColorBrush(Lerp(line, paper, 0.12));
+            land.Freeze();
+            Pen? border = null;
+            if (!fast)
+            {
+                border = new Pen(new SolidColorBrush(Color.FromArgb(150, night.R, night.G, night.B)), Math.Clamp(0.35 * Math.Sqrt(_zoom), 0.35, 1.2));
+                border.Freeze();
+            }
+            dc.PushClip(new EllipseGeometry(c, r, r));
+            dc.DrawGeometry(land, border, BuildLand(c, r));
+
+            // Places: one geometry; Nonzero so overlapping dots stay solid.
+            var dots = new StreamGeometry { FillRule = FillRule.Nonzero };
+            using (var g = dots.Open())
+            {
+                for (int i = 0; i < _places.Count; i++)
+                {
+                    var (a, b, z) = _placeVectors[i];
+                    if (!_view.Project(a, b, z, out var x, out var y)) continue;
+                    var p = new Point(c.X + x * r, c.Y - y * r);
+                    if (p.X < -10 || p.Y < -10 || p.X > ActualWidth + 10 || p.Y > ActualHeight + 10) continue;
+                    AddDot(g, p, DotRadius(_places[i]));
+                }
+            }
+            dots.Freeze();
+            dc.DrawGeometry(wave, null, dots);
+            dc.Pop();
+        }
+        group.Freeze();
+        return group;
     }
 
     /// <summary>
@@ -326,7 +366,7 @@ public sealed class GlobeCanvas : FrameworkElement
                 }
                 if (!anyFront || pts.Count < 3) continue;
                 g.BeginFigure(pts[0], isFilled: true, isClosed: true);
-                g.PolyLineTo(pts.Skip(1).ToList(), isStroked: true, isSmoothJoin: false);
+                g.PolyLineTo(pts, isStroked: true, isSmoothJoin: false); // the first point again: a zero-length segment
             }
         }
         geo.Freeze();

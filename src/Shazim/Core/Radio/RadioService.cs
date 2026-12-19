@@ -143,11 +143,12 @@ public sealed class RadioService
         try
         {
             if (_globe != null) return _globe;
-            var cached = ReadGlobeCache(out var age);
+            // The cache is big (tens of thousands of stations): read it off the UI thread.
+            var (cached, age) = await Task.Run(ReadGlobeCache, ct).ConfigureAwait(false);
             if (cached != null && age < GlobeCacheAge) return _globe = cached;
+            var all = new List<RadioStation>();
             try
             {
-                var all = new List<RadioStation>();
                 for (int page = 0; page < GlobeMaxPages; page++)
                 {
                     var json = await GetAsync("json/stations/search?has_geo_info=true&hidebroken=true&order=clickcount&reverse=true" +
@@ -161,25 +162,27 @@ public sealed class RadioService
                 WriteGlobeCache(list);
                 return _globe = list;
             }
-            catch (Exception ex) when (cached != null && ex is HttpRequestException or JsonException)
+            catch (Exception ex) when (ex is HttpRequestException or JsonException && (cached != null || all.Count > 0))
             {
-                return _globe = cached;
+                // Service down: an older cache, else the pages already received (not saved, so
+                // the next session tries again).
+                if (cached != null) return _globe = cached;
+                return Playable(all.Where(s => s.HasPosition), perCountry: true);
             }
         }
         finally { _globeGate.Release(); }
     }
 
-    private List<RadioStation>? ReadGlobeCache(out TimeSpan age)
+    private (List<RadioStation>? List, TimeSpan Age) ReadGlobeCache()
     {
-        age = TimeSpan.MaxValue;
         try
         {
-            if (!File.Exists(_globeFile)) return null;
-            age = DateTime.UtcNow - File.GetLastWriteTimeUtc(_globeFile);
+            if (!File.Exists(_globeFile)) return (null, TimeSpan.MaxValue);
+            var age = DateTime.UtcNow - File.GetLastWriteTimeUtc(_globeFile);
             var list = JsonSerializer.Deserialize<List<RadioStation>>(File.ReadAllText(_globeFile));
-            return list is { Count: > 0 } ? list : null;
+            return (list is { Count: > 0 } ? list : null, age);
         }
-        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return null; }
+        catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException) { return (null, TimeSpan.MaxValue); }
     }
 
     private void WriteGlobeCache(List<RadioStation> list)
@@ -210,7 +213,7 @@ public sealed class RadioService
                     !u.AbsolutePath.EndsWith(".m3u8", StringComparison.OrdinalIgnoreCase) &&
                     !u.AbsolutePath.EndsWith(".pls", StringComparison.OrdinalIgnoreCase) &&
                     s.Codec.ToUpperInvariant() is "MP3" or "AAC" or "AAC+")
-        .GroupBy(s => perCountry ? s.CountryCode.ToUpperInvariant() + "|" + s.Name.Trim().ToLowerInvariant() : s.Name.Trim().ToLowerInvariant())
+        .GroupBy(s => perCountry ? (s.CountryCode ?? "").ToUpperInvariant() + "|" + (s.Name ?? "").Trim().ToLowerInvariant() : (s.Name ?? "").Trim().ToLowerInvariant())
         .Select(g => g.OrderByDescending(s => s.Bitrate).First())
         .ToList();
 
