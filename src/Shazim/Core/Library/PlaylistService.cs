@@ -10,6 +10,8 @@ public sealed class Playlist
     public string Name { get; set; } = "";
     public DateTime CreatedUtc { get; set; } = DateTime.UtcNow;
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
+    /// <summary>Shown at the top of the list, whatever its last change.</summary>
+    public bool Pinned { get; set; }
     /// <summary>Full copies of the tracks, so search results and Shazams alike can be added.</summary>
     public List<Track> Tracks { get; set; } = new();
 
@@ -33,13 +35,13 @@ public sealed class PlaylistService
     public static string KeyOf(Track t) =>
         (Services.TrackExtrasService.MainArtist(t.Artist) + "\u0001" + Services.TrackExtrasService.CleanTitle(t.Title)).ToLowerInvariant();
 
-    /// <summary>All playlists, most recently changed first (copies: safe to read anywhere).</summary>
+    /// <summary>All playlists: pinned ones first, then most recently changed first (copies: safe to read anywhere).</summary>
     public IReadOnlyList<Playlist> All()
     {
         lock (_lock)
         {
             Load();
-            return _all!.OrderByDescending(p => p.UpdatedUtc).Select(Copy).ToList();
+            return _all!.OrderByDescending(p => p.Pinned).ThenByDescending(p => p.UpdatedUtc).Select(Copy).ToList();
         }
     }
 
@@ -54,6 +56,8 @@ public sealed class PlaylistService
     }
 
     public void Rename(string id, string name) => Mutate(all => { if (Find(all, id) is { } p) { p.Name = CleanName(name); p.UpdatedUtc = DateTime.UtcNow; } });
+    /// <summary>Pins or unpins a playlist (does not count as a change of its content).</summary>
+    public void SetPinned(string id, bool pinned) => Mutate(all => { if (Find(all, id) is { } p) p.Pinned = pinned; });
     public void Delete(string id) => Mutate(all => all.RemoveAll(p => p.Id == id));
 
     /// <summary>Adds a track at the end; false when it is already in the playlist.</summary>
@@ -98,7 +102,7 @@ public sealed class PlaylistService
 
     private static Playlist Copy(Playlist p) => new()
     {
-        Id = p.Id, Name = p.Name, CreatedUtc = p.CreatedUtc, UpdatedUtc = p.UpdatedUtc, Tracks = p.Tracks.ToList(),
+        Id = p.Id, Name = p.Name, CreatedUtc = p.CreatedUtc, UpdatedUtc = p.UpdatedUtc, Pinned = p.Pinned, Tracks = p.Tracks.ToList(),
     };
 
     private void Mutate(Action<List<Playlist>> change)

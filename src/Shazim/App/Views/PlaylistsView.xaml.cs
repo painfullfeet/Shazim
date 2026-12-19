@@ -24,7 +24,7 @@ public partial class PlaylistsView : UserControl, IRefreshable
     private string? _selectedId;
     private List<Row> _rows = new();
 
-    private sealed record Entry(string Id, string Name, string CountText, string ArtUrl);
+    private sealed record Entry(string Id, string Name, string CountText, string ArtUrl, bool Pinned);
 
     /// <summary>A track row: its place in the playlist and the shared row model.</summary>
     private sealed record Row(int Index, TrackItem Item) { public string Number => (Index + 1).ToString(); }
@@ -59,7 +59,7 @@ public partial class PlaylistsView : UserControl, IRefreshable
         EmptyAll.Visibility = all.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
         Body.Visibility = all.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
         var entries = all.Select(p => new Entry(p.Id, p.Name, Loc.F(p.Tracks.Count == 1 ? "playlist.count_one" : "playlist.count", p.Tracks.Count),
-            p.Tracks.FirstOrDefault()?.AlbumArtUrl ?? "")).ToList();
+            p.Tracks.FirstOrDefault()?.AlbumArtUrl ?? "", p.Pinned)).ToList();
         PlaylistList.SelectionChanged -= Playlist_Selected;
         PlaylistList.ItemsSource = entries;
         if (all.Count == 0) { _selectedId = null; PlaylistList.SelectionChanged += Playlist_Selected; return; }
@@ -74,6 +74,9 @@ public partial class PlaylistsView : UserControl, IRefreshable
         _selectedId = id;
         if (_playlists.Get(id) is not { } p) return;
         NameText.Text = p.Name;
+        PinButton.Tag = TryFindResource(p.Pinned ? "IconPushPinFill" : "IconPushPin");
+        PinButton.ToolTip = Loc.T(p.Pinned ? "pins.unpin_playlist" : "pins.pin_playlist");
+        System.Windows.Automation.AutomationProperties.SetName(PinButton, (string)PinButton.ToolTip);
         var minutes = (int)Math.Round(p.TotalSeconds / 60);
         InfoText.Text = Loc.F(p.Tracks.Count == 1 ? "playlist.count_one" : "playlist.count", p.Tracks.Count) +
                         (minutes > 0 ? " · " + Loc.F("playlist.minutes", minutes) : "");
@@ -182,6 +185,12 @@ public partial class PlaylistsView : UserControl, IRefreshable
             YouTubeText.Text = Loc.T("youtube_list.button");
             YouTubeButton.IsEnabled = _playlists.Get(_selectedId ?? "")?.Tracks.Count > 0;
         }
+    }
+
+    private void Pin_Click(object sender, RoutedEventArgs e)
+    {
+        if (_selectedId is not { } id || _playlists.Get(id) is not { } p) return;
+        _playlists.SetPinned(id, !p.Pinned);
     }
 
     private void Rename_Click(object sender, RoutedEventArgs e)

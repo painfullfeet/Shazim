@@ -18,6 +18,7 @@ public partial class LibraryView : UserControl, IRefreshable
 {
     private readonly LibraryService _library;
     private readonly PlayerService _player;
+    private readonly Core.Library.PinService _pins;
     private readonly DispatcherTimer _searchDebounce;
     private List<TrackItem> _items = new();
     private bool _dirty = true;
@@ -27,6 +28,7 @@ public partial class LibraryView : UserControl, IRefreshable
     {
         _library = services.GetRequiredService<LibraryService>();
         _player = services.GetRequiredService<PlayerService>();
+        _pins = services.GetRequiredService<Core.Library.PinService>();
         InitializeComponent();
 
         _searchDebounce = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(180) };
@@ -66,7 +68,10 @@ public partial class LibraryView : UserControl, IRefreshable
         }
         if (version != _loadVersion) return; // a newer load started meanwhile
 
-        _items = tracks.Select(t => new TrackItem(t)).ToList();
+        // Pinned songs stay on top (newest pin first), whatever the sort.
+        var pinned = _pins.Pinned();
+        tracks = Core.Library.PinService.PinnedFirst(tracks, t => t.Id, pinned);
+        _items = tracks.Select(t => new TrackItem(t) { IsPinned = pinned.Contains(t.Id) }).ToList();
         foreach (var i in _items) i.SyncWith(_player);
         PlayAllPanel.Visibility = _items.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         TrackList.ItemsSource = _items;
@@ -239,6 +244,14 @@ public partial class LibraryView : UserControl, IRefreshable
         var file = await App.Current.Services.GetRequiredService<Services.MusicDownloadService>().SaveAsync(item.Track);
         PlaylistMenu.Flash(b, file != null ? Loc.T("detail.downloaded") : Loc.T("detail.download_failed"));
         item.RefreshBadges();
+    }
+
+    private async void Pin_Click(object sender, RoutedEventArgs e)
+    {
+        e.Handled = true;
+        if ((sender as FrameworkElement)?.DataContext is not TrackItem item) return;
+        item.IsPinned = _pins.Toggle(item.Track.Id);
+        await LoadAsync();
     }
 
     private async void Favorite_Click(object sender, RoutedEventArgs e)
