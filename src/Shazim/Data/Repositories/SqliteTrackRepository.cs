@@ -312,6 +312,21 @@ public class SqliteTrackRepository : ITrackRepository
         await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
     }
 
+    public async Task BackupToAsync(string path)
+    {
+        // VACUUM INTO writes a clean, consistent copy (WAL included) while the app keeps using the library.
+        var temp = path + ".tmp";
+        if (File.Exists(temp)) File.Delete(temp);
+        await using (var conn = await OpenAsync().ConfigureAwait(false))
+        await using (var cmd = conn.CreateCommand())
+        {
+            cmd.CommandText = "VACUUM INTO @path";
+            cmd.Parameters.AddWithValue("@path", temp);
+            await cmd.ExecuteNonQueryAsync().ConfigureAwait(false);
+        }
+        File.Move(temp, path, overwrite: true);
+    }
+
     // ===== Helpers =====
 
     private async Task<int> ScalarIntAsync(string sql)

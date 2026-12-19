@@ -254,6 +254,36 @@ public partial class LibraryView : UserControl, IRefreshable
         }
     }
 
+    /// <summary>
+    /// Merges a library into this one: a full JSON export (from another PC) or one of the automatic
+    /// backups (backups\shazim-*.db). Nothing already here is replaced or deleted.
+    /// </summary>
+    private async void Import_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new OpenFileDialog
+        {
+            Title = Loc.T("lib.import_title"),
+            Filter = Loc.T("lib.import_filter"),
+            InitialDirectory = LibraryBackups.Folder
+        };
+        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
+
+        ImportButton.IsEnabled = false;
+        try
+        {
+            var archive = await LibraryBackups.ReadAsync(dialog.FileName);
+            var result = await _library.ImportAsync(archive);
+            // A message box: the count line is refreshed by the library change right after.
+            MessageBox.Show(Window.GetWindow(this)!, Loc.F("lib.imported", result.TracksAdded, result.DetectionsAdded, result.FavoritesAdded),
+                Loc.T("lib.import_title"), MessageBoxButton.OK, MessageBoxImage.Information);
+        }
+        catch (Exception ex)
+        {
+            MessageBox.Show(Window.GetWindow(this)!, Loc.F("lib.import_failed", ex.Message), Loc.T("lib.import_title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+        finally { ImportButton.IsEnabled = true; }
+    }
+
     private void EmptyAction_Click(object sender, RoutedEventArgs e) =>
         (Window.GetWindow(this) as MainWindow)?.Navigate("home");
 }

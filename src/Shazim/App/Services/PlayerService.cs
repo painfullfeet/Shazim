@@ -280,7 +280,9 @@ public sealed class PlayerService : ObservableObject
         else StartTrack(_current);
     }
 
-    public async void Next(bool auto = false)
+    public void Next(bool auto = false) => Guard(NextAsync(auto), nameof(Next));
+
+    private async Task NextAsync(bool auto)
     {
         var p = _settings.GetSettings().Player;
         if (!auto && p.FadeOnSkip && _mode == PlayerMode.Local && _isPlaying && PeekNext() is { } n && EngineSourceFor(n) is { } src)
@@ -498,7 +500,9 @@ public sealed class PlayerService : ObservableObject
     }
 
     /// <summary>"Not the right video?": plays another candidate and remembers the choice.</summary>
-    public async void ChooseVideo(VideoCandidate video)
+    public void ChooseVideo(VideoCandidate video) => Guard(ChooseVideoAsync(video), nameof(ChooseVideo));
+
+    private async Task ChooseVideoAsync(VideoCandidate video)
     {
         if (_current == null || _lookup == null) return;
         _videos.Choose(_current, video.Id);
@@ -517,9 +521,45 @@ public sealed class PlayerService : ObservableObject
         OnPropertyChanged(nameof(CurrentVideoId));
     }
 
+    // ===== Errors =====
+
+    /// <summary>
+    /// Runs a fire-and-forget playback step (a button, the end of a song, a Windows media key) and catches what
+    /// it throws: a database, network or audio error then stops the player cleanly, with a short notice, instead
+    /// of a message box and a player stuck on "loading".
+    /// </summary>
+    private async void Guard(Task work, string step, bool quiet = false)
+    {
+        // Each step raises _generation before its first await: this is the attempt the step belongs to.
+        int attempt = _generation;
+        try { await work; }
+        catch (Exception ex)
+        {
+            Log.LogError(ex, "Player step failed: {Step}", step);
+            // A late failure of an older attempt must not stop the song that started since.
+            if (quiet || attempt != _generation) return;
+            RecoverFromError();
+        }
+    }
+
+    /// <summary>Back to a calm, paused state; the current song stays shown so Play can try again.</summary>
+    internal void RecoverFromError()
+    {
+        ++_generation; // anything still running for the failed attempt gives up
+        _transitioning = false;
+        try { StopOutputs(); }
+        catch (Exception ex) { Log.LogError(ex, "Player outputs did not stop"); }
+        Mode = PlayerMode.None; // Play then starts the song again instead of resuming the previous source
+        IsLoading = false;
+        IsPlaying = false;
+        Notice = Loc.T("player.error");
+    }
+
     // ===== Playback =====
 
-    private async void StartTrack(Track? track)
+    private void StartTrack(Track? track) => Guard(StartTrackAsync(track), nameof(StartTrack));
+
+    private async Task StartTrackAsync(Track? track)
     {
         int generation = ++_generation;
         StopOutputs();
@@ -772,7 +812,9 @@ public sealed class PlayerService : ObservableObject
     public Core.Radio.RadioStation? CurrentStation => IsRadio ? _radio : null;
 
     /// <summary>Plays a live station in the audio engine (EQ, output device). No queue: next/previous do nothing.</summary>
-    public async void PlayRadio(Core.Radio.RadioStation station)
+    public void PlayRadio(Core.Radio.RadioStation station) => Guard(PlayRadioAsync(station), nameof(PlayRadio));
+
+    private async Task PlayRadioAsync(Core.Radio.RadioStation station)
     {
         int generation = ++_generation;
         StopOutputs();
@@ -887,7 +929,9 @@ public sealed class PlayerService : ObservableObject
     }
 
     /// <summary>Real crossfade in the engine: both songs are mixed while one fades out and the other in.</summary>
-    private async void TransitionEngine(Track next, EngineSource src, double seconds)
+    private void TransitionEngine(Track next, EngineSource src, double seconds) => Guard(TransitionEngineAsync(next, src, seconds), nameof(TransitionEngine));
+
+    private async Task TransitionEngineAsync(Track next, EngineSource src, double seconds)
     {
         if (_queue.Next(auto: false) is not { } t || t.Id != next.Id) { StartTrack(_queue.Current); return; }
         int generation = ++_generation;
@@ -970,7 +1014,9 @@ public sealed class PlayerService : ObservableObject
         }
     }
 
-    private async void RefreshFavorite()
+    private void RefreshFavorite() => Guard(RefreshFavoriteAsync(), nameof(RefreshFavorite), quiet: true);
+
+    private async Task RefreshFavoriteAsync()
     {
         if (_current is not { } t) return;
         var saved = await _library.FindSameAsync(t);

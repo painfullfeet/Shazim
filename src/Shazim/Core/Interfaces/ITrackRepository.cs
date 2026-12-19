@@ -29,4 +29,7 @@ public interface ITrackRepository
 
     Task<bool> IsFavoriteAsync(string trackId);
     Task SetFavoriteAsync(string trackId, bool favorite);
+
+    /// <summary>Writes a consistent copy of the whole library to <paramref name="path"/> (replaced if present).</summary>
+    Task BackupToAsync(string path);
 }
