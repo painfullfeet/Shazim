@@ -635,6 +635,8 @@
   "settings.source_deezer_tip": "Compte Deezer gratuit, connexion une fois",
   "settings.source_hint": "Utilisée quand le morceau n'est pas sur votre PC.",
   "settings.lyrics_title": "Paroles",
+  "settings.search": "Rechercher un réglage",
+  "settings.search_none": "Aucun réglage ne correspond. Essayez un autre mot.",
   "settings.source_title": "Sources et son",
   "settings.source_youtube_tip": "Aucun compte, avec le clip",
   "settings.speed": "Contrôle de la vitesse",

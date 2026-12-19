@@ -635,6 +635,8 @@
   "settings.source_deezer_tip": "Kostenloses Deezer-Konto, einmal anmelden",
   "settings.source_hint": "Wird genutzt, wenn der Titel nicht auf deinem PC ist.",
   "settings.lyrics_title": "Songtexte",
+  "settings.search": "Einstellung suchen",
+  "settings.search_none": "Keine Einstellung passt. Versuche ein anderes Wort.",
   "settings.source_title": "Quellen und Klang",
   "settings.source_youtube_tip": "Kein Konto, mit Video",
   "settings.speed": "Tempo-Steuerung",
