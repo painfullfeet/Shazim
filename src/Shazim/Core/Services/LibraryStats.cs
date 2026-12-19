@@ -19,6 +19,9 @@ public sealed class LibraryStats
     public IReadOnlyList<NamedCount> TopArtists { get; init; } = Array.Empty<NamedCount>();
     public IReadOnlyList<NamedCount> TopGenres { get; init; } = Array.Empty<NamedCount>();
 
+    /// <summary>Apps the songs were heard in (Discord, Chrome…), most used first.</summary>
+    public IReadOnlyList<NamedCount> TopApps { get; init; } = Array.Empty<NamedCount>();
+
     public TrackCount? MostShazimed { get; init; }
 
     /// <summary>Track heard most often this calendar month.</summary>
@@ -74,6 +77,7 @@ public sealed class LibraryStats
             // An artist counts once per detection: the artists heard the most.
             TopArtists = Top(detections.Select(d => TrackOf(d).Artist), 5),
             TopGenres = Top(detections.Select(d => TrackOf(d).Genre), 5),
+            TopApps = SourceApps.Count(detections).Take(8).Select(x => new NamedCount(x.App, x.Count)).ToList(),
             MostShazimed = MostOf(detections),
             TrackOfTheMonth = MostOf(month),
             FirstEver = detections.OrderBy(d => d.DetectedAt).FirstOrDefault() is { } first
@@ -104,4 +108,33 @@ public static class SourceKinds
                || name.Contains("mikro", StringComparison.OrdinalIgnoreCase) || name.Contains("micrófono", StringComparison.OrdinalIgnoreCase)
             ? Mic : Pc;
     }
+}
+
+/// <summary>The application a song was heard in (Discord, Google Chrome…), to sort Shazams by app.</summary>
+public static class SourceApps
+{
+    /// <summary>Separator of "App · Device", the history label since 2.x.</summary>
+    private const string Separator = " · ";
+
+    /// <summary>The app of a detection: stored, or read from its "App · Device" label (older detections); "" when unknown.</summary>
+    public static string Of(Detection d)
+    {
+        if (!string.IsNullOrWhiteSpace(d.SourceApp)) return d.SourceApp.Trim();
+        if (SourceKinds.Of(d) == SourceKinds.Mic) return "";
+        var label = d.AudioDevice ?? "";
+        int i = label.IndexOf(Separator, StringComparison.Ordinal);
+        return i > 0 ? label[..i].Trim() : "";
+    }
+
+    /// <summary>Apps with their number of Shazams, most used first (unknown left out).</summary>
+    public static List<(string App, int Count)> Count(IEnumerable<Detection> detections) =>
+        detections.Select(Of).Where(a => a.Length > 0)
+            .GroupBy(a => a, StringComparer.OrdinalIgnoreCase)
+            .Select(g => (App: g.First(), Count: g.Count()))
+            .OrderByDescending(x => x.Count).ThenBy(x => x.App, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+
+    /// <summary>Ids of the tracks heard at least once in <paramref name="app"/>.</summary>
+    public static HashSet<string> TracksIn(IEnumerable<Detection> detections, string app) =>
+        detections.Where(d => string.Equals(Of(d), app, StringComparison.OrdinalIgnoreCase)).Select(d => d.TrackId).ToHashSet();
 }

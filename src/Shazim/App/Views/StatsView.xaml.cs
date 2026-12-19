@@ -114,6 +114,8 @@ public partial class StatsView : UserControl, IRefreshable
             Highlights.Children.Add(Highlight(Loc.T("stats.first_ever"), firstTrack, Formats.Full(first.DetectedAt)));
 
         ArtistList.ItemsSource = Rank(s.TopArtists);
+        AppList.ItemsSource = Rank(s.TopApps);
+        AppsSection.Visibility = s.TopApps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         GenreList.ItemsSource = s.TopGenres.Count > 0 ? Rank(s.TopGenres) : new[] { Row(0, Loc.T("stats.no_genre"), 0, 1, "") };
 
         int total = Math.Max(1, s.PlayCount);

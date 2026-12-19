@@ -163,6 +163,14 @@
                     </StackPanel>
                 </UniformGrid>
 
+                <!-- Applications where the songs were heard -->
+                <StackPanel x:Name="AppsSection" Visibility="Collapsed">
+                    <TextBlock Text="{infra:T stats.top_apps}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+                    <Border Style="{StaticResource Panel}" Margin="0,0,0,22">
+                        <ItemsControl x:Name="AppList" ItemTemplate="{StaticResource RankRow}"/>
+                    </Border>
+                </StackPanel>
+
                 <!-- Sources -->
                 <TextBlock Text="{infra:T stats.sources}" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
                 <Border Style="{StaticResource Panel}">
