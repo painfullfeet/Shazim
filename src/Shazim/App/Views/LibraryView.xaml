@@ -75,10 +75,16 @@
                 <ComboBoxItem Content="{infra:T library.titre_a_z}" Tag="Title"/>
             </ComboBox>
 
-            <Button Grid.Column="4" x:Name="ExportButton" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Height="40" Click="Export_Click"
-                    ToolTip="{infra:T library.exporter_la_bibliotheque_csv_ou}">
-                <infra:IconView Data="{StaticResource IconExport}" Width="18" Height="18"/>
-            </Button>
+            <StackPanel Grid.Column="4" Orientation="Horizontal">
+                <Button x:Name="ImportButton" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Height="40" Click="Import_Click"
+                        ToolTip="{infra:T library.import_tip}" AutomationProperties.Name="{infra:T library.import_tip}">
+                    <infra:IconView Data="{StaticResource IconDownload}" Width="18" Height="18"/>
+                </Button>
+                <Button x:Name="ExportButton" Style="{StaticResource SecondaryButton}" Margin="10,0,0,0" Height="40" Click="Export_Click"
+                        ToolTip="{infra:T library.exporter_la_bibliotheque_csv_ou}">
+                    <infra:IconView Data="{StaticResource IconExport}" Width="18" Height="18"/>
+                </Button>
+            </StackPanel>
         </Grid>
 
         <!-- Liste -->

@@ -198,4 +198,116 @@ public class LibraryService
         _logger.LogInformation("Library exported to {Path}", outputPath);
         return outputPath;
     }
+    // ===== Import =====
+
+    /// <summary>What a Shazim JSON export holds (the same shape <see cref="ExportAsync"/> writes).</summary>
+    public sealed record LibraryArchive(IReadOnlyList<Track> Tracks, IReadOnlyList<Detection> Detections, IReadOnlySet<string> FavoriteIds);
+
+    /// <summary>What an import added: tracks new to this library, listens and favourites.</summary>
+    public readonly record struct ImportResult(int TracksAdded, int DetectionsAdded, int FavoritesAdded);
+
+    /// <summary>Reads a full JSON export (CSV exports are a summary and cannot be imported).</summary>
+    public static async Task<LibraryArchive> ReadExportAsync(string path)
+    {
+        await using var stream = File.OpenRead(path);
+        var file = await JsonSerializer.DeserializeAsync<ExportFile>(stream).ConfigureAwait(false)
+            ?? throw new InvalidDataException("empty file");
+        if (file.Tracks == null) throw new InvalidDataException("not a Shazim export (no \"tracks\")");
+        var favorites = new HashSet<string>(file.FavoriteTrackIds ?? new(), StringComparer.Ordinal);
+        foreach (var t in file.Tracks.Where(t => t.IsFavorite)) favorites.Add(t.Id);
+        return new LibraryArchive(file.Tracks, file.Detections ?? new(), favorites);
+    }
+
+    private sealed class ExportFile
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("tracks")] public List<Track>? Tracks { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("detections")] public List<Detection>? Detections { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("favoriteTrackIds")] public List<string>? FavoriteTrackIds { get; set; }
+    }
+
+    /// <summary>
+    /// Merges another library into this one (another PC, a backup, a JSON export). Nothing is replaced or deleted:
+    /// tracks already here keep their data, listens already here are not counted twice (same track, same second),
+    /// and favourites are added.
+    /// </summary>
+    public async Task<ImportResult> ImportAsync(LibraryArchive archive)
+    {
+        int tracksAdded = 0, detectionsAdded = 0, favoritesAdded = 0;
+        var known = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var track in archive.Tracks)
+        {
+            if (string.IsNullOrWhiteSpace(track.Id) || string.IsNullOrWhiteSpace(track.Title) && string.IsNullOrWhiteSpace(track.Artist)) continue;
+            if (await _repository.GetTrackByIdAsync(track.Id).ConfigureAwait(false) == null)
+            {
+                await _repository.UpsertTrackAsync(track).ConfigureAwait(false);
+                tracksAdded++;
+            }
+            known.Add(track.Id);
+        }
+
+        foreach (var group in archive.Detections.Where(d => known.Contains(d.TrackId)).GroupBy(d => d.TrackId))
+        {
+            var here = (await _repository.GetDetectionsForTrackAsync(group.Key).ConfigureAwait(false))
+                .Select(d => SecondKey(d.DetectedAt)).ToHashSet();
+            foreach (var d in group)
+            {
+                if (d.DetectedAt == default || !here.Add(SecondKey(d.DetectedAt))) continue;
+                await _repository.AddDetectionAsync(new Detection
+                {
+                    TrackId = d.TrackId,
+                    DetectedAt = d.DetectedAt,
+                    Confidence = d.Confidence,
+                    AudioDevice = d.AudioDevice,
+                    IsAuto = d.IsAuto,
+                    DurationMs = d.DurationMs,
+                    SourceKind = d.SourceKind
+                }).ConfigureAwait(false);
+                detectionsAdded++;
+            }
+        }
+
+        foreach (var id in archive.FavoriteIds.Where(known.Contains))
+        {
+            if (await _repository.IsFavoriteAsync(id).ConfigureAwait(false)) continue;
+            await _repository.SetFavoriteAsync(id, true).ConfigureAwait(false);
+            favoritesAdded++;
+        }
+
+        _logger.LogInformation("Library import: {Tracks} tracks, {Detections} listens, {Favorites} favourites added",
+            tracksAdded, detectionsAdded, favoritesAdded);
+        if (tracksAdded + detectionsAdded + favoritesAdded > 0) OnChanged();
+        return new ImportResult(tracksAdded, detectionsAdded, favoritesAdded);
+    }
+
+    private static long SecondKey(DateTime d) => d.ToUniversalTime().Ticks / TimeSpan.TicksPerSecond;
+
+    // ===== Backups =====
+
+    /// <summary>
+    /// Keeps a copy of the library in <paramref name="folder"/> ("shazim-yyyy-MM-dd.db"): a new one when the newest
+    /// is older than <paramref name="every"/>, and only the <paramref name="keep"/> most recent. Returns the new file, or null.
+    /// </summary>
+    public async Task<string?> BackupIfDueAsync(string folder, TimeSpan every, int keep, DateTime? now = null)
+    {
+        var today = now ?? DateTime.Now;
+        Directory.CreateDirectory(folder);
+        var existing = new DirectoryInfo(folder).GetFiles("shazim-*.db").OrderByDescending(f => f.Name, StringComparer.Ordinal).ToList();
+        if (existing.Count > 0 && BackupDate(existing[0].Name) is { } last && today - last < every) return null;
+        if (await _repository.GetTrackCountAsync().ConfigureAwait(false) == 0) return null; // nothing worth keeping yet
+
+        var path = Path.Combine(folder, $"shazim-{today:yyyy-MM-dd}.db");
+        await _repository.BackupToAsync(path).ConfigureAwait(false);
+        foreach (var old in new DirectoryInfo(folder).GetFiles("shazim-*.db").OrderByDescending(f => f.Name, StringComparer.Ordinal).Skip(Math.Max(1, keep)))
+        {
+            try { old.Delete(); }
+            catch (IOException ex) { _logger.LogWarning("Old backup not deleted: {Message}", ex.Message); }
+        }
+        _logger.LogInformation("Library backed up to {Path}", path);
+        return path;
+    }
+
+    private static DateTime? BackupDate(string name) =>
+        DateTime.TryParseExact(Path.GetFileNameWithoutExtension(name).Replace("shazim-", ""), "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : null;
 }
+
