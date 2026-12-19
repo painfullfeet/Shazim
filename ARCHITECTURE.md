@@ -122,3 +122,20 @@ sont des ressources intégrées : aucun fichier n'est nécessaire à côté de l
 | `MainWindow.PlaceVideo` | La vidéo est une fenêtre native : posée au-dessus de son emplacement (barre ou grande vue) et masquée quand une fiche ou une carte s'affiche par-dessus |
 
 Auto Shazim se met en pause tant que le lecteur joue, pour ne pas reconnaître la musique lue par Shazim lui-même.
+
+## Version 3.1
+
+| Élément | Rôle |
+|---|---|
+| `Core/Radio/RadioService` | Radios Internet de [Radio Browser](https://www.radio-browser.info) : populaires du pays ou du monde, recherche par nom ou par style, favoris (`radios.json` dans le dossier de données) ; seuls les flux MP3/AAC simples sont gardés (lus directement par Windows), un « clic » est signalé à chaque écoute comme le service le demande |
+| `Views/RadioView` | Page Radio : pays, styles, recherche, favoris ; la station passe dans la barre du lecteur comme un « morceau » `radio:` sans durée |
+| `PlayerService` (radio) | Flux en direct dans le moteur audio ; reprendre relance le flux. Contrairement aux morceaux, une radio **ne met pas Auto Shazim en pause** : elle est faite pour être identifiée |
+| `Core/Services/MusicBrainzService` | MusicBrainz (sans clé) : enregistrement trouvé par ISRC ou par artiste et titre, première sortie et album d'origine, crédits (producteurs, voix, auteurs, compositeurs). Une requête par seconde au plus (une seule porte d'entrée, User-Agent nommé), cache disque `musicbrainz\` (absences retentées après 14 jours) |
+| `SuggestionService.RelatedAsync` | Artistes similaires de ListenBrainz (données d'écoute ouvertes) pour les suggestions, puis les artistes liés de Deezer quand ListenBrainz n'a rien |
+| `Core/Security/AppLinks` | Convertit un lien web en lien d'application quand elle est installée : Spotify (`spotify:`), Deezer (`deezer://`), Apple Music (`music://`) |
+| `Shell.OpenPlatform`, `Shell.OpenInCider` | Quand le réglage « Ouvrir les plateformes dans leurs applications » est actif, les liens Apple Music s'ouvrent dans l'app d'Apple (paquet du Store), jamais dans un autre programme qui réclame `music://`. Cider (détecté dans Program Files) a son propre bouton : Shazim le lance et copie « Artiste Titre » pour sa recherche |
+| `Services/MusicDownloadService` | Morceaux enregistrés en fichiers étiquetés (pochette, artiste, album) dans `Documents\Shazim` ; option pour enregistrer chaque nouveau Shazam |
+| `AppPaths.IsPortable` | Mode portable (3.1.1) : un fichier `portable.txt` à côté de `Shazim.exe` garde tout dans ce dossier (`Data\` pour réglages, bibliothèque et cache, `Music\` pour les morceaux enregistrés). `SHAZIM_DATA_DIR` reste prioritaire |
+| `UpdateService` (portable) | Pas d'installateur : une fois Shazim fermé, le nouvel exe vérifié (SHA-256) remplace l'ancien dans son dossier et redémarre ; les données à côté ne sont pas touchées |
+| `release.ps1` (portable) | Construit aussi `Shazim-<version>-portable-x64.zip` (avec `portable.txt`) et l'ajoute à `SHA256SUMS.txt` |
+| `Shell.DonateUrl`, `Shell.ShareApp` | Boutons Soutenir et Partager (3.1.2), dans la barre latérale et dans *À propos* : Soutenir ouvre Buy Me a Coffee ; Partager copie un court message avec le lien du dépôt (le bouton affiche « Copié ! » 2 s), ou ouvre la page si le presse-papiers est occupé. Masqués quand la fenêtre est trop basse |
