@@ -191,6 +191,7 @@ Turn on the **Auto Shazim** switch in the sidebar: Shazim listens in a loop and 
 - No account, no ads, no usage statistics.
 - **No geolocation**: the recognition service requires a position; Shazim always sends the same fixed, generic one (centre of France), never yours.
 - **Signed updates**: an update is installed only if its signature (key kept off GitHub) and SHA-256 are valid. See [SECURITY.md](SECURITY.md).
+- **[Code signing policy](CODE_SIGNING_POLICY.md)**: who builds and signs Shazim, and every online service it contacts.
 - **Filtered links**: only web and Spotify/Deezer links received from online services can be opened.
 - Your data stays on your PC, in `%LOCALAPPDATA%\Shazim`: library (`shazim.db`), settings, cached artwork, log.
 - Lyrics are requested from [LRCLIB](https://lrclib.net) with only the artist, title, album and length of the track, then cached. The update check asks GitHub without sending anything personal. Both can be turned off in the settings.

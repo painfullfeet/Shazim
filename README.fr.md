@@ -196,6 +196,7 @@ Active l'interrupteur **Auto Shazim** dans la barre latérale : Shazim écoute e
 - Pas de compte, pas de publicité, pas de statistiques d'utilisation.
 - **Aucune géolocalisation** : le service de reconnaissance exige une position ; Shazim envoie toujours la même position fixe et générique (centre de la France), jamais la tienne.
 - **Mises à jour signées** : l'application n'installe une mise à jour que si sa signature (clé gardée hors de GitHub) et son SHA-256 sont valides. Détails dans [SECURITY.md](SECURITY.md).
+- **[Code signing policy](CODE_SIGNING_POLICY.md)** (politique de signature du code) : qui compile et signe Shazim, et chaque service en ligne contacté.
 - **Liens filtrés** : seuls les liens web et Spotify/Deezer reçus des services en ligne peuvent être ouverts.
 - Tes données restent chez toi, dans `%LOCALAPPDATA%\Shazim` : bibliothèque (`shazim.db`), réglages, pochettes en cache, journal.
 - Les paroles sont demandées à [LRCLIB](https://lrclib.net) avec seulement l'artiste, le titre, l'album et la durée du morceau, puis gardées en cache. La recherche de mises à jour interroge GitHub sans rien envoyer de personnel. Les deux se désactivent dans les réglages.

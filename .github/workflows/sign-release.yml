@@ -1,0 +1,68 @@
+name: Sign release
+
+# Builds Shazim-Setup-<version>.exe from this repository and has it signed (Authenticode) by SignPath.
+# Run it by hand (Actions → Sign release → Run workflow), approve the request on SignPath, then download
+# the "Shazim-signed" artifact and finish the release on the PC that holds the update key:
+#   ./release.ps1 -SignedExe <path to the signed Shazim-Setup-x.y.z.exe>
+# Does nothing until the repository variable SIGNPATH_ORGANIZATION_ID is set (see CODE_SIGNING_POLICY.md).
+
+on:
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+jobs:
+  sign:
+    if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Unit tests
+        shell: pwsh
+        run: ./test.ps1 -Configuration Release
+      - name: Build the executable
+        shell: pwsh
+        run: ./release.ps1
+      - name: Find the executable
+        id: exe
+        shell: pwsh
+        run: |
+          $exe = Get-ChildItem dist -Filter 'Shazim-Setup-*.exe' | Select-Object -First 1
+          "path=$($exe.FullName)" >> $env:GITHUB_OUTPUT
+          "name=$($exe.Name)" >> $env:GITHUB_OUTPUT
+      - name: Upload the unsigned executable
+        id: unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          path: ${{ steps.exe.outputs.path }}
+          archive: false
+          retention-days: 3
+      - name: Sign with SignPath (waits for manual approval)
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'Shazim' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600
+          skip-decompress: true
+          output-artifact-directory: signed
+      - name: Check the signature
+        shell: pwsh
+        run: |
+          $file = Get-ChildItem signed -Filter '*.exe' | Select-Object -First 1
+          $sig = Get-AuthenticodeSignature $file.FullName
+          Write-Host "$($file.Name): $($sig.Status) - $($sig.SignerCertificate.Subject)"
+          if ($sig.Status -ne 'Valid') { Write-Error "The signed file has no valid signature."; exit 1 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Shazim-signed
+          path: signed/*.exe
+          retention-days: 14

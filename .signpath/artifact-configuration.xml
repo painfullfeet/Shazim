@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  SignPath artifact configuration for Shazim (paste it into the SignPath project, "Artifact configurations").
+  The workflow uploads the single Shazim-Setup-x.y.z.exe without a ZIP around it (archive: false),
+  so the root is the PE file itself. Only Shazim's own executable is signed.
+-->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <pe-file product-name="Shazim">
+    <authenticode-sign />
+  </pe-file>
+</artifact-configuration>

@@ -119,7 +119,7 @@ Aunque Shazim esté minimizado, pulsa **`Ctrl+Mayús+S`** desde cualquier aplica
 
 ## Privacidad
 
-El audio se guarda **solo en memoria** durante la escucha y luego se borra: nada se escribe en el disco. Solo se envía una **huella espectral** calculada en tu PC, nunca el sonido. Sin cuenta, sin anuncios, sin estadísticas. Tus datos están en `%LOCALAPPDATA%\Shazim`. Las letras se piden a [LRCLIB](https://lrclib.net) solo con artista, título, álbum y duración; la búsqueda de actualizaciones consulta GitHub sin enviar nada personal. Ambas se pueden desactivar. **Sin geolocalización**: se envía siempre una posición fija y genérica, nunca la tuya. Las **actualizaciones están firmadas** (ver [SECURITY.md](SECURITY.md)).
+El audio se guarda **solo en memoria** durante la escucha y luego se borra: nada se escribe en el disco. Solo se envía una **huella espectral** calculada en tu PC, nunca el sonido. Sin cuenta, sin anuncios, sin estadísticas. Tus datos están en `%LOCALAPPDATA%\Shazim`. Las letras se piden a [LRCLIB](https://lrclib.net) solo con artista, título, álbum y duración; la búsqueda de actualizaciones consulta GitHub sin enviar nada personal. Ambas se pueden desactivar. **Sin geolocalización**: se envía siempre una posición fija y genérica, nunca la tuya. Las **actualizaciones están firmadas** (ver [SECURITY.md](SECURITY.md)). [Code signing policy](CODE_SIGNING_POLICY.md) (política de firma del código).
 
 ## Preguntas frecuentes
 

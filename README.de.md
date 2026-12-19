@@ -119,7 +119,7 @@ Auch wenn Shazim minimiert ist: **`Strg+Umschalt+S`** in jeder App.
 
 ## Datenschutz
 
-Audio wird **nur im Speicher** gehalten und danach gelöscht: Nichts wird auf die Festplatte geschrieben. Gesendet wird nur ein auf deinem PC berechneter **spektraler Fingerabdruck**, nie der Ton. Kein Konto, keine Werbung, keine Statistiken. Deine Daten liegen in `%LOCALAPPDATA%\Shazim`. Songtexte werden bei [LRCLIB](https://lrclib.net) nur mit Künstler, Titel, Album und Länge abgefragt; die Update-Prüfung fragt GitHub, ohne Persönliches zu senden. Beides lässt sich abschalten. **Keine Standortdaten**: Es wird immer eine feste, allgemeine Position gesendet, nie deine. **Updates sind signiert** (siehe [SECURITY.md](SECURITY.md)).
+Audio wird **nur im Speicher** gehalten und danach gelöscht: Nichts wird auf die Festplatte geschrieben. Gesendet wird nur ein auf deinem PC berechneter **spektraler Fingerabdruck**, nie der Ton. Kein Konto, keine Werbung, keine Statistiken. Deine Daten liegen in `%LOCALAPPDATA%\Shazim`. Songtexte werden bei [LRCLIB](https://lrclib.net) nur mit Künstler, Titel, Album und Länge abgefragt; die Update-Prüfung fragt GitHub, ohne Persönliches zu senden. Beides lässt sich abschalten. **Keine Standortdaten**: Es wird immer eine feste, allgemeine Position gesendet, nie deine. **Updates sind signiert** (siehe [SECURITY.md](SECURITY.md)). [Code signing policy](CODE_SIGNING_POLICY.md) (Richtlinie zur Code-Signierung).
 
 ## Häufige Fragen
 

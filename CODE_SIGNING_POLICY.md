@@ -1,0 +1,53 @@
+# Code signing policy / Politique de signature du code
+
+Free code signing provided by [SignPath.io](https://about.signpath.io), certificate by [SignPath Foundation](https://signpath.org).
+
+*Signature de code gratuite fournie par [SignPath.io](https://about.signpath.io), certificat de la [SignPath Foundation](https://signpath.org).*
+
+## What is signed / Ce qui est signé
+
+Only `Shazim.exe` (released as `Shazim-Setup-x.y.z.exe` and inside `Shazim-x.y.z-portable-x64.zip`), built from this
+repository by the GitHub Actions workflow [`sign-release.yml`](.github/workflows/sign-release.yml). Every signing request
+is approved by hand. No third-party binary is signed.
+
+*Seul `Shazim.exe` est signé (publié sous le nom `Shazim-Setup-x.y.z.exe` et dans le .zip portable), compilé depuis ce
+dépôt par le workflow GitHub Actions `sign-release.yml`. Chaque demande de signature est approuvée à la main. Aucun
+binaire tiers n'est signé.*
+
+## Team roles / Rôles
+
+| Role / Rôle | Members / Membres |
+|---|---|
+| Committers and reviewers / Auteurs et relecteurs | [painfullfeet](https://github.com/painfullfeet) |
+| Approvers / Approbateurs | [painfullfeet](https://github.com/painfullfeet) |
+
+Changes from other contributors are reviewed by a committer before they are merged.
+Every team member uses multi-factor authentication on GitHub and SignPath.
+
+*Les contributions extérieures sont relues avant d'être fusionnées. Tous les membres utilisent l'authentification à
+plusieurs facteurs sur GitHub et SignPath.*
+
+## Privacy policy / Confidentialité
+
+This program will not transfer any information to other networked systems unless specifically requested by the user
+or the person installing or operating it. The services it contacts, and why:
+
+*Ce programme ne transmet aucune information à d'autres systèmes en réseau sauf à la demande de l'utilisateur. Les
+services contactés, et pourquoi :*
+
+| Service | When / Quand | What is sent / Ce qui est envoyé |
+|---|---|---|
+| Shazam (`amp.shazam.com`) | You identify a song, or Auto Shazim is on / Identification ou Auto Shazim | A spectral fingerprint of up to 12 s (never the audio) and a fixed, generic location / Une empreinte spectrale (jamais le son) et une position fixe et générique |
+| LRCLIB (`lrclib.net`), then NetEase Music and lyrics.ovh as fallbacks / puis NetEase Music et lyrics.ovh en secours | Lyrics (can be turned off) / Paroles (désactivable) | Artist, title, album, duration / Artiste, titre, album, durée |
+| Apple iTunes Search | The Search page / Page Rechercher | The words you type / Les mots tapés |
+| Deezer, MusicBrainz | Track details / Fiche du morceau | Artist and title / Artiste et titre |
+| YouTube, Shazam video service, yt-dlp | Playing a full song / Écoute en entier | Artist and title, or the video id / Artiste et titre, ou l'identifiant de la vidéo |
+| Radio Browser | The Radio page / Page Radio | Your country code and searches / Code pays et recherches |
+| GitHub (`api.github.com`) | Update check, once a day (can be turned off) / Mises à jour, une fois par jour (désactivable) | Nothing personal / Rien de personnel |
+
+No account, no advertising, no usage statistics. Your library and settings stay on your PC
+(`%LOCALAPPDATA%\Shazim`). The uninstaller (Windows Settings → Apps) removes the app and, if you choose, your data.
+See also the Privacy section of the [README](README.md#privacy) and [SECURITY.md](SECURITY.md).
+
+*Pas de compte, pas de publicité, pas de statistiques d'utilisation. La bibliothèque et les réglages restent sur le PC.
+Le désinstalleur (Paramètres Windows → Applications) retire l'application et, si tu le choisis, tes données.*

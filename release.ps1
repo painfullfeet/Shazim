@@ -5,7 +5,11 @@
     Not compressed: the window shows in ~1.5 s instead of ~2.5 s (measured), for a bigger file.
     Named Shazim-Setup*.exe it opens the installer; once installed it is Shazim itself.
     Also writes a SHA-256 checksum next to it.
+.PARAMETER SignedExe
+    An executable already signed (Authenticode) by the "Sign release" workflow: it is used as is instead of
+    building a new one, then the portable .zip, SHA256SUMS.txt and its update signature are made from it.
 #>
+param([string]$SignedExe)
 $ErrorActionPreference = 'Stop'
 . "$PSScriptRoot\scripts\common.ps1"
 
@@ -15,20 +19,31 @@ $dist = Join-Path $root 'dist'
 $staging = Join-Path $env:TEMP "shazim-release-$PID"
 if (Test-Path $staging) { Remove-Item $staging -Recurse -Force }
 
-Write-Host "Building Shazim $version (single file, win-x64)..." -ForegroundColor Cyan
-& $dotnet publish $appProject -c Release -r win-x64 --self-contained true -o $staging -nologo -v q `
-    -p:PublishSingleFile=true `
-    -p:IncludeNativeLibrariesForSelfExtract=true `
-    -p:EnableCompressionInSingleFile=false `
-    -p:PublishReadyToRun=true `
-    -p:DebugType=none `
-    -p:GenerateDocumentationFile=false
-if ($LASTEXITCODE -ne 0) { Write-Host "Publish failed." -ForegroundColor Red; exit $LASTEXITCODE }
-
 New-Item -ItemType Directory -Force $dist | Out-Null
 $setup = Join-Path $dist "Shazim-Setup-$version.exe"
-Copy-Item (Join-Path $staging 'Shazim.exe') $setup -Force
-Remove-Item $staging -Recurse -Force
+
+if ($SignedExe) {
+    # The checksums must describe the signed file: signing changes the bytes.
+    $sig = Get-AuthenticodeSignature $SignedExe
+    if ($sig.Status -ne 'Valid') { Write-Host "No valid signature on $SignedExe ($($sig.Status))." -ForegroundColor Red; exit 1 }
+    $fileVersion = (Get-Item $SignedExe).VersionInfo.ProductVersion
+    if ($fileVersion -notlike "$version*") { Write-Host "$SignedExe is version $fileVersion, not $version." -ForegroundColor Red; exit 1 }
+    Write-Host "Using the signed executable ($($sig.SignerCertificate.Subject))" -ForegroundColor Cyan
+    Copy-Item $SignedExe $setup -Force
+} else {
+    Write-Host "Building Shazim $version (single file, win-x64)..." -ForegroundColor Cyan
+    & $dotnet publish $appProject -c Release -r win-x64 --self-contained true -o $staging -nologo -v q `
+        -p:PublishSingleFile=true `
+        -p:IncludeNativeLibrariesForSelfExtract=true `
+        -p:EnableCompressionInSingleFile=false `
+        -p:PublishReadyToRun=true `
+        -p:DebugType=none `
+        -p:GenerateDocumentationFile=false
+    if ($LASTEXITCODE -ne 0) { Write-Host "Publish failed." -ForegroundColor Red; exit $LASTEXITCODE }
+
+    Copy-Item (Join-Path $staging 'Shazim.exe') $setup -Force
+    Remove-Item $staging -Recurse -Force
+}
 
 # Portable .zip: the same exe named Shazim.exe, plus "portable.txt" that keeps every file
 # (settings, library, cache, downloaded songs) inside the folder. See issue #7.
