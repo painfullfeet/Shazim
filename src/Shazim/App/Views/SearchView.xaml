@@ -76,7 +76,7 @@
                             <Border x:Name="PlayOverlay" CornerRadius="8" Background="#99000000" Opacity="0" IsHitTestVisible="False">
                                 <Grid Width="30" Height="30">
                                     <Ellipse Fill="{DynamicResource SignalBrush}"/>
-                                    <infra:IconView Data="{Binding PlayIcon}" Width="13" Height="13" Foreground="White" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <infra:IconView Data="{Binding PlayIcon}" Width="13" Height="13" Foreground="{DynamicResource OnSignalBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                                 </Grid>
                             </Border>
                         </Grid>

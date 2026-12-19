@@ -49,6 +49,9 @@ public class ThemeTests
                 Assert.True(ThemeService.Contrast(p.Paper, bg) >= 7, $"{p.Key}: main text {ThemeService.Contrast(p.Paper, bg):F1}");
                 Assert.True(ThemeService.Contrast(p.Mist, bg) >= 4.5, $"{p.Key}: secondary text {ThemeService.Contrast(p.Mist, bg):F1}");
             }
+            // Status text ("Saved", yt-dlp status...) is drawn in the live colour on the page and the panels.
+            foreach (var bg in new[] { p.Ink, p.Night })
+                Assert.True(ThemeService.Contrast(p.Wave, bg) >= 4.5, $"{p.Key}: status text {ThemeService.Contrast(p.Wave, bg):F1}");
             Assert.Equal(p.IsLight, ThemeService.Contrast(p.Ink, Colors.White) < ThemeService.Contrast(p.Ink, Colors.Black));
         }
     }
@@ -59,5 +62,20 @@ public class ThemeTests
         var p = ThemeService.Resolve(Shazim.App.ThemeMode.System);
         Assert.Contains(p.Key, new[] { Shazim.App.ThemeMode.Light, Shazim.App.ThemeMode.Night });
         Assert.Equal(Shazim.App.ThemeMode.Midnight, ThemeService.Resolve(Shazim.App.ThemeMode.Midnight).Key);
+    }
+
+    [Theory]
+    [InlineData(0xFF, 0x4F, 0x7E, true)]  // rouge (default): white stays
+    [InlineData(0x1F, 0x8F, 0xFF, true)]  // bleu
+    [InlineData(0x8B, 0x5C, 0xF6, true)]  // violet
+    [InlineData(0x1E, 0xD7, 0x60, false)] // vert: white would be 1.9:1
+    [InlineData(0xFF, 0x8A, 0x1F, false)] // orange: 2.4:1
+    [InlineData(0x33, 0xFF, 0x66, false)] // ASCII phosphor
+    public void TextOnAccent_StaysReadable(byte r, byte g, byte b, bool white)
+    {
+        var accent = Color.FromRgb(r, g, b);
+        var on = ThemeService.OnAccent(accent);
+        Assert.Equal(white, on == Colors.White);
+        Assert.True(ThemeService.Contrast(on, accent) >= 3);
     }
 }

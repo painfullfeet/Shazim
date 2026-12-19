@@ -81,8 +81,8 @@
                             </ControlTemplate>
                         </Button.Template>
                         <Grid>
-                            <infra:IconView x:Name="ListenGlyph" Data="{StaticResource IconWaveform}" Foreground="White" Width="18" Height="18"/>
-                            <infra:IconView x:Name="StopGlyph" Data="{StaticResource IconStopFill}" Foreground="White" Width="14" Height="14" Visibility="Collapsed"/>
+                            <infra:IconView x:Name="ListenGlyph" Data="{StaticResource IconWaveform}" Foreground="{DynamicResource OnSignalBrush}" Width="18" Height="18"/>
+                            <infra:IconView x:Name="StopGlyph" Data="{StaticResource IconStopFill}" Foreground="{DynamicResource OnSignalBrush}" Width="14" Height="14" Visibility="Collapsed"/>
                         </Grid>
                     </Button>
                 </StackPanel>

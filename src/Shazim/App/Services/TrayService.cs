@@ -129,7 +129,7 @@ public sealed class TrayService : IDisposable
     {
         _statusText.Text = enabled ? Loc.T("mainwin.auto_shazim") + " : " + status : Loc.T("tray.auto_off");
         _autoSwitch.SetResourceReference(Border.BackgroundProperty, enabled ? "SignalBrush" : "DuskBrush");
-        _autoKnob.Background = enabled ? Brushes.White : Res<Brush>("MistBrush");
+        _autoKnob.SetResourceReference(Border.BackgroundProperty, enabled ? "OnSignalBrush" : "MistBrush");
         _autoKnob.HorizontalAlignment = enabled ? HorizontalAlignment.Right : HorizontalAlignment.Left;
 
         var text = enabled ? $"Shazim · Auto : {status}" : "Shazim";

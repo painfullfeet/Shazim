@@ -55,8 +55,9 @@ public static class PlaylistMenu
         var label = new Border
         {
             CornerRadius = new CornerRadius(10), Padding = new Thickness(12, 7, 12, 7),
-            Child = new TextBlock { Text = text, FontSize = 12, Foreground = Brushes.White },
+            Child = new TextBlock { Text = text, FontSize = 12 },
         };
+        ((TextBlock)label.Child).SetResourceReference(TextBlock.ForegroundProperty, "OnSignalBrush");
         label.SetResourceReference(Border.BackgroundProperty, "SignalBrush");
         var popup = new Popup
         {
