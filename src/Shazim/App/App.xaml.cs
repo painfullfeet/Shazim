@@ -400,6 +400,8 @@ public partial class App : Application
                 services.AddSingleton<Core.Catalog.DeezerCatalogService>();
                 services.AddSingleton<Core.Catalog.NewReleasesService>();
                 services.AddSingleton<Core.Catalog.ChartsService>();
+                services.AddSingleton(sp => new Core.Catalog.ConcertService(sp.GetRequiredService<IAppHttpClientFactory>(),
+                    sp.GetRequiredService<ILogger<Core.Catalog.ConcertService>>(), () => sp.GetRequiredService<SettingsService>().GetSettings().Concerts.TicketmasterKey));
                 services.AddSingleton<Core.Services.MusicBrainzService>();
                 services.AddSingleton<Core.Radio.RadioService>();
                 services.AddSingleton<SuggestionService>();
@@ -475,6 +477,13 @@ public partial class App : Application
     public void ShowTrackInMain(Core.Models.Track track) => _main?.ShowTrack(track);
 
     public void NavigateMain(string page) => _main?.Navigate(page);
+
+    /// <summary>Shows the main window on the concerts settings.</summary>
+    public void ShowConcertSettings()
+    {
+        ShowMainWindow();
+        _main?.ShowConcertSettings();
+    }
 
     /// <summary>Shows the main window on the artist's page.</summary>
     public void ShowArtist(string artist)

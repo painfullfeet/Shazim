@@ -35,6 +35,7 @@ public partial class SearchView : UserControl, IRefreshable
         _newReleases = services.GetRequiredService<NewReleasesService>();
         _deezer = services.GetRequiredService<DeezerCatalogService>();
         _charts = services.GetRequiredService<ChartsService>();
+        _concerts = services.GetRequiredService<ConcertService>();
         InitializeComponent();
         FillChartCountries();
 
@@ -52,6 +53,7 @@ public partial class SearchView : UserControl, IRefreshable
     private readonly NewReleasesService _newReleases;
     private readonly DeezerCatalogService _deezer;
     private readonly ChartsService _charts;
+    private readonly ConcertService _concerts;
 
     public Task RefreshAsync()
     {
@@ -67,6 +69,7 @@ public partial class SearchView : UserControl, IRefreshable
         ChartCountryCombo.Visibility = TabTop.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
         if (TabReleases.IsChecked == true) { await ShowReleasesAsync(); return; }
         if (TabTop.IsChecked == true) { await ShowChartAsync(); return; }
+        if (TabConcerts.IsChecked == true) { await ShowConcertsAsync(); return; }
         SuggestTitle.Text = Loc.T("search.for_you");
         if (_items.Count == 0) ShowStatus("IconMagnifyingGlass", Loc.T("search.for_you_loading"), "");
         Suggestions s;
@@ -130,7 +133,7 @@ public partial class SearchView : UserControl, IRefreshable
             await ShowSuggestionsAsync();
             return;
         }
-        SuggestHeader.Visibility = DiscoverBar.Visibility = ReleasesPanel.Visibility = Visibility.Collapsed;
+        SuggestHeader.Visibility = DiscoverBar.Visibility = ReleasesPanel.Visibility = ConcertsPanel.Visibility = Visibility.Collapsed;
         if (query == _lastQuery) { if (remember && _items.Count > 0) Remember(query); return; }
 
         _cts?.Cancel();
@@ -181,7 +184,71 @@ public partial class SearchView : UserControl, IRefreshable
         StatusText.Visibility = string.IsNullOrEmpty(text) ? Visibility.Collapsed : Visibility.Visible;
         StatusPanel.Visibility = Visibility.Visible;
         ResultList.Visibility = Visibility.Collapsed;
-        ReleasesPanel.Visibility = Visibility.Collapsed;
+        ReleasesPanel.Visibility = ConcertsPanel.Visibility = Visibility.Collapsed;
+        StatusAction.Visibility = Visibility.Collapsed;
+    }
+
+    /// <summary>The status with a button that opens the concerts settings.</summary>
+    private void ShowStatusWithSettings(string icon, string title, string text)
+    {
+        ShowStatus(icon, title, text);
+        StatusAction.Content = Loc.T("concerts.open_settings");
+        StatusAction.Visibility = Visibility.Visible;
+    }
+
+    private void StatusAction_Click(object sender, RoutedEventArgs e) => App.Current.ShowConcertSettings();
+
+    // ===== Concerts near the user =====
+
+    private async Task ShowConcertsAsync()
+    {
+        var c = _settings.GetSettings().Concerts;
+        var country = c.Country.Length == 2 ? c.Country : ChartsService.HomeCountry();
+        var where = c.City.Length > 0 ? c.City : CountryName(country);
+        SuggestTitle.Text = Loc.F("concerts.title", where);
+        SuggestBasedOn.Text = Loc.T("concerts.subtitle");
+        SuggestHeader.Visibility = Visibility.Visible;
+        if (!_concerts.HasKey)
+        {
+            ShowStatusWithSettings("IconTicket", Loc.T("concerts.need_key_title"), Loc.T("concerts.need_key_text"));
+            return;
+        }
+        ShowStatus("IconTicket", Loc.T("concerts.loading"), "");
+        List<Concert> list;
+        try
+        {
+            var artists = NewReleasesService.PickArtists(await _library.GetAllAsync(), DateTime.UtcNow, 15);
+            list = await _concerts.NearAsync(artists, c.City, country);
+        }
+        catch (ConcertKeyRejectedException)
+        {
+            if (TabConcerts.IsChecked == true) ShowStatusWithSettings("IconTicket", Loc.T("concerts.key_rejected_title"), Loc.T("concerts.key_rejected_text"));
+            return;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException)
+        {
+            if (TabConcerts.IsChecked == true && _lastQuery.Length == 0) ShowStatus("IconGlobe", Loc.T("search.offline_title"), Loc.T("search.offline_text"));
+            return;
+        }
+        if (TabConcerts.IsChecked != true || _lastQuery.Length > 0 || QueryBox.Text.Trim().Length >= 2) return;
+        if (list.Count == 0)
+        {
+            ShowStatusWithSettings("IconTicket", Loc.T("concerts.none_title"), Loc.F("concerts.none_text", where));
+            return;
+        }
+        ConcertsList.ItemsSource = list.Select(x => new ConcertRow(x)).ToList();
+        StatusPanel.Visibility = Visibility.Collapsed;
+        ConcertsPanel.Visibility = Visibility.Visible;
+    }
+
+    private void ConcertArtist_Click(object sender, MouseButtonEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is ConcertRow row) App.Current.ShowArtist(row.Concert.Artist);
+    }
+
+    private void ConcertTickets_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is ConcertRow row) Shell.Open(row.Concert.Url);
     }
 
     // ===== Top songs of a country =====

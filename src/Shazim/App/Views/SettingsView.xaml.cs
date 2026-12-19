@@ -285,6 +285,7 @@ public partial class SettingsView : UserControl, IRefreshable
             WheelStepCombo.SelectedItem = WheelStepCombo.Items.Cast<ComboBoxItem>()
                 .OrderBy(i => Math.Abs(double.Parse((string)i.Tag, System.Globalization.CultureInfo.InvariantCulture) - pl.VolumeWheelStep)).First();
             if (KeyBox.Password != s.Player.YouTubeApiKey) KeyBox.Password = s.Player.YouTubeApiKey;
+            LoadConcerts(s.Concerts);
             UpdateKeyStatus(s.Player.YouTubeApiKey);
         }
         finally
@@ -543,7 +544,7 @@ public partial class SettingsView : UserControl, IRefreshable
 
     /// <summary>Category of each section, in the order the sections appear on the page.</summary>
     private static readonly string[] SectionCategories =
-        { "recognition", "general", "playback", "playback", "recognition", "widget", "notifications", "general", "privacy", "about" };
+        { "recognition", "general", "playback", "playback", "recognition", "widget", "notifications", "general", "general", "privacy", "about" };
 
     private static readonly (string Key, string Icon)[] Categories =
     {
@@ -657,6 +658,61 @@ public partial class SettingsView : UserControl, IRefreshable
         s.Player.YouTubeApiKey = key;
         _settings.Save();
         if (Core.Video.YouTubeVideoService.IsPlausibleKey(key)) ShowSaved(Loc.T("settings.key_saved"));
+    }
+
+    // ===== Concerts =====
+
+    private void LoadConcerts(ConcertSettings c)
+    {
+        ConcertCityBox.Text = c.City;
+        if (ConcertKeyBox.Password != c.TicketmasterKey) ConcertKeyBox.Password = c.TicketmasterKey;
+        UpdateConcertKeyStatus(c.TicketmasterKey);
+        var home = Core.Catalog.ChartsService.HomeCountry();
+        var codes = Core.Catalog.ChartsService.Countries.Contains(home) ? Core.Catalog.ChartsService.Countries
+            : Core.Catalog.ChartsService.Countries.Prepend(home).ToArray();
+        string Name(string code) { try { return new System.Globalization.RegionInfo(code).DisplayName; } catch (ArgumentException) { return code; } }
+        var items = codes.Select(code => new ComboBoxItem { Content = Name(code), Tag = code })
+                         .OrderBy(i => (string)i.Tag == home ? 0 : 1).ThenBy(i => (string)i.Content, StringComparer.CurrentCultureIgnoreCase).ToList();
+        ConcertCountryCombo.ItemsSource = items;
+        ConcertCountryCombo.SelectedItem = items.FirstOrDefault(i => (string)i.Tag == (c.Country.Length == 2 ? c.Country : home)) ?? items[0];
+    }
+
+    private void Concerts_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading || !IsLoaded) return;
+        var c = _settings.GetSettings().Concerts;
+        var city = ConcertCityBox.Text.Trim();
+        var country = (ConcertCountryCombo.SelectedItem as ComboBoxItem)?.Tag as string ?? "";
+        if (country == Core.Catalog.ChartsService.HomeCountry()) country = "";
+        if (c.City == city && c.Country == country) return;
+        c.City = city;
+        c.Country = country;
+        _settings.Save();
+        ShowSaved(Loc.T("settings.saved"));
+    }
+
+    private void ConcertKey_Changed(object sender, RoutedEventArgs e)
+    {
+        if (_loading || !IsLoaded) return;
+        var key = ConcertKeyBox.Password.Trim();
+        UpdateConcertKeyStatus(key);
+        var c = _settings.GetSettings().Concerts;
+        if (c.TicketmasterKey == key) return;
+        c.TicketmasterKey = key;
+        _settings.Save();
+        if (Core.Catalog.ConcertService.IsPlausibleKey(key)) ShowSaved(Loc.T("settings.key_saved"));
+    }
+
+    private void UpdateConcertKeyStatus(string key) =>
+        ConcertKeyStatus.Text = Loc.T(key.Length == 0 ? "concerts.key_none" : Core.Catalog.ConcertService.IsPlausibleKey(key) ? "concerts.key_ok" : "concerts.key_bad");
+
+    private void OpenTicketmaster_Click(object sender, RoutedEventArgs e) => Shell.Open("https://developer.ticketmaster.com/");
+
+    /// <summary>Shows the concerts settings (from the Search page or an artist page).</summary>
+    public void FocusConcerts()
+    {
+        SelectCategory("general");
+        Dispatcher.BeginInvoke(() => ConcertsTitle.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void OpenConsole_Click(object sender, RoutedEventArgs e) =>

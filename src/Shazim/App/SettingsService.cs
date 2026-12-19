@@ -19,6 +19,17 @@ public class AppSettings
     public WidgetSettings Widget { get; set; } = new();
     public LyricsSettings Lyrics { get; set; } = new();
     public PlayerSettings Player { get; set; } = new();
+    public ConcertSettings Concerts { get; set; } = new();
+}
+
+public class ConcertSettings
+{
+    /// <summary>The user's own Ticketmaster Discovery API key (free; only sent to Ticketmaster).</summary>
+    public string TicketmasterKey { get; set; } = "";
+    /// <summary>City where concerts are looked for ("" = the whole country).</summary>
+    public string City { get; set; } = "";
+    /// <summary>Two-letter country code ("" = the user's country).</summary>
+    public string Country { get; set; } = "";
 }
 
 public static class NotificationStyle
@@ -377,6 +388,10 @@ public class SettingsService
         s.Widget ??= new();
         s.Lyrics ??= new();
         s.Player ??= new();
+        s.Concerts ??= new();
+        s.Concerts.TicketmasterKey = (s.Concerts.TicketmasterKey ?? "").Trim();
+        s.Concerts.City = (s.Concerts.City ?? "").Trim();
+        s.Concerts.Country = (s.Concerts.Country ?? "").Trim().ToUpperInvariant() is { Length: 2 } cc && cc.All(char.IsAsciiLetter) ? cc : "";
         s.Player.YouTubeApiKey = (s.Player.YouTubeApiKey ?? "").Trim();
         s.Player.RecentSearches = (s.Player.RecentSearches ?? new()).Where(q => !string.IsNullOrWhiteSpace(q)).Take(8).ToList();
         if (s.Player.Repeat is not ("off" or "all" or "one")) s.Player.Repeat = "off";

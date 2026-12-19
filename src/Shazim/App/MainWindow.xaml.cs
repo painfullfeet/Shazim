@@ -339,6 +339,15 @@ public partial class MainWindow : Window
 
     private void Full_Click(object sender, RoutedEventArgs e) => ToggleFullView();
 
+    /// <summary>Settings, at the concerts (city and Ticketmaster key).</summary>
+    public void ShowConcertSettings()
+    {
+        _player.IsExpanded = false;
+        CloseTrack();
+        Navigate("settings");
+        if (_views.TryGetValue("settings", out var v) && v is SettingsView sv) sv.FocusConcerts();
+    }
+
     /// <summary>Search page, "New releases" tab.</summary>
     public void ShowNewReleases()
     {

@@ -47,6 +47,7 @@ et pourquoi :*
 | Deezer | Artist page / Page artiste | The artist name, then Deezer ids / Le nom de l'artiste, puis des identifiants Deezer |
 | Deezer | New releases, once a day (can be turned off) / Nouveautés, une fois par jour (désactivable) | The names of your 25 most Shazamed artists / Les noms de vos 25 artistes les plus shazimés |
 | YouTube, Shazam video service, yt-dlp | Playing a full song / Écoute en entier | Artist and title, or the video id / Artiste et titre, ou l'identifiant de la vidéo |
+| Ticketmaster (`app.ticketmaster.com`), only with your own key / seulement avec votre clé | Concerts (Search tab, artist page) / Concerts (onglet de Rechercher, page artiste) | Your key, artist names and a country code; never your city / Votre clé, des noms d'artistes et un code pays ; jamais votre ville |
 | Radio Browser | The Radio page / Page Radio | Your country code and searches / Code pays et recherches |
 | GitHub (`api.github.com`) | Update check, once a day (can be turned off) / Mises à jour, une fois par jour (désactivable) | Nothing personal / Rien de personnel |
 

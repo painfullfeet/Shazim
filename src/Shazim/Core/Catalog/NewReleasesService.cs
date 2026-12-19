@@ -87,7 +87,7 @@ public sealed class NewReleasesService
     }
 
     /// <summary>The artists to follow: most Shazamed and liked, recent ones weigh more.</summary>
-    internal static List<string> PickArtists(IEnumerable<Track> library, DateTime nowUtc, int max = MaxArtists)
+    public static List<string> PickArtists(IEnumerable<Track> library, DateTime nowUtc, int max = MaxArtists)
     {
         var weights = new Dictionary<string, (string Name, double W)>();
         foreach (var t in library)

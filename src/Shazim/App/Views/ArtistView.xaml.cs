@@ -24,6 +24,8 @@ public partial class ArtistView : UserControl
     private readonly DeezerCatalogService _catalog;
     private readonly LibraryService _library;
     private readonly PlayerService _player;
+    private readonly ConcertService _concerts;
+    private readonly SettingsService _settings;
     private readonly ArtworkConverter _art = new();
     private readonly Stack<string> _history = new();
     private CancellationTokenSource? _cts;
@@ -37,6 +39,8 @@ public partial class ArtistView : UserControl
         _catalog = services.GetRequiredService<DeezerCatalogService>();
         _library = services.GetRequiredService<LibraryService>();
         _player = services.GetRequiredService<PlayerService>();
+        _concerts = services.GetRequiredService<ConcertService>();
+        _settings = services.GetRequiredService<SettingsService>();
         InitializeComponent();
         _player.PropertyChanged += OnPlayerChanged;
         Unloaded += (_, _) => _player.PropertyChanged -= OnPlayerChanged;
@@ -68,7 +72,8 @@ public partial class ArtistView : UserControl
         TopList.ItemsSource = null;
         AlbumList.ItemsSource = null;
         RelatedList.ItemsSource = null;
-        TopSection.Visibility = AlbumSection.Visibility = RelatedSection.Visibility = Visibility.Collapsed;
+        TopSection.Visibility = AlbumSection.Visibility = RelatedSection.Visibility = ConcertSection.Visibility = Visibility.Collapsed;
+        ConcertList.ItemsSource = null;
         PlayAllButton.IsEnabled = ShuffleButton.IsEnabled = false;
         DeezerButton.Visibility = Visibility.Collapsed;
         ShowStatus("IconMusicNotes", Loc.T("artist.loading"), "");
@@ -92,6 +97,7 @@ public partial class ArtistView : UserControl
                 Backdrop.Source = _art.Convert(found.PictureUrl, typeof(ImageSource), "120", null!) as ImageSource;
             }
             DeezerButton.Visibility = string.IsNullOrEmpty(found.Link) ? Visibility.Collapsed : Visibility.Visible;
+            _ = ShowConcertsAsync(found.Name, cts.Token);
 
             var top = _catalog.TopTracksAsync(found.Id, 10, cts.Token);
             var albums = _catalog.AlbumsAsync(found.Id, 60, cts.Token);
@@ -141,6 +147,41 @@ public partial class ArtistView : UserControl
                 : Loc.F("artist.mine_songs", mine.Count);
         }
         catch (Exception) { /* the library is only a bonus here */ }
+    }
+
+    /// <summary>The next concerts (worldwide), those near the user flagged. Without a key: a link to the settings.</summary>
+    private async Task ShowConcertsAsync(string artist, CancellationToken ct)
+    {
+        if (!_concerts.HasKey)
+        {
+            ConcertHint.Text = Loc.T("concerts.artist_need_key");
+            ConcertHint.Visibility = ConcertSection.Visibility = Visibility.Visible;
+            return;
+        }
+        ConcertHint.Visibility = Visibility.Collapsed;
+        try
+        {
+            var list = await _concerts.ForArtistAsync(artist, null, ct);
+            if (ct.IsCancellationRequested || list.Count == 0) return;
+            var c = _settings.GetSettings().Concerts;
+            var country = c.Country.Length == 2 ? c.Country : ChartsService.HomeCountry();
+            ConcertList.ItemsSource = list.Take(8).Select(x => new ConcertRow(x, ConcertService.IsNear(x, c.City, country))).ToList();
+            ConcertSection.Visibility = Visibility.Visible;
+        }
+        catch (ConcertKeyRejectedException)
+        {
+            if (ct.IsCancellationRequested) return;
+            ConcertHint.Text = Loc.T("concerts.key_rejected_title");
+            ConcertHint.Visibility = ConcertSection.Visibility = Visibility.Visible;
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or OperationCanceledException) { }
+    }
+
+    private void ConcertHint_Click(object sender, MouseButtonEventArgs e) => App.Current.ShowConcertSettings();
+
+    private void Tickets_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is ConcertRow row) Shell.Open(row.Concert.Url);
     }
 
     private void ShowStatus(string icon, string title, string text)

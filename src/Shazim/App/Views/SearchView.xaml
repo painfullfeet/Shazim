@@ -62,6 +62,8 @@
                             </Border>
                         </StackPanel>
                     </RadioButton>
+                    <RadioButton x:Name="TabConcerts" Style="{StaticResource SegmentItem}" Content="{infra:T concerts.tab}" GroupName="discover"
+                                 Checked="Tab_Checked" ToolTip="{infra:T concerts.tab_tip}"/>
                 </StackPanel>
             </Border>
             <ComboBox x:Name="ChartCountryCombo" Width="210" Height="40" Margin="12,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"
@@ -194,11 +196,59 @@
             </ItemsControl>
         </ScrollViewer>
 
+        <!-- Concerts of the library's artists near the user -->
+        <ScrollViewer x:Name="ConcertsPanel" Grid.Row="4" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="Collapsed">
+            <ItemsControl x:Name="ConcertsList" AutomationProperties.Name="{infra:T concerts.tab}">
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Grid Margin="0,0,8,12" AutomationProperties.Name="{Binding AccessibleName}">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="64"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Border Background="{DynamicResource NightBrush}" CornerRadius="12" Height="64" Padding="0,8">
+                                <StackPanel VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding Month}" Foreground="{DynamicResource SignalBrush}" FontSize="12" FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                    <TextBlock Text="{Binding Day}" Style="{StaticResource DisplayText}" FontSize="24" HorizontalAlignment="Center"/>
+                                </StackPanel>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="16,0,12,0" VerticalAlignment="Center">
+                                <TextBlock Text="{Binding Artist}" FontWeight="SemiBold" HorizontalAlignment="Left" Cursor="Hand"
+                                           MouseLeftButtonUp="ConcertArtist_Click" ToolTip="{infra:T artist.open}">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource BodyText}">
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="TextDecorations" Value="Underline"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding Place}" Style="{StaticResource MutedText}" Margin="0,3,0,0"/>
+                                <TextBlock Text="{Binding When}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,2,0,0"/>
+                            </StackPanel>
+                            <Button Grid.Column="2" Style="{StaticResource SecondaryButton}" Padding="14,8" VerticalAlignment="Center" Click="ConcertTickets_Click"
+                                    Visibility="{Binding HasUrl, Converter={StaticResource VisibleWhen}}" ToolTip="{infra:T concerts.tickets_tip}">
+                                <StackPanel Orientation="Horizontal">
+                                    <infra:IconView Data="{StaticResource IconTicket}" Width="15" Height="15" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{infra:T concerts.tickets}"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
         <!-- Empty / status -->
         <StackPanel x:Name="StatusPanel" Grid.Row="4" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">
             <infra:IconView x:Name="StatusIcon" Data="{StaticResource IconMagnifyingGlass}" Width="44" Height="44" Foreground="{DynamicResource LineBrush}"/>
             <TextBlock x:Name="StatusTitle" Style="{StaticResource SectionTitle}" FontSize="20" HorizontalAlignment="Center" Margin="0,14,0,6" TextAlignment="Center"/>
             <TextBlock x:Name="StatusText" Style="{StaticResource MutedText}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None"/>
+            <Button x:Name="StatusAction" Style="{StaticResource SecondaryButton}" Padding="16,8" Margin="0,16,0,0" HorizontalAlignment="Center"
+                    Visibility="Collapsed" Click="StatusAction_Click"/>
         </StackPanel>
     </Grid>
 </UserControl>
