@@ -117,6 +117,10 @@ public partial class PlaylistsView : UserControl, IRefreshable
             item.Click += async (_, _) => await CreateMixAsync(period);
             menu.Items.Add(item);
         }
+        menu.Items.Add(new Separator());
+        var moment = new MenuItem { Header = Loc.T("mix.period_moment"), ToolTip = Loc.T("mix.moment_tip") };
+        moment.Click += async (_, _) => await CreateMixAsync("moment");
+        menu.Items.Add(moment);
         menu.IsOpen = true;
     }
 
@@ -128,13 +132,15 @@ public partial class PlaylistsView : UserControl, IRefreshable
             var now = DateTime.Now;
             var detections = await _library.GetHistoryAsync(5000);
             var tracks = (await _library.GetAllAsync()).GroupBy(t => t.Id).ToDictionary(g => g.Key, g => g.First());
-            var songs = ShazamMix.Build(detections, tracks, ShazamMix.Start(period, now));
+            var songs = period == "moment" ? ShazamMix.ForMoment(detections, tracks, now) : ShazamMix.Build(detections, tracks, ShazamMix.Start(period, now));
             if (songs.Count == 0)
             {
-                MessageBox.Show(Window.GetWindow(this), Loc.T("mix.none"), Loc.T("mix.button"), MessageBoxButton.OK, MessageBoxImage.Information);
+                MessageBox.Show(Window.GetWindow(this), Loc.T(period == "moment" ? "mix.moment_none" : "mix.none"), Loc.T("mix.button"), MessageBoxButton.OK, MessageBoxImage.Information);
                 return;
             }
-            var name = Loc.F("mix.name_" + period, now.ToString("d MMM", Loc.Instance.Culture));
+            var name = period != "moment" ? Loc.F("mix.name_" + period, now.ToString("d MMM", Loc.Instance.Culture))
+                : ShazamMix.IsWeekend(now) ? Loc.F("mix.moment_weekend", Loc.T("mix.moment_" + ShazamMix.PartOfDay(now)))
+                : Loc.T("mix.moment_" + ShazamMix.PartOfDay(now));
             Select(_playlists.Create(name, songs).Id);
         }
         finally { MixButton.IsEnabled = true; }
