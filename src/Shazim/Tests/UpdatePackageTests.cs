@@ -75,6 +75,19 @@ public class UpdatePackageTests
     }
 
     [Fact]
+    public async Task Download_FallsBackWhenThePackagedExeIsNotTheSignedInstaller()
+    {
+        var zip = Zip(("Shazim.exe", Encoding.UTF8.GetBytes("some other exe")));
+        var (service, handler) = NewService(zip, Exe, listZip: true);
+
+        var path = await service.DownloadAsync(UpdateParser.ParseRelease(ReleaseJson)!, null);
+
+        Assert.Equal(Exe, File.ReadAllBytes(path));
+        Assert.Contains(handler.Requests, r => r.RequestUri!.AbsolutePath.EndsWith(".exe"));
+        Directory.Delete(Path.GetDirectoryName(path)!, true);
+    }
+
+    [Fact]
     public async Task Download_RefusesATamperedPackage()
     {
         var zip = Zip(("Shazim.exe", Exe));

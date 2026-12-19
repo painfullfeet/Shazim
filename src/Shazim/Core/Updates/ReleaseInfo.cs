@@ -18,7 +18,7 @@ public sealed record ReleaseInfo(Version Version, string Tag, string Notes, stri
     /// Updates download it when it is listed in the signed checksums, and fall back to the installer otherwise.
     /// </summary>
     public ReleaseAsset? PortableAsset => Assets.FirstOrDefault(a =>
-        a.Name.StartsWith("Shazim-", StringComparison.OrdinalIgnoreCase) && a.Name.EndsWith("-portable-x64.zip", StringComparison.OrdinalIgnoreCase));
+        a.Name.Equals($"Shazim-{DisplayVersion}-portable-x64.zip", StringComparison.OrdinalIgnoreCase));
 
     /// <summary>"SHA256SUMS.txt", the checksums of the files of the release.</summary>
     public ReleaseAsset? ChecksumAsset => Assets.FirstOrDefault(a => a.Name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase));

@@ -144,29 +144,41 @@ public sealed class UpdateService
             Directory.CreateDirectory(dir);
             var target = Path.Combine(dir, Path.GetFileName(setup.Name));
 
-            // 2. The small package first, when its checksum is signed too.
+            var expected = UpdateParser.FindChecksum(sums, setup.Name) ?? throw new UpdateException(Loc.T("update.no_checksum"));
+
+            // 2. The small package first, when its checksum is signed too. Its Shazim.exe is the installer, byte for
+            //    byte (release.ps1 copies it), so the extracted file must match the installer's signed checksum.
             if (release.PortableAsset is { } zip && UpdateParser.FindChecksum(sums, zip.Name) is { } zipHash)
             {
+                var zipPath = Path.Combine(dir, Path.GetFileName(zip.Name));
                 try
                 {
-                    var zipPath = await DownloadVerifiedAsync(client, zip, zipHash, Path.Combine(dir, Path.GetFileName(zip.Name)), progress, ct).ConfigureAwait(false);
+                    await DownloadVerifiedAsync(client, zip, zipHash, zipPath, progress, ct).ConfigureAwait(false);
                     var exeHash = await ExtractExeAsync(zipPath, target, ct).ConfigureAwait(false);
-                    TryDelete(zipPath);
-                    _verified[Path.GetFullPath(target)] = exeHash;
+                    if (!string.Equals(exeHash, expected, StringComparison.OrdinalIgnoreCase))
+                    {
+                        TryDelete(target);
+                        throw new InvalidDataException("Shazim.exe in the package differs from the signed installer");
+                    }
+                    _verified[Path.GetFullPath(target)] = expected;
                     progress?.Report(1);
                     _logger.LogInformation("Update downloaded from the compressed package ({Size} MB)", zip.Size >> 20);
                     return target;
                 }
-                catch (InvalidDataException ex)
+                catch (Exception ex) when (ex is InvalidDataException or HttpRequestException)
                 {
-                    // An odd archive: the installer is always there to fall back on.
+                    // An odd or unreachable package: the installer is always there to fall back on.
                     _logger.LogWarning("Update package unusable, downloading the installer: {Message}", ex.Message);
                     progress?.Report(0);
+                }
+                finally
+                {
+                    TryDelete(zipPath);
+                    TryDelete(target + ".part");
                 }
             }
 
             // 3. The installer.
-            var expected = UpdateParser.FindChecksum(sums, setup.Name) ?? throw new UpdateException(Loc.T("update.no_checksum"));
             await DownloadVerifiedAsync(client, setup, expected, target, progress, ct).ConfigureAwait(false);
             _verified[Path.GetFullPath(target)] = expected;
             progress?.Report(1);
