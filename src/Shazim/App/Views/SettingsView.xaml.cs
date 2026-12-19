@@ -286,6 +286,8 @@ public partial class SettingsView : UserControl, IRefreshable
             CrossfadeRow.IsEnabled = pl.Crossfade;
             CrossfadeRow.Opacity = pl.Crossfade ? 1 : 0.5;
             FadeSkipSwitch.IsChecked = pl.FadeOnSkip;
+            DjSwitch.IsChecked = pl.DjTransitions;
+            DjSwitch.IsEnabled = pl.Crossfade;
             GaplessSwitch.IsChecked = pl.Gapless;
             SpeedSwitch.IsChecked = pl.SpeedControl;
             ExpVolumeSwitch.IsChecked = pl.ExponentialVolume;
@@ -501,6 +503,8 @@ public partial class SettingsView : UserControl, IRefreshable
         pl.Crossfade = CrossfadeSwitch.IsChecked == true;
         pl.CrossfadeSeconds = Math.Round(CrossfadeSlider.Value);
         pl.FadeOnSkip = FadeSkipSwitch.IsChecked == true;
+        pl.DjTransitions = DjSwitch.IsChecked == true;
+        DjSwitch.IsEnabled = pl.Crossfade;
         pl.Gapless = GaplessSwitch.IsChecked == true;
         pl.SpeedControl = SpeedSwitch.IsChecked == true;
         pl.ExponentialVolume = ExpVolumeSwitch.IsChecked == true;

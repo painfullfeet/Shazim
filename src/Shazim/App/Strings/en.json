@@ -162,6 +162,8 @@
   "discovery.unblock": "Hidden artists ({0})",
   "discovery.unblock_confirm": "Suggest these artists again?\n\n{0}",
   "discovery.unblock_tip": "Show the artists you hid again",
+  "dj.hint": "When both songs have a close tempo, the fade lasts whole bars to stay on the beat (tempo from Deezer).",
+  "dj.setting": "DJ transitions",
   "easter.hint": "{0} more…",
   "easter.off": "Multicolour mode off",
   "easter.on": "🌈 Multicolour mode on!",

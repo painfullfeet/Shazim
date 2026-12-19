@@ -418,6 +418,13 @@ public sealed class PlayerService : ObservableObject
     }
 
     /// <summary>Finds the next track's video ahead of time, so the crossfade can start on time.</summary>
+    /// <summary>Crossfade length: the user's setting, rounded to whole bars when both tempos match (DJ transitions).</summary>
+    private double CrossfadeLength(PlayerSettings p)
+    {
+        if (!p.DjTransitions || _current == null || PeekNext() is not { } next) return p.CrossfadeSeconds;
+        return Core.Player.DjTransition.Seconds(p.CrossfadeSeconds, _deezer.Cached(_current)?.Bpm, _deezer.Cached(next)?.Bpm);
+    }
+
     private async Task PrefetchNextAsync()
     {
         if (_prefetching || _current == null) return;
@@ -426,6 +433,11 @@ public sealed class PlayerService : ObservableObject
         {
             if (!_queue.HasNext && _queue.Repeat == RepeatMode.Off && Autoplay) await AddSimilarAsync();
             if (PeekNext() is not { } next || _prefetched?.TrackId == next.Id) return;
+            if (_settings.GetSettings().Player is { Crossfade: true, DjTransitions: true })
+            {
+                // Tempos for the DJ transition (Deezer, cached on disk): fetched now, well before the fade.
+                try { await Task.WhenAll(_deezer.GetAsync(_current), _deezer.GetAsync(next)); } catch (Exception) { }
+            }
             var lookup = await _videos.FindAsync(next);
             _prefetched = (next.Id, lookup);
             // Ask the next song's audio address now, so it starts (or crossfades) without waiting.
@@ -459,7 +471,7 @@ public sealed class PlayerService : ObservableObject
         if (_mode != PlayerMode.Video || !_isPlaying || _queue.Repeat == RepeatMode.One || _duration < 20) return;
         if (PeekNext() is { } local && FindLocal(local) != null) return; // the user's file plays at the end instead
         var p = _settings.GetSettings().Player;
-        double lead = p.Crossfade ? p.CrossfadeSeconds : p.Gapless ? 0.35 : -1;
+        double lead = p.Crossfade ? CrossfadeLength(p) : p.Gapless ? 0.35 : -1;
         if (lead <= 0) return;
         double remaining = (_duration - _position) / Math.Max(0.5, p.Speed);
         if (remaining <= lead + 25 && _prefetched?.TrackId != PeekNext()?.Id) _ = PrefetchNextAsync();
@@ -996,7 +1008,7 @@ public sealed class PlayerService : ObservableObject
         var p = _settings.GetSettings().Player;
         if (StopAfterCurrent || !_isPlaying || _queue.Repeat == RepeatMode.One || _duration < 20) return;
         double remaining = _duration - _position;
-        double lead = p.Crossfade ? p.CrossfadeSeconds : p.Gapless ? 0.25 : -1;
+        double lead = p.Crossfade ? CrossfadeLength(p) : p.Gapless ? 0.25 : -1;
         if (remaining <= lead + 25 && _prefetched?.TrackId != PeekNext()?.Id) _ = PrefetchNextAsync();
         if (lead <= 0 || remaining > lead || _transitioning) return;
         if (PeekNext() is { } next && EngineSourceFor(next) is { } src) TransitionEngine(next, src, Math.Max(0.2, remaining));

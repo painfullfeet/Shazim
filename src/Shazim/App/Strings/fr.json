@@ -162,6 +162,8 @@
   "discovery.unblock": "Artistes masqués ({0})",
   "discovery.unblock_confirm": "Suggérer de nouveau ces artistes ?\n\n{0}",
   "discovery.unblock_tip": "Réafficher les artistes que vous avez masqués",
+  "dj.hint": "Quand les deux morceaux ont un tempo proche, le fondu dure un nombre entier de mesures pour rester dans le rythme (tempo fourni par Deezer).",
+  "dj.setting": "Transitions DJ",
   "easter.hint": "Encore {0}…",
   "easter.off": "Mode multicolore désactivé",
   "easter.on": "🌈 Mode multicolore activé !",

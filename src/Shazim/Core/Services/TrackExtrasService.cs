@@ -50,6 +50,9 @@ public sealed class TrackExtrasService
         _cacheDir = cacheDir;
     }
 
+    /// <summary>What is already known in memory for this track (no network, no disk), or null.</summary>
+    public TrackExtras? Cached(Track track) { lock (_memory) return _memory.TryGetValue(track.Id, out var e) ? e : null; }
+
     public async Task<TrackExtras?> GetAsync(Track track, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(track.Title) || string.IsNullOrWhiteSpace(track.Artist)) return null;

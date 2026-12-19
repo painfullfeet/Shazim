@@ -327,6 +327,12 @@
                                 SmallChange="1" LargeChange="1" TickFrequency="1" IsSnapToTickEnabled="True" TickPlacement="BottomRight"
                                 ValueChanged="Crossfade_Changed" AutomationProperties.Name="{infra:T settings.crossfade_length}"/>
                     </Grid>
+                    <ToggleButton x:Name="DjSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T dj.setting}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T dj.hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
                     <ToggleButton x:Name="FadeSkipSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
                         <StackPanel>
                             <TextBlock Text="{infra:T settings.fade_skip}" Style="{StaticResource RowLabel}"/>
