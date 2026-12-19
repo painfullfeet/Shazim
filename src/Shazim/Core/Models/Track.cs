@@ -9,6 +9,14 @@ namespace Shazim.Core.Models;
 public class Track
 {
     [JsonPropertyName("id")] public string Id { get; set; } = string.Empty;
+
+    /// <summary>An independent copy (its own link list): what the library hands out from its in-memory list.</summary>
+    public Track Clone()
+    {
+        var copy = (Track)MemberwiseClone();
+        copy.ExternalLinks = new List<ExternalLink>(ExternalLinks);
+        return copy;
+    }
     [JsonPropertyName("title")] public string Title { get; set; } = string.Empty;
     [JsonPropertyName("artist")] public string Artist { get; set; } = string.Empty;
     [JsonPropertyName("album")] public string Album { get; set; } = string.Empty;
