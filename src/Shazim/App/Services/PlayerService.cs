@@ -133,6 +133,56 @@ public sealed class PlayerService : ObservableObject
             }
         };
         _library.Changed += (_, _) => Application.Current?.Dispatcher.BeginInvoke(RefreshFavorite);
+        PropertyChanged += (_, e) => { if (e.PropertyName is nameof(Duration) or nameof(IsLoading)) TryResumeSeek(); };
+    }
+
+    // ===== Pick up where the last session stopped =====
+
+    private double _resumeAt;
+    private string? _resumeTrackId;
+
+    /// <summary>Saves the song playing, its position and the queue (called on exit and when the song changes).</summary>
+    public void SaveSession()
+    {
+        var p = _settings.GetSettings().Player;
+        if (!p.ResumeOnStart || IsRadio) { if (!IsRadio) PlayerSession.Save(null, PlayerSession.DefaultFile); return; }
+        // Near the end: next time, start the song again rather than resume its last seconds.
+        double pos = _resumeTrackId == _current?.Id && _resumeAt > 0 ? _resumeAt : _position;
+        if (_duration > 0 && pos > _duration - 8) pos = 0;
+        PlayerSession.Save(PlayerSession.From(_current, _queue.Upcoming, pos, DateTime.UtcNow), PlayerSession.DefaultFile);
+    }
+
+    /// <summary>Shows the last session's song in the player, paused at its position; Play resumes there.</summary>
+    public void RestoreSession()
+    {
+        if (!_settings.GetSettings().Player.ResumeOnStart || _current != null) return;
+        if (PlayerSession.Load(PlayerSession.DefaultFile, DateTime.UtcNow, TimeSpan.FromDays(30)) is not { } session) return;
+        var shuffle = _queue.Shuffle;
+        _queue.Shuffle = false; // keep the saved order; shuffle again afterwards if it was on
+        var first = _queue.Set(session.Tracks, 0);
+        _queue.Shuffle = shuffle;
+        if (first == null) return;
+        Mode = PlayerMode.None;
+        Current = first;
+        Duration = first.DurationMs > 0 ? first.DurationMs / 1000.0 : 0;
+        Position = session.PositionSeconds;
+        IsPlaying = false;
+        _resumeAt = session.PositionSeconds;
+        _resumeTrackId = first.Id;
+        OnPropertyChanged(nameof(Upcoming));
+        OnPropertyChanged(nameof(HasNext));
+        OnPropertyChanged(nameof(HasPrevious));
+    }
+
+    /// <summary>Once the restored song really plays, jump to where it was.</summary>
+    private void TryResumeSeek()
+    {
+        if (_resumeAt <= 0 || _resumeTrackId == null || _mode == PlayerMode.None || _isLoading || _duration <= 1) return;
+        if (_current?.Id != _resumeTrackId) { _resumeAt = 0; _resumeTrackId = null; return; }
+        double at = _resumeAt;
+        _resumeAt = 0;
+        _resumeTrackId = null;
+        if (at < _duration - 2) Seek(at / _duration);
     }
 
     // ===== State =====
@@ -594,6 +644,7 @@ public sealed class PlayerService : ObservableObject
         OnPropertyChanged(nameof(HasNext));
         OnPropertyChanged(nameof(HasPrevious));
         if (track == null) { IsPlaying = false; IsLoading = false; Mode = PlayerMode.None; return; }
+        SaveSession(); // a crash or a power cut still finds this song next time
 
         // Liked state from the library (search results may already be there).
         if (await _library.FindSameAsync(track) is { } saved && generation == _generation) track.IsFavorite = saved.IsFavorite;

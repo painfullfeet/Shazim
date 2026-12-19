@@ -199,6 +199,8 @@
   "lyrics.none": "No lyrics found for this track.",
   "lyrics.nudge": "Offset {0} s",
   "lyrics.nudge_reset": "Back to the original timing",
+  "settings.resume": "Pick up where I left off",
+  "settings.resume_hint": "At start, the last song waits paused at the same spot, with the queue",
   "sleep.title": "Sleep timer",
   "sleep.end_short": "end",
   "sleep.active": "Music stops: {0}",

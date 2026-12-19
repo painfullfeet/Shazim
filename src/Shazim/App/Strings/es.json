@@ -199,6 +199,8 @@
   "lyrics.none": "No se encontró la letra de esta canción.",
   "lyrics.nudge": "Desfase {0} s",
   "lyrics.nudge_reset": "Volver a la sincronización original",
+  "settings.resume": "Continuar donde lo dejé",
+  "settings.resume_hint": "Al iniciar, la última canción espera en pausa en el mismo punto, con la cola",
   "sleep.title": "Temporizador de apagado",
   "sleep.end_short": "fin",
   "sleep.active": "La música se detiene: {0}",

@@ -113,6 +113,9 @@ public class PlayerSettings
     public string Equalizer { get; set; } = "flat";
     /// <summary>Same loudness for every file (ReplayGain tag, or measured once).</summary>
     public bool Normalize { get; set; } = true;
+
+    /// <summary>At start, show the last song played (paused at the same spot) with its queue.</summary>
+    public bool ResumeOnStart { get; set; } = true;
 }
 
 public class LyricsSettings

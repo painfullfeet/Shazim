@@ -346,6 +346,12 @@
                             <TextBlock Text="{infra:T settings.autoplay_hint}" Style="{StaticResource RowHint}"/>
                         </StackPanel>
                     </ToggleButton>
+                    <ToggleButton x:Name="ResumeSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T settings.resume}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T settings.resume_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
                     <ToggleButton x:Name="CrossfadeSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
                         <StackPanel>
                             <TextBlock Text="{infra:T settings.crossfade}" Style="{StaticResource RowLabel}"/>

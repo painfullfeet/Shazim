@@ -199,6 +199,8 @@
   "lyrics.none": "Pas de paroles trouvées pour ce morceau.",
   "lyrics.nudge": "Décalage {0} s",
   "lyrics.nudge_reset": "Revenir au minutage d'origine",
+  "settings.resume": "Reprendre là où je m'étais arrêté",
+  "settings.resume_hint": "Au démarrage, le dernier morceau attend en pause au même endroit, avec la file d'attente",
   "sleep.title": "Minuteur de sommeil",
   "sleep.end_short": "fin",
   "sleep.active": "Arrêt de la musique : {0}",

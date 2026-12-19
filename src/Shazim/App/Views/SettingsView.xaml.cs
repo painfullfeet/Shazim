@@ -341,6 +341,7 @@ public partial class SettingsView : UserControl, IRefreshable
         UpdateStreamRows(pl);
         UpdateCacheStatus();
         NormalizeSwitch.IsChecked = pl.Normalize;
+        ResumeSwitch.IsChecked = pl.ResumeOnStart;
         Select(PlayOutputCombo, pl.OutputDevice);
         Select(EqCombo, pl.Equalizer);
         Select(LyricsSourceCombo, s.Lyrics.Provider);
@@ -517,6 +518,7 @@ public partial class SettingsView : UserControl, IRefreshable
         pl.Source = "youtube"; // no sign-in needed: YouTube plays full songs
         pl.UseLocalFiles = LocalSwitch.IsChecked == true;
         pl.Normalize = NormalizeSwitch.IsChecked == true;
+        pl.ResumeOnStart = ResumeSwitch.IsChecked == true;
         if (PlayOutputCombo.SelectedItem is ComboBoxItem { Tag: string dev }) pl.OutputDevice = dev;
         if (EqCombo.SelectedItem is ComboBoxItem { Tag: string eq }) pl.Equalizer = eq;
         if (LyricsSourceCombo.SelectedItem is ComboBoxItem { Tag: string ly }) s.Lyrics.Provider = ly;

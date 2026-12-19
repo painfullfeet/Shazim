@@ -111,6 +111,7 @@ public partial class App : Application
         var auto = Services.GetRequiredService<AutoShazamService>();
         var controller = Services.GetRequiredService<IdentifyController>();
         Services.GetRequiredService<NowPlayingService>(); // follows every match from now on
+        try { Services.GetRequiredService<PlayerService>().RestoreSession(); } catch (Exception ex) { _logger.LogError(ex, "Player session not restored"); }
 
         _logger.LogDebug("Creating main window");
         _main = new MainWindow(Services);
@@ -484,6 +485,7 @@ public partial class App : Application
     {
         _exiting = true;
         try { Services.GetService<PlayerService>()?.FlushListen(); } catch (Exception) { }
+        try { Services.GetService<PlayerService>()?.SaveSession(); } catch (Exception) { }
         try
         {
             _hotkeys?.Dispose();
