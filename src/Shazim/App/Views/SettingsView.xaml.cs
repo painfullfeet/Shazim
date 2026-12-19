@@ -558,13 +558,10 @@ public partial class SettingsView : UserControl, IRefreshable
 
     // ===== Sous-catégories =====
 
-    /// <summary>Category of each section, in the order the sections appear on the page.</summary>
-    private static readonly string[] SectionCategories =
-        { "recognition", "general", "playback", "playback", "recognition", "widget", "notifications", "general", "privacy", "about" };
-
     private static readonly (string Key, string Icon)[] Categories =
     {
-        ("general", "IconGearSix"), ("recognition", "IconWaveform"), ("playback", "IconPlayFill"), ("widget", "IconAppWindow"),
+        ("general", "IconGearSix"), ("recognition", "IconWaveform"), ("playback", "IconPlayFill"), ("files", "IconDownload"),
+        ("widget", "IconAppWindow"),
         ("notifications", "IconBell"), ("privacy", "IconShieldCheck"), ("about", "IconInfo"),
     };
 
@@ -572,14 +569,22 @@ public partial class SettingsView : UserControl, IRefreshable
     private readonly Dictionary<string, RadioButton> _tabs = new();
     private string _category = "general";
 
-    /// <summary>Gives every element of the page its category (a title starts a new section) and builds the tab bar.</summary>
+    /// <summary>
+    /// Gives every element of the page its category and builds the tab bar. Each section title names its
+    /// category in its Tag (XAML), so sections can be added or moved without renumbering anything.
+    /// </summary>
     private void BuildCategories()
     {
-        int section = -1;
+        string? category = null;
         foreach (UIElement child in SectionsPanel.Children)
         {
-            if (child is TextBlock { Style: { } st } && st == (Style)FindResource("SectionTitle")) section++;
-            if (section >= 0) _sectionOf[child] = SectionCategories[Math.Min(section, SectionCategories.Length - 1)];
+            if (child is TextBlock { Style: { } st } title && st == (Style)FindResource("SectionTitle"))
+            {
+                // A title without a Tag stays with the section above it rather than breaking the page.
+                System.Diagnostics.Debug.Assert(title.Tag is string, $"Settings section \"{title.Text}\" has no category in its Tag.");
+                category = title.Tag as string ?? category ?? "general";
+            }
+            if (category != null) _sectionOf[child] = category;
         }
         foreach (var (key, icon) in Categories)
         {
