@@ -258,6 +258,7 @@ public partial class SettingsView : UserControl, IRefreshable
             NotifySoundSwitch.IsEnabled = s.Notifications.Style == NotificationStyle.Windows;
             AutoOnlySwitch.IsChecked = s.Notifications.AutoOnly;
             AutoOnlySwitch.IsEnabled = s.Notifications.Enabled;
+            NewReleasesSwitch.IsChecked = s.Notifications.NewReleases;
             WidgetOpacitySlider.Value = s.Widget.Opacity;
             WidgetOpacityText.Text = $"{Math.Round(s.Widget.Opacity * 100)} %";
             WidgetLyricsSwitch.IsChecked = s.Widget.ShowLyrics;
@@ -846,6 +847,7 @@ public partial class SettingsView : UserControl, IRefreshable
         s.Notifications.Sound = NotifySoundSwitch.IsChecked == true;
         NotifySoundSwitch.IsEnabled = s.Notifications.Style == NotificationStyle.Windows;
         s.Notifications.AutoOnly = AutoOnlySwitch.IsChecked == true;
+        s.Notifications.NewReleases = NewReleasesSwitch.IsChecked == true;
         AutoOnlySwitch.IsEnabled = s.Notifications.Enabled;
         s.Widget.ShowLyrics = WidgetLyricsSwitch.IsChecked == true;
         s.Widget.LyricLines = SelectedValue(WidgetLinesCombo, 2);

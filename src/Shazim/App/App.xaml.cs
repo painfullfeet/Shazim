@@ -179,7 +179,45 @@ public partial class App : Application
         // Shazam changed its service: the fix comes as an update, so look for one right away.
         Services.GetRequiredService<IdentificationService>().ServiceChanged += (_, _) => Dispatcher.BeginInvoke(() => _ = LookForFixAsync());
         _ = ScanMusicAsync(TimeSpan.FromSeconds(12));
+        _ = WatchNewReleasesAsync();
         _ = PrepareYtDlpAsync();
+    }
+
+    /// <summary>
+    /// Once a day (checked every 6 hours while Shazim runs, first well after start-up): tells about the
+    /// releases of the library's artists that were never announced.
+    /// </summary>
+    private async Task WatchNewReleasesAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(90));
+        var releases = Services.GetRequiredService<Core.Catalog.NewReleasesService>();
+        while (!_exiting)
+        {
+            try
+            {
+                var n = Services.GetRequiredService<SettingsService>().GetSettings().Notifications;
+                if (n.NewReleases)
+                {
+                    var all = await releases.GetAsync();
+                    // Only this week's releases are worth a notification (older ones wait in the tab).
+                    var recent = all.Where(r => r.Album.Released is { } d && (DateTime.Today - d.Date).TotalDays <= 7).ToList();
+                    var fresh = await releases.TakeUnannouncedAsync(recent);
+                    if (fresh.Count > 0 && n.Enabled && !_exiting) NotifyReleases(fresh);
+                }
+            }
+            catch (Exception ex) { _logger.LogInformation("New releases not checked: {Message}", ex.Message); }
+            await Task.Delay(TimeSpan.FromHours(6));
+        }
+    }
+
+    private void NotifyReleases(IReadOnlyList<Core.Catalog.NewRelease> fresh)
+    {
+        var n = Services.GetRequiredService<SettingsService>().GetSettings().Notifications;
+        string title = fresh.Count == 1 ? Loc.F("releases.notify_one", fresh[0].Artist) : Loc.F("releases.notify_many", fresh.Count);
+        string text = fresh.Count == 1 ? fresh[0].Album.Title
+            : string.Join(", ", fresh.Select(r => r.Artist).Distinct(StringComparer.OrdinalIgnoreCase).Take(4));
+        void Open() { ShowMainWindow(); _main?.ShowNewReleases(); }
+        _tray?.Notify(title, text, Open, n.Sound);
     }
 
     /// <summary>Gets yt-dlp ready in the background (first start, then weekly), so the first song does not wait.</summary>
@@ -370,6 +408,8 @@ public partial class App : Application
                 services.AddSingleton<DiscordStatusService>();
                 services.AddSingleton<DesktopLyricsService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
+                services.AddSingleton<Core.Catalog.DeezerCatalogService>();
+                services.AddSingleton<Core.Catalog.NewReleasesService>();
                 services.AddSingleton<Core.Services.MusicBrainzService>();
                 services.AddSingleton<Core.Radio.RadioService>();
                 services.AddSingleton<SuggestionService>();
@@ -445,6 +485,13 @@ public partial class App : Application
     public void ShowTrackInMain(Core.Models.Track track) => _main?.ShowTrack(track);
 
     public void NavigateMain(string page) => _main?.Navigate(page);
+
+    /// <summary>Shows the main window on the artist's page.</summary>
+    public void ShowArtist(string artist)
+    {
+        ShowMainWindow();
+        _main?.ShowArtist(artist);
+    }
 
     public void ShowMainWindow()
     {

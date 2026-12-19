@@ -243,6 +243,9 @@ public class NotificationSettings
 
     /// <summary>Windows plays its notification sound.</summary>
     public bool Sound { get; set; } = true;
+
+    /// <summary>Tell when an artist of the library releases something new (checked once a day on Deezer).</summary>
+    public bool NewReleases { get; set; } = true;
 }
 
 public class GeneralSettings

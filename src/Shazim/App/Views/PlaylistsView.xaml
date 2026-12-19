@@ -11,7 +11,7 @@
         <DockPanel Margin="0,0,0,18">
             <Button DockPanel.Dock="Right" Style="{StaticResource PrimaryButton}" Padding="16,9" Click="New_Click" VerticalAlignment="Center">
                 <StackPanel Orientation="Horizontal">
-                    <infra:IconView Data="{StaticResource IconPlus}" Width="14" Height="14" Foreground="White" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                    <infra:IconView Data="{StaticResource IconPlus}" Width="14" Height="14" Foreground="{DynamicResource OnSignalBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                     <TextBlock Text="{infra:T playlist.new}"/>
                 </StackPanel>
             </Button>
@@ -90,7 +90,7 @@
                         <WrapPanel>
                             <Button x:Name="PlayButton" Style="{StaticResource PrimaryButton}" Padding="18,9" Margin="0,0,8,6" Click="Play_Click">
                                 <StackPanel Orientation="Horizontal">
-                                    <infra:IconView Data="{StaticResource IconPlayFill}" Width="14" Height="14" Foreground="White" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <infra:IconView Data="{StaticResource IconPlayFill}" Width="14" Height="14" Foreground="{DynamicResource OnSignalBrush}" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="{infra:T playlist.play}"/>
                                 </StackPanel>
                             </Button>

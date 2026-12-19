@@ -39,7 +39,19 @@
                 </Grid>
                 <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="12,0,8,0">
                     <TextBlock x:Name="TitleText" Style="{StaticResource BodyText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                    <TextBlock x:Name="ArtistText" Style="{StaticResource MutedText}" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis"/>
+                    <TextBlock x:Name="ArtistText" FontSize="12" Margin="0,2,0,0" TextTrimming="CharacterEllipsis" HorizontalAlignment="Left"
+                               Cursor="Hand" MouseLeftButtonUp="Artist_Click" ToolTip="{infra:T artist.open}">
+                        <TextBlock.Style>
+                            <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                                <Style.Triggers>
+                                    <Trigger Property="IsMouseOver" Value="True">
+                                        <Setter Property="Foreground" Value="{DynamicResource PaperBrush}"/>
+                                        <Setter Property="TextDecorations" Value="Underline"/>
+                                    </Trigger>
+                                </Style.Triggers>
+                            </Style>
+                        </TextBlock.Style>
+                    </TextBlock>
                     <TextBlock x:Name="NoticeText" Style="{StaticResource MutedText}" FontSize="11" Margin="0,3,0,0" Foreground="{DynamicResource SignalBrush}"
                                TextTrimming="CharacterEllipsis" Visibility="Collapsed" Cursor="Hand" MouseLeftButtonUp="Notice_Click"/>
                 </StackPanel>

@@ -59,7 +59,7 @@
                                 </Ellipse.Effect>
                             </Ellipse>
                             <Image x:Name="Logo" Width="54" Height="54" RenderOptions.BitmapScalingMode="HighQuality"/>
-                            <infra:IconView x:Name="DoneIcon" Width="50" Height="50" Data="{StaticResource IconCheck}" Foreground="White" Visibility="Collapsed"/>
+                            <infra:IconView x:Name="DoneIcon" Width="50" Height="50" Data="{StaticResource IconCheck}" Foreground="{DynamicResource OnSignalBrush}" Visibility="Collapsed"/>
                         </Grid>
                     </Grid>
 

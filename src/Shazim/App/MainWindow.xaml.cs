@@ -51,6 +51,8 @@ public partial class MainWindow : Window
         _navKeys[NavRadio] = "mainwin.radio";
         _navKeys[NavStats] = "mainwin.statistiques";
         _navKeys[NavSettings] = "mainwin.reglages";
+        // On the artist page no menu item changes state: a click on any item (even the checked one) leaves it.
+        foreach (var nav in _navKeys.Keys) nav.Click += (s, _) => { if (Host.Content is ArtistView) Navigate(KeyOf((RadioButton)s)); };
 
         BrandLogo.Source = Brand.Logo;
         _auto.StatusChanged += (_, _) => Dispatcher.BeginInvoke(UpdateAutoStatus);
@@ -113,10 +115,13 @@ public partial class MainWindow : Window
         if (nav.IsChecked != true) nav.IsChecked = true;
     }
 
+    private string KeyOf(RadioButton nav) =>
+        nav == NavLibrary ? "library" : nav == NavSearch ? "search" : nav == NavPlaylists ? "playlists" : nav == NavRadio ? "radio" : nav == NavStats ? "stats" : nav == NavSettings ? "settings" : "home";
+
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
         if (!IsInitialized) return;
-        var key = sender == NavLibrary ? "library" : sender == NavSearch ? "search" : sender == NavPlaylists ? "playlists" : sender == NavRadio ? "radio" :sender == NavStats ? "stats" : sender == NavSettings ? "settings" : "home";
+        var key = KeyOf((RadioButton)sender);
         if (Host.Content != (_views.TryGetValue(key, out var v) ? v : null))
             Navigate(key);
     }
@@ -188,6 +193,7 @@ public partial class MainWindow : Window
         CloseTrack();
         DialogHost.Content = null;
         _dialogView = null;
+        _artistView = null;
         Host.Content = null;
         _views.Clear();
         SetSidebar(_collapsed, animate: false);
@@ -332,6 +338,45 @@ public partial class MainWindow : Window
     }
 
     private void Full_Click(object sender, RoutedEventArgs e) => ToggleFullView();
+
+    /// <summary>Search page, "New releases" tab.</summary>
+    public void ShowNewReleases()
+    {
+        _player.IsExpanded = false;
+        CloseTrack();
+        Navigate("search");
+        if (_views.TryGetValue("search", out var v) && v is SearchView sv) sv.ShowReleasesTab();
+    }
+
+    // ===== Page artiste =====
+
+    private ArtistView? _artistView;
+    private string _beforeArtist = "home";
+
+    /// <summary>Opens the artist page over the current page; Back returns to it.</summary>
+    public void ShowArtist(string artist)
+    {
+        if (string.IsNullOrWhiteSpace(artist)) return;
+        _player.IsExpanded = false;
+        CloseTrack();
+        if (_artistView == null)
+        {
+            _artistView = new ArtistView(_services);
+            _artistView.BackRequested += (_, _) => Navigate(_beforeArtist);
+        }
+        if (Host.Content != _artistView)
+        {
+            _beforeArtist = _views.FirstOrDefault(kv => kv.Value == Host.Content).Key ?? "home";
+            Host.Content = _artistView;
+            if (!Shell.ReduceMotion)
+            {
+                var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
+                Host.BeginAnimation(OpacityProperty, new DoubleAnimation(0, 1, TimeSpan.FromMilliseconds(200)) { EasingFunction = ease });
+                HostShift.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(12, 0, TimeSpan.FromMilliseconds(260)) { EasingFunction = ease });
+            }
+        }
+        _ = _artistView.ShowAsync(artist);
+    }
 
     // ===== Fiche morceau =====
 
