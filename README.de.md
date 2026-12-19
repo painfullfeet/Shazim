@@ -81,6 +81,7 @@ Zeigt Windows „Der Computer wurde durch Windows geschützt“, klicke auf **We
 - Deine Daten bleiben auf deinem PC, in `%LOCALAPPDATA%\Shazim`.
 - Songtexte ([LRCLIB](https://lrclib.net)) erhalten nur Künstler, Titel, Album und Länge; die Videosuche nur Künstler und Titel; die Suche nur die eingegebenen Wörter. Songtexte und Update-Prüfung lassen sich in den Einstellungen abschalten.
 - yt-dlp wird bei der ersten Nutzung geladen und lässt sich abschalten (Einstellungen, Wiedergabe). Die YouTube-Nutzungsbedingungen erlauben es nicht. Eingeschaltet wird der Ton in Shazim abgespielt, und die nächsten Titel werden vorab in den Datenordner geladen, mit Größenlimit und Leeren-Knopf.
+- [Code signing policy](CODE_SIGNING_POLICY.md) (Richtlinie zur Code-Signierung): wer Shazim baut und signiert, und jeder kontaktierte Onlinedienst.
 - Details in [SECURITY.md](SECURITY.md).
 
 ## Häufige Fragen

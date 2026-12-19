@@ -81,6 +81,7 @@ Si Windows muestra «Windows protegió su PC», pulsa **Más información** y lu
 - Tus datos se quedan en tu PC, en `%LOCALAPPDATA%\Shazim`.
 - Las letras ([LRCLIB](https://lrclib.net)) solo reciben el artista, el título, el álbum y la duración; la búsqueda de vídeos, solo el artista y el título; la pestaña Buscar, solo las palabras que escribes. Las letras y la búsqueda de actualizaciones se pueden desactivar en Ajustes.
 - yt-dlp se descarga en el primer uso y se puede desactivar (Ajustes, Reproducción). No lo permiten las condiciones de YouTube. Activado, el audio se reproduce en Shazim y las próximas canciones se descargan por adelantado en la carpeta de datos, con un límite de tamaño y un botón para vaciarla.
+- [Code signing policy](CODE_SIGNING_POLICY.md) (política de firma del código): quién compila y firma Shazim, y cada servicio en línea que contacta.
 - Detalles en [SECURITY.md](SECURITY.md).
 
 ## Preguntas frecuentes

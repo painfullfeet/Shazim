@@ -81,6 +81,7 @@ If Windows shows "Windows protected your PC", click **More info** then **Run any
 - Your data stays on your PC, in `%LOCALAPPDATA%\Shazim`.
 - Lyrics ([LRCLIB](https://lrclib.net)) only receive the artist, title, album and length; video lookup only the artist and title; Search only the words you type. Lyrics and the update check can be turned off in Settings.
 - yt-dlp is downloaded on first use and can be turned off (Settings, Playback). It is not allowed by YouTube's terms. When on, audio plays inside Shazim and upcoming songs are downloaded ahead into the data folder, with a size limit and a clear button.
+- [Code signing policy](CODE_SIGNING_POLICY.md): who builds and signs Shazim, and every online service it contacts.
 - Details in [SECURITY.md](SECURITY.md).
 
 ## FAQ
