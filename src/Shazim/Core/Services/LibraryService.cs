@@ -270,6 +270,16 @@ public class LibraryService
     /// </summary>
     public async Task<ImportResult> ImportAsync(LibraryArchive archive)
     {
+        try { return await ImportCoreAsync(archive).ConfigureAwait(false); }
+        catch
+        {
+            OnChanged(); // stopped half-way: what was already written must show
+            throw;
+        }
+    }
+
+    private async Task<ImportResult> ImportCoreAsync(LibraryArchive archive)
+    {
         int tracksAdded = 0, detectionsAdded = 0, favoritesAdded = 0;
         // Archive id → id in this library (the same song may already be here under another id,
         // e.g. liked from search on one PC and Shazimed on the other).
