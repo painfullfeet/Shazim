@@ -75,6 +75,7 @@ Il peut aussi utiliser ton micro pour reconnaître la musique de la pièce, ou l
 | 📃 **Playlists** *(nouveau en 3.0)* | Créez vos playlists et ajoutez des morceaux depuis Rechercher, la fiche d'un morceau ou le lecteur. |
 | 📊 **Statistiques d'écoute** *(nouveau en 3.0)* | Temps d'écoute, morceaux et artistes les plus écoutés, d'où vient le son. Rechercher propose des morceaux d'après vos écoutes récentes. |
 | 📻 **Radio** *(nouveau en 3.1)* | Plus de 50 000 radios ([Radio Browser](https://www.radio-browser.info)) : populaires dans votre pays, par style, recherche, favoris. Avec Auto Shazim activé, chaque morceau passé à la radio arrive dans votre bibliothèque. Les fiches gagnent les crédits et la sortie d'origine ([MusicBrainz](https://musicbrainz.org)) ; les suggestions utilisent les écoutes de [ListenBrainz](https://listenbrainz.org). |
+| 💜 **Soutenir et Partager** *(nouveau en 3.1.2)* | Deux boutons dans la barre latérale et dans *À propos* : **Soutenir** ouvre [Buy Me a Coffee](https://buymeacoffee.com/painfullfeet) pour aider Shazim, **Partager** copie un court message avec le lien de Shazim, prêt à envoyer à un ami. |
 | 🔎 **D'où vient le son** | Auto Shazim indique l'application qui jouait le morceau (Spotify, Chrome, Discord…). |
 | 🥚 **Une surprise cachée** | Clique plusieurs fois sur le logo dans *À propos*… |
 | 🎨 **Thèmes et couleurs** | 4 thèmes (*Nuit*, *Minuit* noir pur pour OLED, *Clair*, *Suivre Windows*), 5 couleurs d'accent ou ta propre couleur (teinte + code hexadécimal). |
@@ -296,5 +297,5 @@ Shazim est un logiciel libre distribué sous licence **[GNU GPL v3](LICENSE)**.
 <div align="center">
 <sub>Mots-clés : reconnaissance musicale PC · identifier une chanson sur Windows · Shazam pour PC · trouver le titre d'une musique · audio fingerprinting · music recognition Windows · song identifier desktop</sub>
 <br><br>
-<sub>Fait avec ❤ par Painfullfeet · Si Shazim t'est utile, laisse une ⭐ !</sub>
+<sub>Fait avec ❤ par Painfullfeet · Si Shazim t'est utile, laisse une ⭐ ou <a href="https://buymeacoffee.com/painfullfeet">offre un café</a> !</sub>
 </div>

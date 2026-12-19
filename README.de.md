@@ -62,6 +62,7 @@ Es kann auch das Mikrofon nutzen, um die Musik im Raum zu erkennen – oder beid
 | 📃 **Playlists** *(neu in 3.0)* | Eigene Playlists erstellen und Titel aus Suche, Titelseite oder Player hinzufügen. |
 | 📊 **Hör-Statistik** *(neu in 3.0)* | Hörzeit, meistgehörte Titel und Künstler. Die Suche schlägt Titel nach deinem Hören vor. |
 | 📻 **Radio** *(neu in 3.1)* | Über 50 000 Internetradios (Radio Browser): beliebt in deinem Land, nach Stil, Suche, Favoriten. Mit Auto Shazim landet jeder Titel aus dem Radio in deiner Bibliothek. Credits und Erstveröffentlichung von MusicBrainz; Vorschläge mit ListenBrainz. |
+| 💜 **Spenden und Teilen** *(neu in 3.1.2)* | Zwei Knöpfe in der Seitenleiste und unter *Über*: **Spenden** öffnet [Buy Me a Coffee](https://buymeacoffee.com/painfullfeet), um Shazim zu unterstützen, **Teilen** kopiert eine kurze Nachricht mit dem Link zu Shazim, bereit zum Weiterschicken. |
 | 🪟 **Kompaktes Widget** | Kleine, immer sichtbare Karte: Cover, Titel, Künstler, Auto Shazim, Shazim-Taste und die aktuelle Textzeile. |
 | 📊 **Statistik** | Titel und Shazims, 30-Tage-Diagramm, Titel des Monats, am häufigsten geshazimt, erster Titel, Top-Künstler und Genres, PC / Mikro / Auto. |
 | 🔔 **Shazim-Pop-up** | Findet Auto Shazim einen Titel, erscheint eine kleine Karte über der Taskleiste, ohne den Fokus zu stehlen. Oder eine Windows-Benachrichtigung, mit oder ohne Ton. |
