@@ -19,6 +19,16 @@ public class AppSettings
     public WidgetSettings Widget { get; set; } = new();
     public LyricsSettings Lyrics { get; set; } = new();
     public PlayerSettings Player { get; set; } = new();
+    public RadioSettings Radio { get; set; } = new();
+}
+
+/// <summary>Radio page: the country of "Popular" and the view shown (list or globe).</summary>
+public class RadioSettings
+{
+    /// <summary>Two-letter code chosen for "Popular"; empty = the country of Windows (France if unknown).</summary>
+    public string Country { get; set; } = "";
+    /// <summary>"list" or "globe".</summary>
+    public string View { get; set; } = "list";
 }
 
 public static class NotificationStyle
@@ -400,5 +410,8 @@ public class SettingsService
         s.AutoShazam.DuplicateWindowMinutes = Math.Clamp(s.AutoShazam.DuplicateWindowMinutes, 1, 1440);
         s.General.PreviewVolume = Math.Clamp(s.General.PreviewVolume, 0, 1);
         if (Array.IndexOf(ButtonEffect.All, s.General.ButtonEffect) < 0) s.General.ButtonEffect = ButtonEffect.Aura;
+        s.Radio ??= new();
+        s.Radio.Country = (s.Radio.Country ?? "").Trim().ToUpperInvariant() is { Length: 2 } rc && rc.All(char.IsAsciiLetterUpper) ? rc : "";
+        if (s.Radio.View is not ("list" or "globe")) s.Radio.View = "list";
     }
 }
