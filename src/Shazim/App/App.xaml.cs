@@ -467,6 +467,7 @@ public partial class App : Application
                 services.AddSingleton<Core.Video.YtDlpService>();
                 services.AddSingleton<Core.Player.ListeningLog>();
                 services.AddSingleton<Core.Library.PlaylistService>();
+                services.AddSingleton<Core.Library.PinService>();
                 services.AddSingleton<MusicDownloadService>();
                 services.AddSingleton(sp => new Core.Video.AudioCacheService(
                     sp.GetRequiredService<Core.Video.YtDlpService>(), sp.GetRequiredService<Core.Video.YouTubeVideoService>(),

@@ -48,6 +48,16 @@ public sealed class TrackItem : ObservableObject
         set { if (Set(ref _isFavorite, value)) Track.IsFavorite = value; }
     }
 
+    private bool _isPinned;
+    /// <summary>Pinned at the top of the library.</summary>
+    public bool IsPinned
+    {
+        get => _isPinned;
+        set { if (Set(ref _isPinned, value)) { OnPropertyChanged(nameof(PinIcon)); OnPropertyChanged(nameof(PinTip)); } }
+    }
+    public Geometry? PinIcon => IconView.Get(_isPinned ? "IconPushPinFill" : "IconPushPin");
+    public string PinTip => Loc.T(_isPinned ? "pins.unpin" : "pins.pin");
+
     public string Title => Track.DisplayTitle;
     public string Artist => Track.DisplayArtist;
     public string Album => Track.DisplayAlbum;

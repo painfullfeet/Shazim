@@ -59,7 +59,12 @@
                                 </Border>
                             </Grid>
                             <StackPanel Grid.Column="1" Margin="12,0,6,0" VerticalAlignment="Center">
-                                <TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}" FontWeight="SemiBold"/>
+                                <StackPanel Orientation="Horizontal">
+                                    <infra:IconView Data="{StaticResource IconPushPinFill}" Width="11" Height="11" Margin="0,0,5,1" VerticalAlignment="Center"
+                                                    Foreground="{DynamicResource WaveBrush}" ToolTip="{infra:T pins.pinned}"
+                                                    Visibility="{Binding Pinned, Converter={StaticResource VisibleWhen}}"/>
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}" FontWeight="SemiBold"/>
+                                </StackPanel>
                                 <TextBlock Text="{Binding CountText}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,2,0,0"/>
                             </StackPanel>
                         </Grid>
@@ -107,6 +112,8 @@
                                     <TextBlock x:Name="YouTubeText" Text="{infra:T youtube_list.button}"/>
                                 </StackPanel>
                             </Button>
+                            <Button x:Name="PinButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconPushPin}" Width="38" Height="38" FontSize="16" Margin="0,0,4,6"
+                                    Click="Pin_Click" ToolTip="{infra:T pins.pin_playlist}" AutomationProperties.Name="{infra:T pins.pin_playlist}"/>
                             <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconPencil}" Width="38" Height="38" FontSize="16" Margin="0,0,4,6"
                                     Click="Rename_Click" ToolTip="{infra:T playlist.rename}" AutomationProperties.Name="{infra:T playlist.rename}"/>
                             <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconTrash}" Width="38" Height="38" FontSize="16" Margin="0,0,4,6"

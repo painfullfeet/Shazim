@@ -136,6 +136,9 @@
                             <StackPanel Orientation="Horizontal">
                                 <infra:EqBars IsActive="{Binding IsPlaying}" Margin="0,0,8,2" VerticalAlignment="Center"
                                               Visibility="{Binding IsCurrent, Converter={StaticResource VisibleWhen}}"/>
+                                <infra:IconView Data="{StaticResource IconPushPinFill}" Width="12" Height="12" Margin="0,0,6,1" VerticalAlignment="Center"
+                                                Foreground="{DynamicResource WaveBrush}" ToolTip="{infra:T pins.pinned}"
+                                                Visibility="{Binding IsPinned, Converter={StaticResource VisibleWhen}}"/>
                                 <TextBlock x:Name="TitleText" Text="{Binding Title}" Style="{StaticResource BodyText}" FontWeight="SemiBold"/>
                             </StackPanel>
                             <TextBlock Text="{Binding Artist}" Style="{StaticResource MutedText}" Margin="0,2,0,0"/>
@@ -154,6 +157,8 @@
                         </StackPanel>
 
                         <StackPanel Grid.Column="5" Orientation="Horizontal" VerticalAlignment="Center">
+                            <Button Style="{StaticResource IconButton}" Tag="{Binding PinIcon}" FontSize="16" Width="34" Height="34" Click="Pin_Click"
+                                    ToolTip="{Binding PinTip}" AutomationProperties.Name="{Binding PinTip}"/>
                             <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconGlobe}" FontSize="16" Width="34" Height="34" Click="OpenIn_Click"
                                     ToolTip="{infra:T library.open_in}" AutomationProperties.Name="{infra:T library.open_in}"/>
                             <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconDownload}" FontSize="16" Width="34" Height="34" Click="Download_Click"
