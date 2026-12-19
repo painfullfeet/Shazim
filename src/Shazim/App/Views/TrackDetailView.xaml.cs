@@ -33,6 +33,7 @@ public partial class TrackDetailView : UserControl
         _now = services.GetRequiredService<NowPlayingService>();
         var settings = services.GetRequiredService<SettingsService>();
         _settingsLyricsEnabled = () => settings.GetSettings().Lyrics.Enabled;
+        _lyricsLook = () => settings.GetSettings().Lyrics;
         InitializeComponent();
         _lyricsTimer.Tick += (_, _) => Tick();
 
@@ -146,9 +147,13 @@ public partial class TrackDetailView : UserControl
     }
 
     private Func<bool> _settingsLyricsEnabled = () => true;
+    private Func<LyricsSettings> _lyricsLook = () => new LyricsSettings();
 
     private void ShowLyrics(Core.Lyrics.TrackLyrics? lyrics)
     {
+        var look = _lyricsLook();
+        _scale = LyricsLook.Scale(look.Size);
+        _align = LyricsLook.Alignment(look.Align);
         _lyrics = lyrics;
         LyricsSourceText.Text = Loc.F("lyrics.source_named", lyrics?.Source ?? "LRCLIB");
         _currentLine = -2;
@@ -176,6 +181,7 @@ public partial class TrackDetailView : UserControl
         {
             // Bigger as soon as there are lyrics; the sung line grows further when live.
             Text = text, Tag = text, TextWrapping = TextWrapping.Wrap, FontSize = muted ? 15 : BaseLyricSize, Margin = new Thickness(0, 5, 0, 5),
+            TextAlignment = muted ? TextAlignment.Left : _align,
             FontFamily = (FontFamily)FindResource("BodyFont")
         };
         t.SetResourceReference(TextBlock.ForegroundProperty, muted ? "MistBrush" : "PaperBrush");
@@ -282,7 +288,11 @@ public partial class TrackDetailView : UserControl
         }
     }
 
-    private const double BaseLyricSize = 18, LiveLyricSize = 28;
+    // Usual sizes, times the "text size" setting.
+    private double _scale = 1;
+    private TextAlignment _align = TextAlignment.Left;
+    private double BaseLyricSize => 18 * _scale;
+    private double LiveLyricSize => 28 * _scale;
 
     private void Highlight(int index, bool live)
     {

@@ -59,6 +59,9 @@ public class WidgetSettings
     /// <summary>0.55 (see-through) .. 1 (opaque).</summary>
     public double Opacity { get; set; } = 1;
     public bool ShowLyrics { get; set; } = true;
+
+    /// <summary>Lines of lyrics shown by the widget: 1 (current), 2 (+ next), 3 (previous, current, next).</summary>
+    public int LyricLines { get; set; } = 2;
 }
 
 public class PlayerSettings
@@ -122,6 +125,15 @@ public class LyricsSettings
 
     /// <summary>Word-by-word karaoke when available (timings from NetEase, unofficial; only artist and title are sent).</summary>
     public bool WordByWord { get; set; } = true;
+
+    public static readonly string[] Sizes = { "small", "normal", "large", "huge" };
+    public static readonly string[] Alignments = { "left", "center" };
+
+    /// <summary>Text size of the lyrics: "small", "normal", "large", "huge".</summary>
+    public string Size { get; set; } = "normal";
+
+    /// <summary>"left" or "center".</summary>
+    public string Align { get; set; } = "left";
 }
 
 public static class ButtonEffect
@@ -389,6 +401,9 @@ public class SettingsService
         s.Notifications.Enabled = s.Notifications.Style != NotificationStyle.None;
         if (s.General.Theme is not (ThemeMode.Night or ThemeMode.Midnight or ThemeMode.Light or ThemeMode.System or ThemeMode.Ascii)) s.General.Theme = ThemeMode.Night;
         if (Services.ThemeService.ParseHex(s.General.CustomAccent) == null) s.General.CustomAccent = "#FF4F7E";
+        if (Array.IndexOf(LyricsSettings.Sizes, s.Lyrics.Size) < 0) s.Lyrics.Size = "normal";
+        if (Array.IndexOf(LyricsSettings.Alignments, s.Lyrics.Align) < 0) s.Lyrics.Align = "left";
+        s.Widget.LyricLines = Math.Clamp(s.Widget.LyricLines, 1, 3);
         s.Widget.Opacity = Math.Clamp(double.IsFinite(s.Widget.Opacity) ? s.Widget.Opacity : 1, 0.55, 1);
         if (s.Audio.Source is not (AudioSource.Pc or AudioSource.Mic or AudioSource.Both)) s.Audio.Source = AudioSource.Pc;
         if (string.IsNullOrWhiteSpace(s.Audio.OutputDeviceId)) s.Audio.OutputDeviceId = AudioDevice.DefaultId;

@@ -456,6 +456,27 @@
                     <ToggleButton x:Name="WidgetLyricsSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Any_Click">
                         <TextBlock Text="{infra:T widget.show_lyrics}" Style="{StaticResource RowLabel}"/>
                     </ToggleButton>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T widget.lyric_lines}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T widget.lyric_lines_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="WidgetLinesCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Any_Changed"/>
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T lyrics.size}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T lyrics.size_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="LyricsSizeCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Any_Changed"/>
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T lyrics.align}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T lyrics.align_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="LyricsAlignCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Any_Changed"/>
+                    </Grid>
                     <ToggleButton x:Name="LyricsSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Any_Click">
                         <StackPanel>
                             <TextBlock Text="{infra:T lyrics.enabled}" Style="{StaticResource RowLabel}"/>

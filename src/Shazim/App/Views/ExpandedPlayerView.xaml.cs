@@ -19,6 +19,8 @@ public partial class ExpandedPlayerView : UserControl
     private readonly PlayerService _player;
     private readonly LyricsService _lyricsService;
     private readonly NowPlayingService _now;
+    private readonly SettingsService _settings;
+    private (string Size, string Align) _look;
     /// <summary>Offset of the current song's lyrics (seconds added to the position), remembered per song.</summary>
     private double _offset;
     private TrackLyrics? _lyrics;
@@ -33,6 +35,15 @@ public partial class ExpandedPlayerView : UserControl
         _player = services.GetRequiredService<PlayerService>();
         _lyricsService = services.GetRequiredService<LyricsService>();
         _now = services.GetRequiredService<NowPlayingService>();
+        _settings = services.GetRequiredService<SettingsService>();
+        // A new text size or alignment: lay the lyrics out again.
+        _settings.Saved += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            var look = (_settings.GetSettings().Lyrics.Size, _settings.GetSettings().Lyrics.Align);
+            if (look == _look) return;
+            _lyricsFor = null;
+            if (IsVisible) UpdateAll();
+        });
         _now.Changed += (_, _) => { if (IsVisible) RefreshNudge(); };
         _player.PropertyChanged += OnPlayerChanged;
         _player.PropertyChanged += (_, e) =>
@@ -106,6 +117,10 @@ public partial class ExpandedPlayerView : UserControl
         }
         LyricsEmpty.Visibility = Visibility.Collapsed;
         RefreshNudge();
+        var ls = _settings.GetSettings().Lyrics;
+        _look = (ls.Size, ls.Align);
+        double size = 21 * LyricsLook.Scale(ls.Size);
+        var align = LyricsLook.Alignment(ls.Align);
         var paper = (TryFindResource("PaperBrush") as SolidColorBrush)?.Color ?? Colors.White;
         var rest = Color.FromArgb(0x5A, paper.R, paper.G, paper.B);
         for (int n = 0; n < lyrics.Lines.Count; n++)
@@ -113,7 +128,8 @@ public partial class ExpandedPlayerView : UserControl
             var line = lyrics.Lines[n];
             var tb = new TextBlock
             {
-                TextWrapping = TextWrapping.Wrap, FontSize = 21, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 16),
+                TextWrapping = TextWrapping.Wrap, FontSize = size, FontWeight = FontWeights.Bold, Margin = new Thickness(0, 0, 0, 16),
+                TextAlignment = align,
                 Opacity = lyrics.IsSynced ? 0.42 : 0.85,
                 Cursor = lyrics.IsSynced ? Cursors.Hand : null,
                 Tag = line.Time

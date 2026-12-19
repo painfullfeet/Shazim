@@ -39,6 +39,9 @@ public partial class SettingsView : UserControl, IRefreshable
         Fill(ListenCombo, (8000, Sec(8)), (12000, Loc.F("unit.seconds_recommended", 12)), (16000, Sec(16)), (20000, Sec(20)));
         Fill(IntervalCombo, (5000, Sec(5)), (15000, Sec(15)), (30000, Sec(30)), (60000, Min(1)), (120000, Min(2)), (300000, Min(5)));
         Fill(DuplicateCombo, (5, Min(5)), (15, Min(15)), (30, Min(30)), (60, Hour(1)), (180, Hour(3)), (1440, Hour(24)));
+        Fill(WidgetLinesCombo, (1, Loc.T("widget.lines_1")), (2, Loc.T("widget.lines_2")), (3, Loc.T("widget.lines_3")));
+        foreach (var size in LyricsLook.Sizes) LyricsSizeCombo.Items.Add(new ComboBoxItem { Content = Loc.T("lyrics.size_" + size), Tag = size });
+        foreach (var align in LyricsLook.Alignments) LyricsAlignCombo.Items.Add(new ComboBoxItem { Content = Loc.T("lyrics.align_" + align), Tag = align });
         BuildLanguages();
         AboutLogo.Source = Brand.Logo;
         VersionText.Text = Loc.F("about.version", AppVersion());
@@ -258,6 +261,9 @@ public partial class SettingsView : UserControl, IRefreshable
             WidgetOpacitySlider.Value = s.Widget.Opacity;
             WidgetOpacityText.Text = $"{Math.Round(s.Widget.Opacity * 100)} %";
             WidgetLyricsSwitch.IsChecked = s.Widget.ShowLyrics;
+            SelectValue(WidgetLinesCombo, s.Widget.LyricLines);
+            Select(LyricsSizeCombo, s.Lyrics.Size);
+            Select(LyricsAlignCombo, s.Lyrics.Align);
             LyricsSwitch.IsChecked = s.Lyrics.Enabled;
             HotkeysSwitch.IsChecked = s.Hotkeys.Enabled;
             IdentifyHotkeyBox.Text = s.Hotkeys.Identify;
@@ -708,6 +714,9 @@ public partial class SettingsView : UserControl, IRefreshable
         s.Notifications.AutoOnly = AutoOnlySwitch.IsChecked == true;
         AutoOnlySwitch.IsEnabled = s.Notifications.Enabled;
         s.Widget.ShowLyrics = WidgetLyricsSwitch.IsChecked == true;
+        s.Widget.LyricLines = SelectedValue(WidgetLinesCombo, 2);
+        if (LyricsSizeCombo.SelectedItem is ComboBoxItem { Tag: string size }) s.Lyrics.Size = size;
+        if (LyricsAlignCombo.SelectedItem is ComboBoxItem { Tag: string align }) s.Lyrics.Align = align;
         s.Lyrics.Enabled = LyricsSwitch.IsChecked == true;
 
         s.Hotkeys.Enabled = HotkeysSwitch.IsChecked == true;
