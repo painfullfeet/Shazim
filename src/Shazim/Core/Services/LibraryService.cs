@@ -26,7 +26,36 @@ public class LibraryService
     /// <summary>Raised after any change (add, delete, favorite, clear).</summary>
     public event EventHandler? Changed;
 
-    private void OnChanged() => Changed?.Invoke(this, EventArgs.Empty);
+    private void OnChanged()
+    {
+        Interlocked.Increment(ref _version); // the in-memory list is out of date
+        _snapshot = null;
+        Changed?.Invoke(this, EventArgs.Empty);
+    }
+
+    // ===== In-memory list =====
+
+    /// <summary>
+    /// The library as last read, with each track's folded "title / artist / album" for search. Kept until the next
+    /// change, so typing in the search box or opening a page does not read the whole database again.
+    /// Every write goes through this service and calls <see cref="OnChanged"/>.
+    /// </summary>
+    private sealed record Snapshot(int Version, List<Track> Tracks, string[] SearchKeys);
+
+    private volatile Snapshot? _snapshot;
+    private const char Sep = '\u0000'; // cannot appear in a folded title, artist or album (Fold drops it)
+    private int _version;
+
+    private async Task<Snapshot> GetSnapshotAsync()
+    {
+        if (_snapshot is { } s && s.Version == Volatile.Read(ref _version)) return s;
+        int version = Volatile.Read(ref _version);
+        var tracks = await _repository.GetAllTracksAsync().ConfigureAwait(false);
+        var keys = tracks.Select(t => Fold(t.Title) + Sep + Fold(t.Artist) + Sep + Fold(t.Album)).ToArray();
+        var fresh = new Snapshot(version, tracks, keys);
+        if (version == Volatile.Read(ref _version)) _snapshot = fresh; // a change during the read: do not keep it
+        return fresh;
+    }
 
     public async Task<string> AddTrackAsync(Track track)
     {
@@ -53,18 +82,20 @@ public class LibraryService
         return id;
     }
 
-    public Task<List<Track>> GetAllAsync() => _repository.GetAllTracksAsync();
+    /// <summary>All tracks, most recently detected first. Copies: callers may change them freely.</summary>
+    public async Task<List<Track>> GetAllAsync() =>
+        (await GetSnapshotAsync().ConfigureAwait(false)).Tracks.Select(t => t.Clone()).ToList();
 
     /// <summary>Searches title, artist and album (accent and case insensitive), then sorts.</summary>
     public async Task<List<Track>> SearchAsync(string? query, LibrarySort sort = LibrarySort.Recent)
     {
-        var tracks = await _repository.GetAllTracksAsync().ConfigureAwait(false);
-        IEnumerable<Track> result = tracks;
+        var snapshot = await GetSnapshotAsync().ConfigureAwait(false);
+        IEnumerable<Track> result = snapshot.Tracks;
 
         if (!string.IsNullOrWhiteSpace(query))
         {
-            var q = Fold(query);
-            result = result.Where(t => Fold(t.Title).Contains(q) || Fold(t.Artist).Contains(q) || Fold(t.Album).Contains(q));
+            var q = Fold(query.Trim());
+            result = snapshot.Tracks.Where((_, i) => snapshot.SearchKeys[i].Contains(q, StringComparison.Ordinal));
         }
 
         result = sort switch
@@ -74,7 +105,7 @@ public class LibraryService
             LibrarySort.MostPlayed => result.OrderByDescending(t => t.DetectionCount).ThenByDescending(t => t.LastDetectedAt),
             _ => result
         };
-        return result.ToList();
+        return result.Select(t => t.Clone()).ToList();
     }
 
     private static string Fold(string? s)
@@ -83,7 +114,7 @@ public class LibraryService
         var normalized = s.Normalize(NormalizationForm.FormD);
         var sb = new StringBuilder(normalized.Length);
         foreach (var c in normalized)
-            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+            if (c != Sep && System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
                 sb.Append(char.ToLowerInvariant(c));
         return sb.ToString();
     }
@@ -122,8 +153,11 @@ public class LibraryService
         if (await _repository.GetTrackByIdAsync(track.Id).ConfigureAwait(false) is { } byId) return byId;
         string a = Fold(track.Artist), t = Fold(track.Title);
         if (a.Length == 0 || t.Length == 0) return null;
-        var all = await _repository.GetAllTracksAsync().ConfigureAwait(false);
-        return all.FirstOrDefault(x => Fold(x.Artist) == a && Fold(x.Title) == t);
+        // The search keys already hold the folded title and artist: no database read, no folding per track.
+        var snapshot = await GetSnapshotAsync().ConfigureAwait(false);
+        var prefix = t + Sep + a + Sep;
+        int i = Array.FindIndex(snapshot.SearchKeys, k => k.StartsWith(prefix, StringComparison.Ordinal));
+        return i < 0 ? null : snapshot.Tracks[i].Clone();
     }
 
     /// <summary>
@@ -133,17 +167,21 @@ public class LibraryService
     public async Task<Track> LikeAsync(Track track, bool like)
     {
         var existing = await FindSameAsync(track).ConfigureAwait(false);
-        if (existing == null)
+        if (existing == null && !like) { track.IsFavorite = false; return track; }
+        try
         {
-            if (!like) { track.IsFavorite = false; return track; }
-            await _repository.UpsertTrackAsync(track).ConfigureAwait(false);
-            existing = track;
-            _logger.LogInformation("Track liked from search: {Artist} - {Title}", track.Artist, track.Title);
+            if (existing == null)
+            {
+                await _repository.UpsertTrackAsync(track).ConfigureAwait(false);
+                existing = track;
+                _logger.LogInformation("Track liked from search: {Artist} - {Title}", track.Artist, track.Title);
+            }
+            await _repository.SetFavoriteAsync(existing.Id, like).ConfigureAwait(false);
+            existing.IsFavorite = like;
+            return existing;
         }
-        await _repository.SetFavoriteAsync(existing.Id, like).ConfigureAwait(false);
-        existing.IsFavorite = like;
-        OnChanged();
-        return existing;
+        finally { OnChanged(); } // even after a failure half-way: the track may already be saved
+
     }
 
     public async Task DeleteTrackAsync(string trackId)
@@ -157,7 +195,7 @@ public class LibraryService
     public async Task<LibraryStats> GetStatsAsync(DateTime now)
     {
         var detections = await _repository.GetAllDetectionsAsync().ConfigureAwait(false);
-        var tracks = await _repository.GetAllTracksAsync().ConfigureAwait(false);
+        var tracks = await GetAllAsync().ConfigureAwait(false);
         return LibraryStats.Compute(detections, tracks, now);
     }
 
@@ -231,6 +269,16 @@ public class LibraryService
     /// and favourites are added.
     /// </summary>
     public async Task<ImportResult> ImportAsync(LibraryArchive archive)
+    {
+        try { return await ImportCoreAsync(archive).ConfigureAwait(false); }
+        catch
+        {
+            OnChanged(); // stopped half-way: what was already written must show
+            throw;
+        }
+    }
+
+    private async Task<ImportResult> ImportCoreAsync(LibraryArchive archive)
     {
         int tracksAdded = 0, detectionsAdded = 0, favoritesAdded = 0;
         // Archive id → id in this library (the same song may already be here under another id,
