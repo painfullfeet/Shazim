@@ -359,6 +359,7 @@ public partial class App : Application
                 services.AddSingleton<Core.Services.TrackExtrasService>();
                 services.AddSingleton<NowPlayingService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
+                services.AddSingleton<Core.Catalog.DeezerCatalogService>();
                 services.AddSingleton<Core.Services.MusicBrainzService>();
                 services.AddSingleton<Core.Radio.RadioService>();
                 services.AddSingleton<SuggestionService>();
@@ -434,6 +435,13 @@ public partial class App : Application
     public void ShowTrackInMain(Core.Models.Track track) => _main?.ShowTrack(track);
 
     public void NavigateMain(string page) => _main?.Navigate(page);
+
+    /// <summary>Shows the main window on the artist's page.</summary>
+    public void ShowArtist(string artist)
+    {
+        ShowMainWindow();
+        _main?.ShowArtist(artist);
+    }
 
     public void ShowMainWindow()
     {

@@ -139,3 +139,10 @@ Auto Shazim se met en pause tant que le lecteur joue, pour ne pas reconnaître l
 | `UpdateService` (portable) | Pas d'installateur : une fois Shazim fermé, le nouvel exe vérifié (SHA-256) remplace l'ancien dans son dossier et redémarre ; les données à côté ne sont pas touchées |
 | `release.ps1` (portable) | Construit aussi `Shazim-<version>-portable-x64.zip` (avec `portable.txt`) et l'ajoute à `SHA256SUMS.txt` |
 | `Shell.DonateUrl`, `Shell.ShareApp` | Boutons Soutenir et Partager (3.1.2), dans la barre latérale et dans *À propos* : Soutenir ouvre Buy Me a Coffee ; Partager copie un court message avec le lien du dépôt (le bouton affiche « Copié ! » 2 s), ou ouvre la page si le presse-papiers est occupé. Masqués quand la fenêtre est trop basse |
+
+## Version 3.3
+
+| Élément | Rôle |
+|---|---|
+| `Core/Catalog/DeezerCatalogService` | Catalogue public de Deezer (sans clé ni compte) : artiste par nom (accents et casse ignorés), titres populaires, albums et singles (un par titre, du plus récent au plus ancien), morceaux d'un album, artistes proches. Seuls des noms d'artistes et des identifiants Deezer sont envoyés ; réponses gardées une heure en mémoire |
+| `Views/ArtistView` | Page artiste : photo, titres populaires, discographie (un clic lit l'album), artistes proches (ouverts dans la même page, Retour revient en arrière), nombre de Shazams de l'artiste. Ouverte depuis le nom de l'artiste sur la fiche d'un morceau et dans la barre du lecteur |
