@@ -296,6 +296,14 @@ public sealed class PlayerService : ObservableObject
             Transition(ready, Math.Min(p.CrossfadeSeconds, 2.5));
             return;
         }
+        if (auto && StopAfterCurrent)
+        {
+            // Sleep timer "end of this song": stop here instead of going on.
+            StopAfterCurrent = false;
+            StopOutputs(); IsPlaying = false; Position = 0;
+            StoppedAfterTrack?.Invoke(this, EventArgs.Empty);
+            return;
+        }
         if (!_queue.HasNext && _queue.Repeat == RepeatMode.Off && p.Autoplay) await AddSimilarAsync();
         var next = _queue.Next(auto);
         if (next == null) { if (auto) { StopOutputs(); IsPlaying = false; Position = 0; } return; }
@@ -389,8 +397,15 @@ public sealed class PlayerService : ObservableObject
         finally { _prefetching = false; }
     }
 
+    /// <summary>Sleep timer "end of this song": no crossfade into the next one, playback stops at the end.</summary>
+    public bool StopAfterCurrent { get; set; }
+
+    /// <summary>Raised when playback stopped because of <see cref="StopAfterCurrent"/>.</summary>
+    public event EventHandler? StoppedAfterTrack;
+
     private void MaybeTransition()
     {
+        if (StopAfterCurrent) return;
         if (_mode != PlayerMode.Video || !_isPlaying || _queue.Repeat == RepeatMode.One || _duration < 20) return;
         if (PeekNext() is { } local && FindLocal(local) != null) return; // the user's file plays at the end instead
         var p = _settings.GetSettings().Player;
@@ -465,6 +480,14 @@ public sealed class PlayerService : ObservableObject
         _engine.SetVolume(_preview.Gain);
     }
     private int VideoVolume => (int)Math.Round(_preview.Gain * 100);
+
+    /// <summary>Lowers the music to <paramref name="factor"/> of the volume (sleep timer fade); <see cref="ApplyVolume"/> restores it.</summary>
+    public void SetFade(double factor)
+    {
+        factor = Math.Clamp(factor, 0, 1);
+        _host?.SetVolume((int)Math.Round(VideoVolume * factor));
+        _engine.SetVolume(_preview.Gain * factor);
+    }
 
     public void Stop()
     {
@@ -920,7 +943,7 @@ public sealed class PlayerService : ObservableObject
     private void MaybeTransitionLocal()
     {
         var p = _settings.GetSettings().Player;
-        if (!_isPlaying || _queue.Repeat == RepeatMode.One || _duration < 20) return;
+        if (StopAfterCurrent || !_isPlaying || _queue.Repeat == RepeatMode.One || _duration < 20) return;
         double remaining = _duration - _position;
         double lead = p.Crossfade ? p.CrossfadeSeconds : p.Gapless ? 0.25 : -1;
         if (remaining <= lead + 25 && _prefetched?.TrackId != PeekNext()?.Id) _ = PrefetchNextAsync();

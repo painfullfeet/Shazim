@@ -360,6 +360,7 @@ public partial class App : Application
                 services.AddSingleton<Core.Lyrics.LyricsOffsets>();
                 services.AddSingleton<Core.Lyrics.LyricsTranslator>();
                 services.AddSingleton<NowPlayingService>();
+                services.AddSingleton<SleepTimerService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
                 services.AddSingleton<Core.Services.MusicBrainzService>();
                 services.AddSingleton<Core.Radio.RadioService>();
