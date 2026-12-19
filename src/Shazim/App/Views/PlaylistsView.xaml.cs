@@ -121,45 +121,10 @@ public partial class PlaylistsView : UserControl, IRefreshable
         var moment = new MenuItem { Header = Loc.T("mix.period_moment"), ToolTip = Loc.T("mix.moment_tip") };
         moment.Click += async (_, _) => await CreateMixAsync("moment");
         menu.Items.Add(moment);
-        var blend = new MenuItem { Header = Loc.T("blend.menu"), ToolTip = Loc.T("blend.tip") };
-        blend.Click += async (_, _) => await CreateBlendAsync();
-        menu.Items.Add(blend);
         menu.IsOpen = true;
     }
 
-    /// <summary>Blend with a friend: their Shazim JSON export (Library > Export) mixed with this library.</summary>
-    private async Task CreateBlendAsync()
-    {
-        var dialog = new Microsoft.Win32.OpenFileDialog { Filter = Loc.T("blend.filter") + " (*.json)|*.json", Title = Loc.T("blend.menu") };
-        if (dialog.ShowDialog(Window.GetWindow(this)) != true) return;
-        MixButton.IsEnabled = false;
-        try
-        {
-            Core.Services.LibraryService.LibraryArchive archive;
-            try { archive = await Core.Services.LibraryService.ReadExportAsync(dialog.FileName); }
-            catch (Exception ex) when (ex is System.IO.IOException or System.Text.Json.JsonException or System.IO.InvalidDataException or UnauthorizedAccessException)
-            {
-                MessageBox.Show(Window.GetWindow(this), Loc.T("blend.bad_file"), Loc.T("blend.menu"), MessageBoxButton.OK, MessageBoxImage.Warning);
-                return;
-            }
-            var counts = archive.Detections.GroupBy(d => d.TrackId).ToDictionary(g => g.Key, g => g.Count());
-            foreach (var t in archive.Tracks) t.IsFavorite |= archive.FavoriteIds.Contains(t.Id);
-            var result = Blend.Build(await _library.GetAllAsync(), archive.Tracks, counts);
-            if (result.Tracks.Count == 0)
-            {
-                MessageBox.Show(Window.GetWindow(this), Loc.T("blend.empty"), Loc.T("blend.menu"), MessageBoxButton.OK, MessageBoxImage.Information);
-                return;
-            }
-            var friend = System.IO.Path.GetFileNameWithoutExtension(dialog.FileName);
-            if (friend.Length > 30) friend = friend[..30];
-            Select(_playlists.Create(Loc.F("blend.name", friend), result.Tracks).Id);
-            MessageBox.Show(Window.GetWindow(this), Loc.F("blend.done", result.Tracks.Count, result.Common), Loc.T("blend.menu"),
-                MessageBoxButton.OK, MessageBoxImage.Information);
-        }
-        finally { MixButton.IsEnabled = true; }
-    }
-
-        private async Task CreateMixAsync(string period)
+    private async Task CreateMixAsync(string period)
     {
         MixButton.IsEnabled = false;
         try
