@@ -785,7 +785,6 @@ public partial class SettingsView : UserControl, IRefreshable
 
     // ===== À propos =====
 
-    public const string RepositoryUrl = "https://github.com/painfullfeet/Shazim";
 
     private static string AppVersion()
     {
@@ -824,7 +823,14 @@ public partial class SettingsView : UserControl, IRefreshable
         ShowSaved(Loc.T(g.RainbowMode ? "easter.on" : "easter.off"));
     }
 
-    private void GitHub_Click(object sender, RoutedEventArgs e) => Infrastructure.Shell.Open(RepositoryUrl);
+    private void GitHub_Click(object sender, RoutedEventArgs e) => Infrastructure.Shell.Open(Infrastructure.Shell.RepositoryUrl);
+
+    private void Donate_Click(object sender, RoutedEventArgs e) => Infrastructure.Shell.Open(Infrastructure.Shell.DonateUrl);
+
+    private void Share_Click(object sender, RoutedEventArgs e)
+    {
+        if (Infrastructure.Shell.ShareApp()) ShowSaved(Loc.T("detail.copied"));
+    }
 
     private async void CheckUpdate_Click(object sender, RoutedEventArgs e)
     {
@@ -848,7 +854,7 @@ public partial class SettingsView : UserControl, IRefreshable
         }
     }
 
-    private void Licenses_Click(object sender, RoutedEventArgs e) => Infrastructure.Shell.Open(RepositoryUrl + "#licences");
+    private void Licenses_Click(object sender, RoutedEventArgs e) => Infrastructure.Shell.Open(Infrastructure.Shell.RepositoryUrl + "#licences");
 
     // ===== Données =====
 

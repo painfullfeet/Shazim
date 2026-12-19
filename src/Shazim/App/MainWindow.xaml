@@ -71,6 +71,24 @@
                                      GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.reglages}"/>
                     </StackPanel>
 
+                    <!-- Don + partage (icônes seules quand la barre est réduite) -->
+                    <UniformGrid x:Name="SupportPanel" Grid.Row="2" Columns="2" VerticalAlignment="Bottom" Margin="-4,8,-4,10">
+                        <Button Style="{StaticResource SecondaryButton}" Padding="4,8" Margin="4,2" FontSize="13" Click="Donate_Click"
+                                ToolTip="{infra:T support.donate_hint}" AutomationProperties.Name="{infra:T support.donate_hint}">
+                            <StackPanel Orientation="Horizontal">
+                                <infra:IconView Data="{StaticResource IconCoffee}" Width="17" Height="17" Foreground="{DynamicResource SignalBrush}" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="DonateLabel" Text="{infra:T support.donate}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Style="{StaticResource SecondaryButton}" Padding="4,8" Margin="4,2" FontSize="13" Click="Share_Click"
+                                ToolTip="{infra:T share.hint}" AutomationProperties.Name="{infra:T share.hint}">
+                            <StackPanel Orientation="Horizontal">
+                                <infra:IconView x:Name="ShareIcon" Data="{StaticResource IconShareNetwork}" Width="17" Height="17" VerticalAlignment="Center"/>
+                                <TextBlock x:Name="ShareLabel" Text="{infra:T share.button}" Margin="7,0,0,0" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </UniformGrid>
+
                     <!-- Auto Shazim : carte complète -->
                     <Border x:Name="AutoCard" Grid.Row="3" Background="{DynamicResource InkBrush}" CornerRadius="16" Padding="14,12">
                         <StackPanel>

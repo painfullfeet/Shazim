@@ -51,6 +51,9 @@ public partial class MainWindow : Window
         _auto.StatusChanged += (_, _) => Dispatcher.BeginInvoke(UpdateAutoStatus);
         UpdateAutoStatus();
         StateChanged += (_, _) => UpdateMaximizeState();
+        // Small window with the player open: the menu and Auto Shazim come first, so these two step aside.
+        // ponytail: fixed height for 7 menu items; raise it when the menu grows.
+        Rail.SizeChanged += (_, _) => SupportPanel.Visibility = Rail.ActualHeight >= 565 ? Visibility.Visible : Visibility.Collapsed;
 
         // The big player covers the page only: any menu item brings the page back.
         NavPanel.PreviewMouseLeftButtonDown += (_, _) => _player.IsExpanded = false;
@@ -266,6 +269,8 @@ public partial class MainWindow : Window
         BrandText.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
         AutoCard.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
         AutoMini.Visibility = collapsed ? Visibility.Visible : Visibility.Collapsed;
+        SupportPanel.Columns = collapsed ? 1 : 2;
+        DonateLabel.Visibility = ShareLabel.Visibility = AutoCard.Visibility;
 
         // Collapsed: only the toggle stays at the top, centred in the narrow rail.
         BrandMark.Visibility = collapsed ? Visibility.Collapsed : Visibility.Visible;
@@ -289,6 +294,19 @@ public partial class MainWindow : Window
             s.General.SidebarCollapsed = collapsed;
             _settings.Save();
         }
+    }
+
+    private void Donate_Click(object sender, RoutedEventArgs e) => Shell.Open(Shell.DonateUrl);
+
+    private async void Share_Click(object sender, RoutedEventArgs e)
+    {
+        if (!Shell.ShareApp()) return;
+        // The button itself answers: a check mark and "Copied" for two seconds.
+        ShareIcon.Data = (Geometry)FindResource("IconCheck");
+        ShareLabel.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("[share.copied]") { Source = Loc.Instance });
+        await Task.Delay(2000);
+        ShareIcon.Data = (Geometry)FindResource("IconShareNetwork");
+        ShareLabel.SetBinding(TextBlock.TextProperty, new System.Windows.Data.Binding("[share.button]") { Source = Loc.Instance });
     }
 
     /// <summary>F11: maximised window with the rail tucked away, or back to normal.</summary>

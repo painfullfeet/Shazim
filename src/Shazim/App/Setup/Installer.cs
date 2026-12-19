@@ -194,8 +194,8 @@ public static class Installer
         key.SetValue("InstallLocation", InstallDir);
         key.SetValue("UninstallString", $"\"{InstalledExe}\" {UninstallArg}");
         key.SetValue("QuietUninstallString", $"\"{InstalledExe}\" {UninstallArg} --quiet");
-        key.SetValue("URLInfoAbout", Views.SettingsView.RepositoryUrl);
-        key.SetValue("HelpLink", Views.SettingsView.RepositoryUrl + "#readme");
+        key.SetValue("URLInfoAbout", Infrastructure.Shell.RepositoryUrl);
+        key.SetValue("HelpLink", Infrastructure.Shell.RepositoryUrl + "#readme");
         key.SetValue("NoModify", 1, RegistryValueKind.DWord);
         key.SetValue("NoRepair", 1, RegistryValueKind.DWord);
         key.SetValue("EstimatedSize", (int)(PackageSizeBytes / 1024), RegistryValueKind.DWord);

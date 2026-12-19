@@ -567,15 +567,27 @@
                         </TextBlock>
                         <TextBlock Text="{infra:T about.with_claude}" Style="{StaticResource MutedText}" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None"/>
                         <TextBlock Text="{infra:T about.credits}" Style="{StaticResource RowHint}" Margin="0,10,0,0" MaxWidth="560"/>
-                        <StackPanel Orientation="Horizontal" Margin="0,16,0,0">
-                            <Button Style="{StaticResource SecondaryButton}" Click="GitHub_Click" Margin="0,0,10,0">
+                        <WrapPanel Margin="0,16,0,0">
+                            <Button Style="{StaticResource PrimaryButton}" Click="Donate_Click" Margin="0,0,10,8" ToolTip="{infra:T support.donate_hint}">
+                                <StackPanel Orientation="Horizontal">
+                                    <infra:IconView Data="{StaticResource IconCoffee}" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{infra:T support.donate_long}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource SecondaryButton}" Click="Share_Click" Margin="0,0,10,8" ToolTip="{infra:T share.hint}">
+                                <StackPanel Orientation="Horizontal">
+                                    <infra:IconView Data="{StaticResource IconShareNetwork}" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
+                                    <TextBlock Text="{infra:T share.button}"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Style="{StaticResource SecondaryButton}" Click="GitHub_Click" Margin="0,0,10,8">
                                 <StackPanel Orientation="Horizontal">
                                     <infra:IconView Data="{StaticResource IconGlobe}" Width="16" Height="16" Margin="0,0,8,0" VerticalAlignment="Center"/>
                                     <TextBlock Text="{infra:T about.github}"/>
                                 </StackPanel>
                             </Button>
-                            <Button Style="{StaticResource GhostButton}" Content="{infra:T about.licenses}" Click="Licenses_Click"/>
-                        </StackPanel>
+                            <Button Style="{StaticResource GhostButton}" Content="{infra:T about.licenses}" Click="Licenses_Click" Margin="0,0,0,8"/>
+                        </WrapPanel>
 
                         <!-- Mises à jour -->
                         <Border Height="1" Background="{DynamicResource LineBrush}" Margin="0,18,0,8"/>

@@ -347,6 +347,16 @@ public sealed class VisibleWhenConverter : IValueConverter
 
 public static class Shell
 {
+    public const string RepositoryUrl = "https://github.com/painfullfeet/Shazim";
+    public const string DonateUrl = "https://buymeacoffee.com/painfullfeet";
+
+    /// <summary>Copies a short message with the link to Shazim. Clipboard busy: opens the page instead and returns false.</summary>
+    public static bool ShareApp()
+    {
+        try { Clipboard.SetText(Loc.T("share.message") + " " + RepositoryUrl); return true; }
+        catch { Open(RepositoryUrl); return false; }
+    }
+
     /// <summary>Opens a web (or Spotify/Deezer app) link. Anything else is refused, see <see cref="Core.Security.LinkPolicy"/>.</summary>
     public static void Open(string? url)
     {
