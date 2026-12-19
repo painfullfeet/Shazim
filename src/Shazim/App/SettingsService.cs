@@ -134,6 +134,14 @@ public class LyricsSettings
 
     /// <summary>"left" or "center".</summary>
     public string Align { get; set; } = "left";
+
+    public static readonly string[] ExtraModes = { "none", "translation", "romanization", "both" };
+
+    /// <summary>
+    /// Under each line: "none", "translation" (into the app's language), "romanization" (Latin letters for
+    /// Japanese, Korean…) or "both". Uses Google Translate (sends the lyrics text), so off by default.
+    /// </summary>
+    public string Extras { get; set; } = "none";
 }
 
 public static class ButtonEffect
@@ -403,6 +411,7 @@ public class SettingsService
         if (Services.ThemeService.ParseHex(s.General.CustomAccent) == null) s.General.CustomAccent = "#FF4F7E";
         if (Array.IndexOf(LyricsSettings.Sizes, s.Lyrics.Size) < 0) s.Lyrics.Size = "normal";
         if (Array.IndexOf(LyricsSettings.Alignments, s.Lyrics.Align) < 0) s.Lyrics.Align = "left";
+        if (Array.IndexOf(LyricsSettings.ExtraModes, s.Lyrics.Extras) < 0) s.Lyrics.Extras = "none";
         s.Widget.LyricLines = Math.Clamp(s.Widget.LyricLines, 1, 3);
         s.Widget.Opacity = Math.Clamp(double.IsFinite(s.Widget.Opacity) ? s.Widget.Opacity : 1, 0.55, 1);
         if (s.Audio.Source is not (AudioSource.Pc or AudioSource.Mic or AudioSource.Both)) s.Audio.Source = AudioSource.Pc;

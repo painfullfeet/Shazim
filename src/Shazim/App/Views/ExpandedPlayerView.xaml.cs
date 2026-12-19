@@ -18,9 +18,10 @@ public partial class ExpandedPlayerView : UserControl
 {
     private readonly PlayerService _player;
     private readonly LyricsService _lyricsService;
+    private readonly LyricsTranslator _translator;
     private readonly NowPlayingService _now;
     private readonly SettingsService _settings;
-    private (string Size, string Align) _look;
+    private (string Size, string Align, string Extras) _look;
     /// <summary>Offset of the current song's lyrics (seconds added to the position), remembered per song.</summary>
     private double _offset;
     private TrackLyrics? _lyrics;
@@ -34,12 +35,14 @@ public partial class ExpandedPlayerView : UserControl
         var services = App.Current.Services;
         _player = services.GetRequiredService<PlayerService>();
         _lyricsService = services.GetRequiredService<LyricsService>();
+        _translator = services.GetRequiredService<LyricsTranslator>();
         _now = services.GetRequiredService<NowPlayingService>();
         _settings = services.GetRequiredService<SettingsService>();
         // A new text size or alignment: lay the lyrics out again.
         _settings.Saved += (_, _) => Dispatcher.BeginInvoke(() =>
         {
-            var look = (_settings.GetSettings().Lyrics.Size, _settings.GetSettings().Lyrics.Align);
+            var l = _settings.GetSettings().Lyrics;
+            var look = (l.Size, l.Align, l.Extras);
             if (look == _look) return;
             _lyricsFor = null;
             if (IsVisible) UpdateAll();
@@ -122,7 +125,7 @@ public partial class ExpandedPlayerView : UserControl
         LyricsEmpty.Visibility = Visibility.Collapsed;
         RefreshNudge();
         var ls = _settings.GetSettings().Lyrics;
-        _look = (ls.Size, ls.Align);
+        _look = (ls.Size, ls.Align, ls.Extras);
         double size = 21 * LyricsLook.Scale(ls.Size);
         var align = LyricsLook.Alignment(ls.Align);
         var paper = (TryFindResource("PaperBrush") as SolidColorBrush)?.Color ?? Colors.White;
@@ -168,6 +171,22 @@ public partial class ExpandedPlayerView : UserControl
             _lines.Add(tb);
             _fills.Add(fills);
             LyricsPanel.Children.Add(tb);
+        }
+        if (LyricsExtrasView.Wanted(ls.Extras)) _ = AddExtrasAsync(track, lyrics, ls.Extras, size, align);
+    }
+
+    /// <summary>Romanization and/or translation under each line, once Google answered.</summary>
+    private async Task AddExtrasAsync(Core.Models.Track track, TrackLyrics lyrics, string mode, double size, TextAlignment align)
+    {
+        LyricsExtras? extras = null;
+        try { extras = await _translator.GetAsync(track.Id, lyrics, LyricsExtrasView.TargetLanguage()); } catch (Exception) { }
+        if (extras == null || _lyricsFor != track.Id || !ReferenceEquals(_lyrics, lyrics)) return;
+        for (int i = _lines.Count - 1; i >= 0; i--)
+        {
+            if (LyricsExtrasView.Text(extras, mode, i) is not { } text) continue;
+            _lines[i].Margin = new Thickness(0, 0, 0, 2);
+            int at = LyricsPanel.Children.IndexOf(_lines[i]) + 1;
+            LyricsPanel.Children.Insert(at, LyricsExtrasView.Make(text, Math.Round(size * 0.62), align, new Thickness(0, 0, 0, 16)));
         }
     }
 

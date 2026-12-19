@@ -315,6 +315,8 @@ public partial class SettingsView : UserControl, IRefreshable
             foreach (var eq in EqPreset.All) EqCombo.Items.Add(new ComboBoxItem { Content = Loc.T("eq." + eq), Tag = eq, ToolTip = Loc.T("eq." + eq + "_tip") });
             foreach (var p in Core.Lyrics.LyricsService.Providers.All)
                 LyricsSourceCombo.Items.Add(new ComboBoxItem { Content = Loc.T("lyrics.provider_" + p), Tag = p, ToolTip = Loc.T("lyrics.provider_" + p + "_tip") });
+            foreach (var mode in LyricsSettings.ExtraModes)
+                LyricsExtrasCombo.Items.Add(new ComboBoxItem { Content = Loc.T("lyrics.extras_" + mode), Tag = mode });
             var local = App.Current.Services.GetRequiredService<Core.Local.LocalMusicLibrary>();
             local.Changed += (_, _) => Dispatcher.BeginInvoke(UpdateLocalCount);
         }
@@ -342,6 +344,7 @@ public partial class SettingsView : UserControl, IRefreshable
         Select(PlayOutputCombo, pl.OutputDevice);
         Select(EqCombo, pl.Equalizer);
         Select(LyricsSourceCombo, s.Lyrics.Provider);
+        Select(LyricsExtrasCombo, s.Lyrics.Extras);
         WordByWordSwitch.IsChecked = s.Lyrics.WordByWord;
         FoldersText.Text = string.Join("\n", App.MusicFolders(pl));
         FoldersRow.IsEnabled = pl.UseLocalFiles;
@@ -517,6 +520,7 @@ public partial class SettingsView : UserControl, IRefreshable
         if (PlayOutputCombo.SelectedItem is ComboBoxItem { Tag: string dev }) pl.OutputDevice = dev;
         if (EqCombo.SelectedItem is ComboBoxItem { Tag: string eq }) pl.Equalizer = eq;
         if (LyricsSourceCombo.SelectedItem is ComboBoxItem { Tag: string ly }) s.Lyrics.Provider = ly;
+        if (LyricsExtrasCombo.SelectedItem is ComboBoxItem { Tag: string ex }) s.Lyrics.Extras = ex;
         s.Lyrics.WordByWord = WordByWordSwitch.IsChecked == true;
         FoldersRow.IsEnabled = pl.UseLocalFiles;
         FoldersRow.Opacity = pl.UseLocalFiles ? 1 : 0.5;

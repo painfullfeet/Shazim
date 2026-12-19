@@ -324,6 +324,13 @@
                             <TextBlock Text="{infra:T settings.word_by_word_hint}" Style="{StaticResource RowHint}" TextWrapping="Wrap" MaxWidth="560" HorizontalAlignment="Left"/>
                         </StackPanel>
                     </ToggleButton>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T lyrics.extras}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T lyrics.extras_hint}" Style="{StaticResource RowHint}" TextWrapping="Wrap" MaxWidth="460" HorizontalAlignment="Left"/>
+                        </StackPanel>
+                        <ComboBox x:Name="LyricsExtrasCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Player_Changed"/>
+                    </Grid>
                 </StackPanel>
             </Border>
 
