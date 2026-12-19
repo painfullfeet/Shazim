@@ -242,7 +242,7 @@ public class IdentificationService
         if (!(request.IsAuto && duplicate))
         {
             await _library.AddTrackAsync(track).ConfigureAwait(false);
-            await _library.RecordDetectionAsync(track.Id, result.Confidence, sourceName, request.IsAuto, sourceKind).ConfigureAwait(false);
+            await _library.RecordDetectionAsync(track.Id, result.Confidence, sourceName, request.IsAuto, sourceKind, app ?? "").ConfigureAwait(false);
         }
 
         _logger.LogInformation("Identified {Artist} - {Title} on {Source} in {Seconds:F1} s (duplicate: {Dup})",

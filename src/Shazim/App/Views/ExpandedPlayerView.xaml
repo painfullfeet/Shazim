@@ -77,6 +77,12 @@
                                 </Border>
                             </Popup>
                         </Grid>
+                        <Button Style="{StaticResource SecondaryButton}" Click="Karaoke_Click" Margin="0,0,8,0" ToolTip="{infra:T karaoke.tip}">
+                            <StackPanel Orientation="Horizontal">
+                                <infra:IconView Data="{StaticResource IconMicrophone}" Width="16" Height="16" Margin="0,0,8,0"/>
+                                <TextBlock Text="{infra:T karaoke.title}"/>
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource SecondaryButton}" Click="Collapse_Click" ToolTip="{infra:T player.collapse}">
                             <StackPanel Orientation="Horizontal">
                                 <infra:IconView Data="{StaticResource IconCornersIn}" Width="16" Height="16" Margin="0,0,8,0"/>
@@ -94,10 +100,23 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
-                    <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                        <infra:IconView Data="{StaticResource IconLyrics}" Width="16" Height="16" Foreground="{DynamicResource MistBrush}" Margin="0,0,8,0"/>
-                        <TextBlock Text="{infra:T player.lyrics}" Style="{StaticResource SectionTitle}" FontSize="14"/>
-                    </StackPanel>
+                    <DockPanel Margin="0,0,0,12">
+                        <!-- Lyrics early or late: moved by half seconds, remembered for the song -->
+                        <Button x:Name="WrongLyricsButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="8,2" FontSize="11" Margin="4,0,0,0"
+                                Content="{infra:T lyrics.wrong}" ToolTip="{infra:T lyrics.wrong_tip}" Click="WrongLyrics_Click" Visibility="Collapsed"/>
+                        <StackPanel x:Name="NudgePanel" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed" VerticalAlignment="Center">
+                            <Button Style="{StaticResource GhostButton}" Content="−" Padding="9,2" Click="NudgeEarlier_Click"
+                                    ToolTip="{infra:T lyrics.earlier}" AutomationProperties.Name="{infra:T lyrics.earlier}"/>
+                            <Button x:Name="NudgeText" Style="{StaticResource GhostButton}" Padding="6,2" FontSize="12" Click="NudgeReset_Click"
+                                    ToolTip="{infra:T lyrics.nudge_reset}" AutomationProperties.Name="{infra:T lyrics.nudge_reset}"/>
+                            <Button Style="{StaticResource GhostButton}" Content="+" Padding="9,2" Click="NudgeLater_Click"
+                                    ToolTip="{infra:T lyrics.later}" AutomationProperties.Name="{infra:T lyrics.later}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <infra:IconView Data="{StaticResource IconLyrics}" Width="16" Height="16" Foreground="{DynamicResource MistBrush}" Margin="0,0,8,0"/>
+                            <TextBlock Text="{infra:T player.lyrics}" Style="{StaticResource SectionTitle}" FontSize="14"/>
+                        </StackPanel>
+                    </DockPanel>
                     <ScrollViewer x:Name="LyricsScroll" Grid.Row="1" VerticalScrollBarVisibility="Hidden">
                         <StackPanel x:Name="LyricsPanel"/>
                     </ScrollViewer>

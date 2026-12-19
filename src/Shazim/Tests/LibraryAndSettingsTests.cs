@@ -1,4 +1,4 @@
-using System.Text.Json;
+﻿using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using Shazim.App;
 using Shazim.App.Services;
@@ -245,6 +245,23 @@ public class SettingsServiceTests
     }
 
     [Fact]
+    public void LyricsLook_UnknownValuesFallBack()
+    {
+        var path = TempPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """
+        { "lyrics": { "size": "gigantic", "align": "right" }, "widget": { "lyricLines": 9 } }
+        """);
+        var s = new SettingsService(path).GetSettings();
+        Assert.Equal("normal", s.Lyrics.Size);
+        Assert.Equal("left", s.Lyrics.Align);
+        Assert.Equal(3, s.Widget.LyricLines);
+
+        var fresh = new SettingsService(TempPath()).GetSettings();
+        Assert.Equal(2, fresh.Widget.LyricLines);
+    }
+
+    [Fact]
     public void LegacyFile_IsMigratedAndKeysAreErased()
     {
         var path = TempPath();
@@ -302,6 +319,33 @@ public class SettingsServiceTests
         Assert.Equal(1, s.AutoShazam.DuplicateWindowMinutes);
         Assert.Equal(AudioSource.Pc, s.Audio.Source);
         Assert.Equal("default", s.Audio.OutputDeviceId);
+    }
+
+    [Theory]
+    [InlineData("\"be\"", "list", "BE", "list")]
+    [InlineData("\" fr \"", "globe", "FR", "globe")]
+    [InlineData("\"France\"", "map", "", "list")]
+    [InlineData("\"1A\"", "list", "", "list")]
+    [InlineData("null", "list", "", "list")]
+    public void RadioSettings_CountryCodeAndViewAreChecked(string country, string view, string expectedCountry, string expectedView)
+    {
+        var path = TempPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, $$"""{ "version": 5, "radio": { "country": {{country}}, "view": "{{view}}" } }""");
+        var s = new SettingsService(path).GetSettings();
+        Assert.Equal(expectedCountry, s.Radio.Country);
+        Assert.Equal(expectedView, s.Radio.View);
+    }
+
+    [Fact]
+    public void RadioSettings_MissingSectionGetsDefaults()
+    {
+        var path = TempPath();
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, """{ "version": 5, "radio": null }""");
+        var s = new SettingsService(path).GetSettings();
+        Assert.Equal("", s.Radio.Country);
+        Assert.Equal("list", s.Radio.View);
     }
 }
 
