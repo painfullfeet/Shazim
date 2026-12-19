@@ -265,6 +265,7 @@ public partial class SettingsView : UserControl, IRefreshable
             Select(LyricsSizeCombo, s.Lyrics.Size);
             Select(LyricsAlignCombo, s.Lyrics.Align);
             LyricsSwitch.IsChecked = s.Lyrics.Enabled;
+            DesktopLyricsSwitch.IsChecked = s.Lyrics.Desktop;
             HotkeysSwitch.IsChecked = s.Hotkeys.Enabled;
             IdentifyHotkeyBox.Text = s.Hotkeys.Identify;
             AutoHotkeyBox.Text = s.Hotkeys.ToggleAuto;
@@ -726,6 +727,7 @@ public partial class SettingsView : UserControl, IRefreshable
         if (LyricsSizeCombo.SelectedItem is ComboBoxItem { Tag: string size }) s.Lyrics.Size = size;
         if (LyricsAlignCombo.SelectedItem is ComboBoxItem { Tag: string align }) s.Lyrics.Align = align;
         s.Lyrics.Enabled = LyricsSwitch.IsChecked == true;
+        s.Lyrics.Desktop = DesktopLyricsSwitch.IsChecked == true;
 
         s.Hotkeys.Enabled = HotkeysSwitch.IsChecked == true;
         IdentifyHotkeyBox.IsEnabled = AutoHotkeyBox.IsEnabled = s.Hotkeys.Enabled;

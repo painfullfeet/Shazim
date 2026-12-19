@@ -111,6 +111,7 @@ public partial class App : Application
         var auto = Services.GetRequiredService<AutoShazamService>();
         var controller = Services.GetRequiredService<IdentifyController>();
         Services.GetRequiredService<NowPlayingService>(); // follows every match from now on
+        try { Services.GetRequiredService<DesktopLyricsService>().Apply(); } catch (Exception ex) { _logger.LogError(ex, "Desktop lyrics not shown"); }
         try { Services.GetRequiredService<PlayerService>().RestoreSession(); } catch (Exception ex) { _logger.LogError(ex, "Player session not restored"); }
 
         _logger.LogDebug("Creating main window");
@@ -362,6 +363,7 @@ public partial class App : Application
                 services.AddSingleton<Core.Lyrics.LyricsTranslator>();
                 services.AddSingleton<NowPlayingService>();
                 services.AddSingleton<SleepTimerService>();
+                services.AddSingleton<DesktopLyricsService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
                 services.AddSingleton<Core.Services.MusicBrainzService>();
                 services.AddSingleton<Core.Radio.RadioService>();

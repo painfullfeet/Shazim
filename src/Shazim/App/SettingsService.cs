@@ -148,6 +148,9 @@ public class LyricsSettings
     /// Japanese, Korean…) or "both". Uses Google Translate (sends the lyrics text), so off by default.
     /// </summary>
     public string Extras { get; set; } = "none";
+
+    /// <summary>Show the line being sung over every window, low on the screen like subtitles.</summary>
+    public bool Desktop { get; set; }
 }
 
 public static class ButtonEffect

@@ -501,6 +501,12 @@
                         </StackPanel>
                         <ComboBox x:Name="LyricsAlignCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" SelectionChanged="Any_Changed"/>
                     </Grid>
+                    <ToggleButton x:Name="DesktopLyricsSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Any_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T desktop_lyrics.setting}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T desktop_lyrics.hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
                     <ToggleButton x:Name="LyricsSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Any_Click">
                         <StackPanel>
                             <TextBlock Text="{infra:T lyrics.enabled}" Style="{StaticResource RowLabel}"/>
