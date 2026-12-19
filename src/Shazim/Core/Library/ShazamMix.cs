@@ -34,4 +34,48 @@ public static class ShazamMix
         }
         return result;
     }
+
+    /// <summary>Part of the day of a local time: "morning" (5–12 h), "afternoon" (12–18 h), "evening" (18–23 h) or "night".</summary>
+    public static string PartOfDay(DateTime local) => local.Hour switch
+    {
+        >= 5 and < 12 => "morning",
+        >= 12 and < 18 => "afternoon",
+        >= 18 and < 23 => "evening",
+        _ => "night",
+    };
+
+    public static bool IsWeekend(DateTime local) => local.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday;
+
+    /// <summary>Hours between two times of day, around the clock (23 h and 1 h are 2 hours apart).</summary>
+    public static double HoursApart(DateTime a, DateTime b)
+    {
+        var d = Math.Abs(a.TimeOfDay.TotalHours - b.TimeOfDay.TotalHours);
+        return Math.Min(d, 24 - d);
+    }
+
+    /// <summary>
+    /// "For this moment": the songs most often found around this hour (±2 h), on the same kind of day
+    /// (week or weekend), over the last 6 months. Likes count a bit more. Falls back to any day when too few.
+    /// </summary>
+    public static List<Track> ForMoment(IEnumerable<Detection> detections, IReadOnlyDictionary<string, Track> tracksById, DateTime localNow, int max = 40)
+    {
+        var since = localNow.AddDays(-182).ToUniversalTime();
+        var near = detections.Where(d => d.DetectedAt >= since)
+                             .Select(d => (d, local: d.DetectedAt.Kind == DateTimeKind.Local ? d.DetectedAt : DateTime.SpecifyKind(d.DetectedAt, DateTimeKind.Utc).ToLocalTime()))
+                             .Where(x => HoursApart(x.local, localNow) <= 2)
+                             .ToList();
+        var sameKind = near.Where(x => IsWeekend(x.local) == IsWeekend(localNow)).ToList();
+        var pool = sameKind.Select(x => x.d.TrackId).Distinct().Count() >= 8 ? sameKind : near;
+
+        var scores = new Dictionary<string, (Track Track, double Score)>();
+        foreach (var (d, local) in pool)
+        {
+            if (!tracksById.TryGetValue(d.TrackId, out var track)) continue;
+            var key = PlaylistService.KeyOf(track);
+            double w = 1 + (2 - HoursApart(local, localNow)) / 4; // closer to now counts more (1 .. 1.5)
+            scores[key] = scores.TryGetValue(key, out var e) ? (e.Track, e.Score + w) : (track, w * (track.IsFavorite ? 1.5 : 1));
+        }
+        return scores.Values.OrderByDescending(x => x.Score).ThenBy(x => x.Track.DisplayTitle, StringComparer.CurrentCultureIgnoreCase)
+                     .Take(max).Select(x => x.Track).ToList();
+    }
 }
