@@ -173,6 +173,8 @@ public partial class App : Application
         _logger.LogInformation("Shazim started");
         _ = CheckUpdatesLaterAsync();
         _ = BackupLibraryLaterAsync();
+        // Shazam changed its service: the fix comes as an update, so look for one right away.
+        Services.GetRequiredService<IdentificationService>().ServiceChanged += (_, _) => Dispatcher.BeginInvoke(() => _ = LookForFixAsync());
         _ = ScanMusicAsync(TimeSpan.FromSeconds(12));
         _ = PrepareYtDlpAsync();
     }
@@ -255,6 +257,31 @@ public partial class App : Application
         catch (Exception ex)
         {
             _logger.LogWarning("Library backup skipped: {Message}", ex.Message);
+        }
+    }
+
+    private bool _lookedForFix;
+
+    /// <summary>
+    /// Once per run, when the recognition service stops understanding Shazim: checks GitHub at once (even if
+    /// already checked today or that version was skipped) and offers the update when there is one.
+    /// </summary>
+    private async Task LookForFixAsync()
+    {
+        if (_lookedForFix || _exiting) return;
+        _lookedForFix = true;
+        try
+        {
+            var result = await Services.GetRequiredService<UpdateService>().CheckAsync(manual: true);
+            _logger.LogInformation("Recognition service changed; update check: {Status}", result.Status.ToString());
+            if (result.Status == UpdateCheckStatus.Failed) _lookedForFix = false; // offline: try again next time
+            if (result is { Status: UpdateCheckStatus.Available, Release: { } release } && !_exiting)
+                _main?.ShowUpdate(release);
+        }
+        catch (Exception ex)
+        {
+            _lookedForFix = false;
+            _logger.LogWarning("Update check after a service change failed: {Message}", ex.Message);
         }
     }
 

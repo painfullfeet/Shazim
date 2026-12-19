@@ -27,6 +27,24 @@ public class ShazamRecognitionService : IMusicRecognitionService
     private readonly IAppHttpClientFactory _http;
     private readonly ILogger<ShazamRecognitionService> _logger;
 
+    /// <summary>Unexpected answers in a row; one alone may be a proxy page, a cut answer or an odd signature.</summary>
+    private int _anomalies;
+
+    /// <summary>How many unexpected answers in a row mean the service really changed.</summary>
+    internal const int AnomaliesBeforeChange = 3;
+
+    private RecognitionResult Anomaly(string what, RecognitionResult changed)
+    {
+        int count = Interlocked.Increment(ref _anomalies);
+        if (count < AnomaliesBeforeChange)
+        {
+            _logger.LogWarning("Unexpected Shazam answer ({Count} in a row): {What}", count, what);
+            return RecognitionResult.Failed(Name, CoreText.L("core.failed", "La reconnaissance a échoué."));
+        }
+        _logger.LogError(null, "Shazam service probably changed ({Count} unexpected answers in a row): {What}", count, what);
+        return changed;
+    }
+
     public ShazamRecognitionService(IAppHttpClientFactory http, ILogger<ShazamRecognitionService> logger)
     {
         _http = http;
@@ -83,13 +101,19 @@ public class ShazamRecognitionService : IMusicRecognitionService
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning("Shazam returned HTTP {Status}", (int)response.StatusCode);
+                if (IsChangedServiceStatus((int)response.StatusCode))
+                    return Anomaly($"HTTP {(int)response.StatusCode}", RecognitionResult.ChangedService(Name));
                 return (int)response.StatusCode == 429
                     ? RecognitionResult.Failed(Name, CoreText.L("core.rate_limited", "Trop de requêtes, réessayez dans quelques instants."), fatal: true)
                     : RecognitionResult.Failed(Name, CoreText.F("core.http_error", "Le service de reconnaissance a répondu {0}.", (int)response.StatusCode));
             }
 
             var json = await response.Content.ReadAsStringAsync(timeout.Token).ConfigureAwait(false);
-            return Parse(json);
+            var result = Parse(json);
+            if (result.ServiceChanged)
+                return Anomaly("unknown response: " + (json.Length > 300 ? json[..300] : json), result);
+            Interlocked.Exchange(ref _anomalies, 0); // the service answered normally
+            return result;
         }
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
@@ -103,11 +127,29 @@ public class ShazamRecognitionService : IMusicRecognitionService
         }
     }
 
+    /// <summary>
+    /// Answers that mean the request itself is no longer accepted (moved, removed, new format required),
+    /// as opposed to a passing problem (429, 5xx).
+    /// </summary>
+    internal static bool IsChangedServiceStatus(int status) => status is 400 or 404 or 405 or 410 or 415 or 422;
+
     /// <summary>Parses a Shazam tag response. Public for tests.</summary>
     public static RecognitionResult Parse(string json)
     {
-        using var doc = JsonDocument.Parse(json);
+        JsonDocument doc;
+        try { doc = JsonDocument.Parse(json); }
+        catch (JsonException) { return RecognitionResult.ChangedService(Name); }
+        using var _ = doc;
         var root = doc.RootElement;
+
+        // Every answer, match or not, has a "matches" array: without it, this is a format Shazim does not know
+        // (except a bare "try again with more audio").
+        if (root.ValueKind != JsonValueKind.Object || !root.TryGetProperty("matches", out var m0) || m0.ValueKind != JsonValueKind.Array)
+        {
+            if (root.ValueKind == JsonValueKind.Object && root.TryGetProperty("retryms", out var rm) && rm.TryGetInt32(out var retryMs))
+                return RecognitionResult.NoMatch(Name, retryMs);
+            return RecognitionResult.ChangedService(Name);
+        }
 
         bool hasMatch = root.TryGetProperty("matches", out var matches)
                         && matches.ValueKind == JsonValueKind.Array && matches.GetArrayLength() > 0;

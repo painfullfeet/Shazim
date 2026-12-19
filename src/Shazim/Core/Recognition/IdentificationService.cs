@@ -19,6 +19,9 @@ public sealed class IdentifyOutcome
     public string Message { get; init; } = "";
     public bool IsAuto { get; init; }
 
+    /// <summary>The recognition service changed in a way this version does not understand: only an update helps.</summary>
+    public bool ServiceChanged { get; init; }
+
     /// <summary>Source that heard the track (PC output or microphone name).</summary>
     public string SourceName { get; init; } = "";
 
@@ -70,6 +73,9 @@ public class IdentificationService
 
     /// <summary>Raised (on a worker thread) after a match was saved to the library.</summary>
     public event EventHandler<IdentifyOutcome>? TrackIdentified;
+
+    /// <summary>Raised (on a worker thread) when the recognition service no longer understands Shazim's requests.</summary>
+    public event EventHandler? ServiceChanged;
 
     public async Task<IdentifyOutcome> IdentifyAsync(IdentifyRequest request, IProgress<IdentifyProgress>? progress = null,
         CancellationToken ct = default)
@@ -161,9 +167,10 @@ public class IdentificationService
                     return await SaveAsync(match.Result, request, match.Session.DeviceName, kind, DateTime.UtcNow - started, anchor, app).ConfigureAwait(false);
                 }
 
+                // A no-match wins (some source works); among errors, the most telling one.
                 lastResult = results.Any(r => r.Result.Status == RecognitionStatus.NoMatch)
                     ? results.First(r => r.Result.Status == RecognitionStatus.NoMatch).Result
-                    : results[0].Result;
+                    : results.Select(r => r.Result).OrderByDescending(r => r.ServiceChanged).ThenByDescending(r => r.IsFatal).First();
 
                 // Network problems will not fix themselves in 4 seconds.
                 if (lastResult.Status == RecognitionStatus.Error && IsFatal(lastResult))
@@ -182,7 +189,18 @@ public class IdentificationService
             }
 
             if (lastResult is { Status: RecognitionStatus.Error })
-                return new IdentifyOutcome { Kind = IdentifyOutcomeKind.Error, IsAuto = request.IsAuto, Message = lastResult.Error ?? CoreText.L("core.failed", "La reconnaissance a échoué.") };
+            {
+                if (lastResult.ServiceChanged)
+                {
+                    try { ServiceChanged?.Invoke(this, EventArgs.Empty); }
+                    catch (Exception ex) { _logger.LogError(ex, "ServiceChanged handler failed"); }
+                }
+                return new IdentifyOutcome
+                {
+                    Kind = IdentifyOutcomeKind.Error, IsAuto = request.IsAuto, ServiceChanged = lastResult.ServiceChanged,
+                    Message = lastResult.Error ?? CoreText.L("core.failed", "La reconnaissance a échoué.")
+                };
+            }
 
             return new IdentifyOutcome
             {

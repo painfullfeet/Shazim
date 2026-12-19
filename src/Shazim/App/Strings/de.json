@@ -35,6 +35,7 @@
   "core.no_match": "Titel nicht gefunden. Versuche es bei einer markanteren Stelle (Refrain, Melodie).",
   "core.offline": "Keine Internetverbindung.",
   "core.rate_limited": "Zu viele Anfragen, versuche es gleich noch einmal.",
+  "core.service_changed": "Der Erkennungsdienst hat sich geändert und Shazim versteht ihn nicht mehr. Ein Shazim-Update behebt das: Einstellungen → Über → Nach Updates suchen.",
   "core.silence": "Kein Ton auf {0} erkannt. Spiele Musik ab und versuche es erneut.",
   "core.timeout": "Der Erkennungsdienst antwortet nicht.",
   "core.unexpected": "Unerwarteter Fehler bei der Erkennung.",

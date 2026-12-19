@@ -35,6 +35,7 @@
   "core.no_match": "Canción no encontrada. Inténtalo en una parte más reconocible (estribillo, melodía).",
   "core.offline": "Sin conexión a Internet.",
   "core.rate_limited": "Demasiadas solicitudes, inténtalo en unos instantes.",
+  "core.service_changed": "El servicio de reconocimiento ha cambiado y Shazim ya no lo entiende. Una actualización de Shazim lo solucionará: Ajustes → Acerca de → Buscar actualizaciones.",
   "core.silence": "No se detecta sonido en {0}. Pon música e inténtalo de nuevo.",
   "core.timeout": "El servicio de reconocimiento no responde.",
   "core.unexpected": "Error inesperado durante el reconocimiento.",
