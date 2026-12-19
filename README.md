@@ -34,7 +34,7 @@ It can also use your microphone for the music in the room, or both sources at on
 - **Synced lyrics**: karaoke-style lyrics that follow the song.
 - **Radio**: more than 50,000 internet stations; with Auto Shazim, every song they play lands in your library.
 - **Always there**: compact always-on-top widget, pop-up when a song is found, global shortcuts.
-- **Your style**: 4 themes, 5 accent colours or your own, 4 languages (English, French, Spanish, German).
+- **Your style**: 5 themes (ASCII included), 5 accent colours or your own, 4 languages (English, French, Spanish, German).
 - **Built-in updates**: checked once a day, verified (signature and SHA-256) before they install.
 
 ## Screenshots
@@ -54,7 +54,7 @@ It can also use your microphone for the music in the room, or both sources at on
 2. Run it, pick your options and click **Install**. No admin rights needed.
 3. Shazim installs for your Windows account only, in `%LOCALAPPDATA%\Programs\Shazim`.
 
-If Windows shows "Windows protected your PC", click **More info** then **Run anyway**. This happens with free software that has no paid code-signing certificate. You can check the file against the SHA-256 checksum published with each release.
+If Windows shows "Windows protected your PC", click **More info** then **Run anyway**. This happens with free software that has no paid code-signing certificate. You can check the file against the SHA-256 checksum published with each release: `Get-FileHash .\Shazim-Setup-x.y.z.exe`.
 
 **Update**: Shazim tells you when a new version is out and installs it in one click. Your library and settings are kept.<br>
 **Uninstall**: Windows Settings, Apps, Installed apps, Shazim, Uninstall. You choose whether to keep your library.
@@ -79,7 +79,9 @@ If Windows shows "Windows protected your PC", click **More info** then **Run any
 - Only a spectral fingerprint computed on your PC is sent for recognition, never the sound itself.
 - No account, no ads, no usage statistics, no geolocation.
 - Your data stays on your PC, in `%LOCALAPPDATA%\Shazim`.
-- Lyrics ([LRCLIB](https://lrclib.net)), video lookup and search only receive the artist, the title or the words you type. Details in [SECURITY.md](SECURITY.md).
+- Lyrics ([LRCLIB](https://lrclib.net)) only receive the artist, title, album and length; video lookup only the artist and title; Search only the words you type. Lyrics and the update check can be turned off in Settings.
+- yt-dlp is downloaded on first use and can be turned off (Settings, Playback). It is not allowed by YouTube's terms. When on, audio plays inside Shazim and upcoming songs are downloaded ahead into the data folder, with a size limit and a clear button.
+- Details in [SECURITY.md](SECURITY.md).
 
 ## FAQ
 
@@ -99,6 +101,12 @@ Try again during a more distinctive part, like the chorus. Very rare remixes, br
 <summary>Does it work offline?</summary>
 
 No, recognition needs the Internet. Your library stays available offline.
+</details>
+
+<details>
+<summary>Where is my data? How do I erase everything?</summary>
+
+In `%LOCALAPPDATA%\Shazim` (**Open the data folder** button in Settings). When uninstalling, tick the option to also delete your library and settings.
 </details>
 
 <details>

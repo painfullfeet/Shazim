@@ -34,7 +34,7 @@ También puede usar tu micrófono para la música de la habitación, o las dos f
 - **Letras sincronizadas**: estilo karaoke, siguen la canción.
 - **Radio**: más de 50 000 emisoras en línea; con Auto Shazim, cada canción que suena llega a tu biblioteca.
 - **Siempre a mano**: widget compacto siempre visible, aviso cuando se encuentra una canción, atajos globales.
-- **A tu gusto**: 4 temas, 5 colores de acento o el tuyo, 4 idiomas (español, inglés, francés, alemán).
+- **A tu gusto**: 5 temas (incluido ASCII), 5 colores de acento o el tuyo, 4 idiomas (español, inglés, francés, alemán).
 - **Actualizaciones integradas**: se comprueban una vez al día y se verifican (firma y SHA-256) antes de instalarse.
 
 ## Capturas
@@ -54,7 +54,7 @@ También puede usar tu micrófono para la música de la habitación, o las dos f
 2. Ejecútalo, elige tus opciones y pulsa **Instalar**. No hacen falta derechos de administrador.
 3. Shazim se instala solo para tu cuenta de Windows, en `%LOCALAPPDATA%\Programs\Shazim`.
 
-Si Windows muestra «Windows protegió su PC», pulsa **Más información** y luego **Ejecutar de todas formas**. Pasa con el software gratuito sin certificado de firma de pago. Puedes comprobar el archivo con la suma SHA-256 publicada en cada versión.
+Si Windows muestra «Windows protegió su PC», pulsa **Más información** y luego **Ejecutar de todas formas**. Pasa con el software gratuito sin certificado de firma de pago. Puedes comprobar el archivo con la suma SHA-256 publicada en cada versión: `Get-FileHash .\Shazim-Setup-x.y.z.exe`.
 
 **Actualizar**: Shazim te avisa cuando sale una nueva versión y la instala con un clic. Tu biblioteca y tus ajustes se conservan.<br>
 **Desinstalar**: Configuración de Windows, Aplicaciones, Aplicaciones instaladas, Shazim, Desinstalar. Eliges si conservas tu biblioteca.
@@ -63,7 +63,7 @@ Si Windows muestra «Windows protegió su PC», pulsa **Más información** y lu
 
 1. Pon música: un vídeo, un juego, un stream, Spotify.
 2. Pulsa el botón grande de la pantalla *Escuchar*, o la tecla `Espacio`.
-3. Unos segundos después se abre la ficha de la canción y se guarda en tu biblioteca.
+3. Unos segundos después se abre la ficha de la canción y la canción se guarda en tu biblioteca.
 
 | Atajo | Acción |
 |---|---|
@@ -79,7 +79,9 @@ Si Windows muestra «Windows protegió su PC», pulsa **Más información** y lu
 - Solo se envía una huella espectral calculada en tu PC, nunca el sonido.
 - Sin cuenta, sin anuncios, sin estadísticas de uso, sin geolocalización.
 - Tus datos se quedan en tu PC, en `%LOCALAPPDATA%\Shazim`.
-- Las letras ([LRCLIB](https://lrclib.net)), la búsqueda de vídeo y la búsqueda solo reciben el artista, el título o las palabras que escribes. Detalles en [SECURITY.md](SECURITY.md).
+- Las letras ([LRCLIB](https://lrclib.net)) solo reciben el artista, el título, el álbum y la duración; la búsqueda de vídeos, solo el artista y el título; la pestaña Buscar, solo las palabras que escribes. Las letras y la búsqueda de actualizaciones se pueden desactivar en Ajustes.
+- yt-dlp se descarga en el primer uso y se puede desactivar (Ajustes, Reproducción). No lo permiten las condiciones de YouTube. Activado, el audio se reproduce en Shazim y las próximas canciones se descargan por adelantado en la carpeta de datos, con un límite de tamaño y un botón para vaciarla.
+- Detalles en [SECURITY.md](SECURITY.md).
 
 ## Preguntas frecuentes
 
@@ -102,12 +104,18 @@ No, el reconocimiento necesita Internet. Tu biblioteca sigue disponible sin cone
 </details>
 
 <details>
+<summary>¿Dónde están mis datos? ¿Cómo lo borro todo?</summary>
+
+En `%LOCALAPPDATA%\Shazim` (botón **Abrir la carpeta de datos** en Ajustes). Al desinstalar, marca la opción para borrar también tu biblioteca y tus ajustes.
+</details>
+
+<details>
 <summary>¿Hay versión para Mac o Linux?</summary>
 
 No, Shazim es para Windows 10 y 11 (64 bits). En Linux, [SongRec](https://github.com/marin-m/SongRec), en el que se basa el reconocimiento, es una gran alternativa.
 </details>
 
-## Compilar
+## Compilar desde el código fuente
 
 Requisitos: Windows 10/11 y el [SDK de .NET 10](https://dotnet.microsoft.com/download/dotnet/10.0).
 
@@ -147,7 +155,7 @@ Creado por **Painfullfeet**, con la ayuda de [Claude](https://claude.ai), el asi
 
 Shazim es software libre bajo la licencia [GNU GPL v3](LICENSE).
 
-Shazim es un proyecto personal e independiente. No está afiliado, respaldado ni apoyado por Shazam ni Apple Inc. «Shazam» es una marca de Apple Inc. Shazim usa un servicio de reconocimiento no documentado que puede cambiar o dejar de funcionar en cualquier momento. Las portadas, títulos y avances pertenecen a sus propietarios.
+Shazim es un proyecto personal e independiente. No está afiliado a Shazam ni a Apple Inc., ni cuenta con su respaldo o apoyo. «Shazam» es una marca de Apple Inc. Shazim usa un servicio de reconocimiento no documentado que puede cambiar o dejar de funcionar en cualquier momento. Las portadas, títulos y avances pertenecen a sus propietarios.
 
 <br>
 

@@ -27,14 +27,14 @@ Am Handy öffnet man Shazam. Am PC läuft die Musik im Kopfhörer, und das Handy
 Shazim hört direkt den Ton deines Computers, ohne Mikrofon und ohne Kabel, und nennt dir den Titel in Sekunden.
 Es kann auch dein Mikrofon für die Musik im Raum nutzen, oder beide Quellen gleichzeitig.
 
-- **Erkennung**: PC-Ton, Mikrofon oder beides. Eine erste Antwort nach 4 Sekunden.
+- **Erkennung**: PC-Ton, Mikrofon oder beides. Eine erste Antwort nach 4 Sekunden Zuhören.
 - **Auto Shazim**: hört im Hintergrund zu, speichert jeden neuen Titel und zeigt, welche App ihn abgespielt hat.
 - **Ganze Titel**: jeden Song vollständig hören, mit Video, Überblenden, lückenloser Wiedergabe und Warteschlange. Deine eigenen Dateien (FLAC, MP3) haben Vorrang.
 - **Bibliothek**: Suche, Favoriten, Playlists, Hör-Statistik, Export als CSV oder JSON.
 - **Synchronisierte Songtexte**: im Karaoke-Stil, sie folgen dem Song.
 - **Radio**: über 50 000 Internetradios; mit Auto Shazim landet jeder gespielte Titel in deiner Bibliothek.
 - **Immer zur Hand**: kompaktes Widget im Vordergrund, Hinweis bei jedem gefundenen Titel, globale Tastenkürzel.
-- **Nach deinem Geschmack**: 4 Designs, 5 Akzentfarben oder deine eigene, 4 Sprachen (Deutsch, Englisch, Französisch, Spanisch).
+- **Nach deinem Geschmack**: 5 Designs (inklusive ASCII), 5 Akzentfarben oder deine eigene, 4 Sprachen (Deutsch, Englisch, Französisch, Spanisch).
 - **Eingebaute Updates**: einmal am Tag geprüft und vor der Installation verifiziert (Signatur und SHA-256).
 
 ## Screenshots
@@ -54,7 +54,7 @@ Es kann auch dein Mikrofon für die Musik im Raum nutzen, oder beide Quellen gle
 2. Starte die Datei, wähle deine Optionen und klicke auf **Installieren**. Keine Administratorrechte nötig.
 3. Shazim wird nur für dein Windows-Konto installiert, in `%LOCALAPPDATA%\Programs\Shazim`.
 
-Zeigt Windows „Der Computer wurde durch Windows geschützt“, klicke auf **Weitere Informationen** und dann **Trotzdem ausführen**. Das passiert bei kostenloser Software ohne kostenpflichtiges Signaturzertifikat. Du kannst die Datei mit der SHA-256-Prüfsumme prüfen, die mit jeder Version veröffentlicht wird.
+Zeigt Windows „Der Computer wurde durch Windows geschützt“, klicke auf **Weitere Informationen** und dann **Trotzdem ausführen**. Das passiert bei kostenloser Software ohne kostenpflichtiges Signaturzertifikat. Du kannst die Datei mit der SHA-256-Prüfsumme prüfen, die mit jeder Version veröffentlicht wird: `Get-FileHash .\Shazim-Setup-x.y.z.exe`.
 
 **Aktualisieren**: Shazim meldet neue Versionen und installiert sie mit einem Klick. Bibliothek und Einstellungen bleiben erhalten.<br>
 **Deinstallieren**: Windows-Einstellungen, Apps, Installierte Apps, Shazim, Deinstallieren. Du entscheidest, ob deine Bibliothek bleibt.
@@ -62,7 +62,7 @@ Zeigt Windows „Der Computer wurde durch Windows geschützt“, klicke auf **We
 ## Bedienung
 
 1. Spiele Musik ab: ein Video, ein Spiel, einen Stream, Spotify.
-2. Klicke auf die große Taste im Bildschirm *Hören* oder drücke die `Leertaste`.
+2. Klicke auf den großen Button im Bildschirm *Hören* oder drücke die `Leertaste`.
 3. Wenige Sekunden später öffnet sich die Titelseite, und der Titel ist in deiner Bibliothek gespeichert.
 
 | Kürzel | Aktion |
@@ -79,7 +79,9 @@ Zeigt Windows „Der Computer wurde durch Windows geschützt“, klicke auf **We
 - Gesendet wird nur ein auf deinem PC berechneter spektraler Fingerabdruck, nie der Ton.
 - Kein Konto, keine Werbung, keine Nutzungsstatistik, keine Standortdaten.
 - Deine Daten bleiben auf deinem PC, in `%LOCALAPPDATA%\Shazim`.
-- Songtexte ([LRCLIB](https://lrclib.net)), Videosuche und Suche erhalten nur Künstler, Titel oder die eingegebenen Wörter. Details in [SECURITY.md](SECURITY.md).
+- Songtexte ([LRCLIB](https://lrclib.net)) erhalten nur Künstler, Titel, Album und Länge; die Videosuche nur Künstler und Titel; die Suche nur die eingegebenen Wörter. Songtexte und Update-Prüfung lassen sich in den Einstellungen abschalten.
+- yt-dlp wird bei der ersten Nutzung geladen und lässt sich abschalten (Einstellungen, Wiedergabe). Die YouTube-Nutzungsbedingungen erlauben es nicht. Eingeschaltet wird der Ton in Shazim abgespielt, und die nächsten Titel werden vorab in den Datenordner geladen, mit Größenlimit und Leeren-Knopf.
+- Details in [SECURITY.md](SECURITY.md).
 
 ## Häufige Fragen
 
@@ -99,6 +101,12 @@ Versuche es bei einer markanteren Stelle, etwa dem Refrain. Sehr seltene Remixe,
 <summary>Funktioniert es offline?</summary>
 
 Nein, die Erkennung braucht Internet. Deine Bibliothek bleibt offline verfügbar.
+</details>
+
+<details>
+<summary>Wo sind meine Daten? Wie lösche ich alles?</summary>
+
+In `%LOCALAPPDATA%\Shazim` (Knopf **Datenordner öffnen** in den Einstellungen). Bei der Deinstallation kannst du auch Bibliothek und Einstellungen löschen lassen.
 </details>
 
 <details>
@@ -147,7 +155,7 @@ Erstellt von **Painfullfeet**, mit Hilfe von [Claude](https://claude.ai), dem KI
 
 Shazim ist freie Software unter der [GNU GPL v3](LICENSE).
 
-Shazim ist ein unabhängiges privates Projekt. Es ist weder mit Shazam noch mit Apple Inc. verbunden und wird von ihnen weder empfohlen noch unterstützt. „Shazam“ ist eine Marke von Apple Inc. Shazim nutzt einen nicht dokumentierten Erkennungsdienst, der sich jederzeit ändern oder eingestellt werden kann. Cover, Titel und Hörproben gehören ihren jeweiligen Eigentümern.
+Shazim ist ein unabhängiges privates Projekt. Es ist weder mit Shazam noch mit Apple Inc. verbunden und wird von ihnen weder empfohlen noch unterstützt. „Shazam“ ist eine Marke von Apple Inc. Shazim nutzt einen nicht dokumentierten Erkennungsdienst, der jederzeit geändert oder eingestellt werden kann. Cover, Titel und Hörproben gehören ihren jeweiligen Eigentümern.
 
 <br>
 
