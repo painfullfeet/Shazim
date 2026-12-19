@@ -643,6 +643,8 @@ public partial class SettingsView : UserControl, IRefreshable
     {
         bool compact = ActualWidth > 0 && ActualWidth < 720;
         CategoryPane.Width = compact ? 70 : 210;
+        SearchArea.Visibility = compact ? Visibility.Collapsed : Visibility.Visible;
+        if (compact && SearchBox.Text.Length > 0) SearchBox.Text = "";
         foreach (var (key, tab) in _tabs)
         {
             tab.Content = compact ? null : new TextBlock { Text = Loc.T("settings.cat_" + key), TextWrapping = TextWrapping.Wrap };
@@ -652,20 +654,136 @@ public partial class SettingsView : UserControl, IRefreshable
 
     public void SelectCategory(string key)
     {
+        if (_searching) { _category = key; SearchBox.Text = ""; return; } // clearing the search shows the category
         if (!_tabs.ContainsKey(key)) key = "general";
         _category = key;
         if (_tabs[key].IsChecked != true) _tabs[key].IsChecked = true;
         foreach (var (el, cat) in _sectionOf) el.Visibility = cat == key ? Visibility.Visible : Visibility.Collapsed;
-        // The first visible title must not keep the big gap meant to separate sections.
+        FixFirstTitle();
+        SettingsScroll.ScrollToTop();
+    }
+
+    /// <summary>The first visible title must not keep the big gap meant to separate sections.</summary>
+    private void FixFirstTitle()
+    {
         bool first = true;
-        foreach (var (el, cat) in _sectionOf)
+        foreach (var el in _sectionOf.Keys)
         {
-            if (cat != key || el is not TextBlock { Style: { } st } title || st != (Style)FindResource("SectionTitle")) continue;
+            if (el is not TextBlock { Style: { } st } title || st != (Style)FindResource("SectionTitle")) continue;
             if (!_titleMargin.TryGetValue(title, out var m)) _titleMargin[title] = m = title.Margin;
+            if (title.Visibility != Visibility.Visible) continue;
             title.Margin = first ? new Thickness(m.Left, 0, m.Right, m.Bottom) : m;
             first = false;
         }
+    }
+
+    // ===== Recherche dans les réglages =====
+
+    private bool _searching;
+    /// <summary>Visibility of every row before the search, so rows hidden on purpose (unused source...) stay hidden.</summary>
+    private readonly Dictionary<UIElement, Visibility> _rowVisibility = new();
+
+    private void Search_PreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && SearchBox.Text.Length > 0) { SearchBox.Text = ""; e.Handled = true; }
+    }
+
+    private void Search_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        var words = Normalize(SearchBox.Text).Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        if (words.Length == 0) { EndSearch(); return; }
+        if (!_searching)
+        {
+            _searching = true;
+            foreach (var row in Rows()) _rowVisibility[row] = row.Visibility;
+            foreach (var tab in _tabs.Values) tab.IsChecked = false;
+        }
+
+        bool any = false;
+        TextBlock? title = null;
+        bool titleMatches = false, sectionMatches = false;
+        foreach (UIElement el in SectionsPanel.Children)
+        {
+            if (!_sectionOf.ContainsKey(el)) continue;
+            if (el is TextBlock t && t.Tag is string)
+            {
+                title = t;
+                titleMatches = Matches(t.Text, words);
+                sectionMatches = false;
+                t.Visibility = Visibility.Collapsed;
+                continue;
+            }
+            // The panel of the section: keep the rows that match (all of them when the title matches).
+            foreach (var row in RowsOf(el))
+            {
+                if (_rowVisibility[row] != Visibility.Visible) continue; // hidden on purpose: never shown by a search
+                bool shown = titleMatches || Matches(TextOf(row), words);
+                row.Visibility = shown ? Visibility.Visible : Visibility.Collapsed;
+                sectionMatches |= shown;
+            }
+            el.Visibility = sectionMatches ? Visibility.Visible : Visibility.Collapsed;
+            if (title != null && sectionMatches) title.Visibility = Visibility.Visible;
+            any |= sectionMatches;
+        }
+        SearchEmpty.Visibility = any ? Visibility.Collapsed : Visibility.Visible;
+        FixFirstTitle();
         SettingsScroll.ScrollToTop();
+    }
+
+    private void EndSearch()
+    {
+        if (!_searching) return;
+        _searching = false;
+        foreach (var (row, vis) in _rowVisibility)
+            if (vis == Visibility.Visible) row.Visibility = Visibility.Visible; // only undo what the search hid
+        _rowVisibility.Clear();
+        SearchEmpty.Visibility = Visibility.Collapsed;
+        SelectCategory(_category);
+    }
+
+    private IEnumerable<UIElement> Rows() =>
+        SectionsPanel.Children.OfType<UIElement>().Where(el => _sectionOf.ContainsKey(el) && el is not TextBlock).SelectMany(RowsOf);
+
+    /// <summary>The rows of a section panel: the children of its stack, or its whole content when it is laid out otherwise.</summary>
+    private static IEnumerable<UIElement> RowsOf(UIElement panel) => panel switch
+    {
+        Border { Child: StackPanel stack } => stack.Children.OfType<UIElement>(),
+        Border { Child: UIElement content } => new[] { content },
+        _ => Enumerable.Empty<UIElement>(),
+    };
+
+    /// <summary>Every text a row shows: labels, hints, button and choice captions.</summary>
+    private static string TextOf(DependencyObject root)
+    {
+        var sb = new System.Text.StringBuilder();
+        void Walk(object node)
+        {
+            switch (node)
+            {
+                case TextBlock tb: sb.Append(tb.Text).Append(' '); break;
+                case ContentControl { Content: string text }: sb.Append(text).Append(' '); break;
+            }
+            if (node is DependencyObject d)
+                foreach (var child in LogicalTreeHelper.GetChildren(d)) Walk(child);
+        }
+        Walk(root);
+        return sb.ToString();
+    }
+
+    private static bool Matches(string text, string[] words)
+    {
+        var t = Normalize(text);
+        return words.All(t.Contains);
+    }
+
+    /// <summary>Lower case, without accents, so "reglage" finds "Réglage".</summary>
+    private static string Normalize(string text)
+    {
+        var sb = new System.Text.StringBuilder(text.Length);
+        foreach (var c in text.Normalize(System.Text.NormalizationForm.FormD))
+            if (System.Globalization.CharUnicodeInfo.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.NonSpacingMark)
+                sb.Append(char.ToLowerInvariant(c));
+        return sb.ToString();
     }
 
     private void Key_Changed(object sender, RoutedEventArgs e)
