@@ -856,7 +856,9 @@ public partial class SettingsView : UserControl, IRefreshable
     public void FocusConcerts()
     {
         SelectCategory("general");
-        Dispatcher.BeginInvoke(() => ConcertsTitle.BringIntoView(), System.Windows.Threading.DispatcherPriority.Loaded);
+        // At the top of the page (BringIntoView would leave the title at the very bottom).
+        Dispatcher.BeginInvoke(() => SettingsScroll.ScrollToVerticalOffset(
+            SettingsScroll.VerticalOffset + ConcertsTitle.TranslatePoint(new Point(), SettingsScroll).Y), System.Windows.Threading.DispatcherPriority.Loaded);
     }
 
     private void OpenConsole_Click(object sender, RoutedEventArgs e) =>

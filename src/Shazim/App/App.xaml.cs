@@ -61,7 +61,7 @@ public partial class App : Application
         // Single instance: a second launch just brings the existing window forward.
         // A custom data folder (SHAZIM_DATA_DIR) is a separate profile with its own instance.
         string suffix = Core.AppPaths.IsCustomDataDirectory
-            ? "." + (uint)Core.AppPaths.DataDirectory.ToLowerInvariant().GetHashCode() : "";
+            ? "." + Core.AppPaths.InstanceKey(Core.AppPaths.DataDirectory) : "";
         _mutex = new Mutex(true, MutexName + suffix, out bool isFirst);
         if (!isFirst)
         {
@@ -672,6 +672,7 @@ public sealed class SharedHttpClientFactory : IAppHttpClientFactory, IDisposable
     {
         PooledConnectionLifetime = TimeSpan.FromMinutes(5),
         AutomaticDecompression = DecompressionMethods.All,
+        UseCookies = false, // NetEase's lyrics search finds nothing once its own cookie is sent back
         ConnectTimeout = TimeSpan.FromSeconds(8)
     })
     {

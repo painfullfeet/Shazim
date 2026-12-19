@@ -33,6 +33,11 @@ public static class AppPaths
             ? Path.GetFullPath(Environment.GetEnvironmentVariable("SHAZIM_DATA_DIR")!)
             : Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), AppName);
 
+    /// <summary>Names a data folder the same way in every process (string.GetHashCode changes at each launch).</summary>
+    public static string InstanceKey(string directory) =>
+        Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(
+            Path.TrimEndingDirectorySeparator(directory).ToLowerInvariant())))[..16];
+
     public static string LogDirectory => Path.Combine(DataDirectory, "logs");
     public static string ArtDirectory => Path.Combine(DataDirectory, "art");
     public static string SettingsFile => Path.Combine(DataDirectory, "settings.json");
