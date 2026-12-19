@@ -686,6 +686,8 @@
   "settings.source_deezer_tip": "Free Deezer account, sign in once",
   "settings.source_hint": "Used when the track is not on your PC.",
   "settings.lyrics_title": "Lyrics",
+  "settings.search": "Search settings",
+  "settings.search_none": "No setting matches. Try another word.",
   "settings.source_title": "Sources and sound",
   "settings.source_youtube_tip": "No account, with the video",
   "settings.speed": "Speed control",
