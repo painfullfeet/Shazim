@@ -95,6 +95,44 @@ public class LibraryImportTests
     }
 
     [Fact]
+    public async Task Import_MatchesTheSameSongUnderAnotherId()
+    {
+        var (target, _, _) = TestDb.Create();
+        await target.AddTrackAsync(TestDb.Track("shazam:1", "Déjà vu", "Beyoncé"));
+        var incoming = TestDb.Track("itunes:9", "Deja Vu", "beyonce");
+        var archive = new LibraryService.LibraryArchive(new[] { incoming },
+            new[] { new Detection { TrackId = "itunes:9", DetectedAt = new DateTime(2025, 5, 1, 10, 0, 0, DateTimeKind.Utc) } },
+            new HashSet<string> { "itunes:9" });
+
+        var result = await target.ImportAsync(archive);
+
+        Assert.Equal(new LibraryService.ImportResult(0, 1, 1), result);
+        var t = Assert.Single(await target.GetAllAsync());
+        Assert.True(t.IsFavorite);
+        Assert.Equal(1, t.DetectionCount);
+    }
+
+    [Fact]
+    public async Task Backup_IgnoresOtherFilesAndFutureDates()
+    {
+        var (lib, _, _) = TestDb.Create();
+        await lib.AddTrackAsync(TestDb.Track("a"));
+        var folder = Path.Combine(Path.GetTempPath(), $"shazim_backups_{Guid.NewGuid():N}");
+        Directory.CreateDirectory(folder);
+        try
+        {
+            File.WriteAllText(Path.Combine(folder, "shazim-my copy.db"), "x");
+            File.WriteAllText(Path.Combine(folder, "shazim-2030-01-01.db"), "x"); // clock was once ahead
+            var day = new DateTime(2026, 1, 1);
+            Assert.NotNull(await lib.BackupIfDueAsync(folder, TimeSpan.FromDays(7), keep: 2, now: day));
+            Assert.Null(await lib.BackupIfDueAsync(folder, TimeSpan.FromDays(7), keep: 2, now: day.AddDays(1)));
+            Assert.True(File.Exists(Path.Combine(folder, "shazim-my copy.db")));
+            Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        }
+        finally { try { Directory.Delete(folder, true); } catch { } }
+    }
+
+    [Fact]
     public async Task Backup_SkipsAnEmptyLibrary()
     {
         var (lib, _, _) = TestDb.Create();

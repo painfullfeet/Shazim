@@ -273,7 +273,9 @@ public partial class LibraryView : UserControl, IRefreshable
         {
             var archive = await LibraryBackups.ReadAsync(dialog.FileName);
             var result = await _library.ImportAsync(archive);
-            CountText.Text = Loc.F("lib.imported", result.TracksAdded, result.DetectionsAdded, result.FavoritesAdded);
+            // A message box: the count line is refreshed by the library change right after.
+            MessageBox.Show(Window.GetWindow(this)!, Loc.F("lib.imported", result.TracksAdded, result.DetectionsAdded, result.FavoritesAdded),
+                Loc.T("lib.import_title"), MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception ex)
         {

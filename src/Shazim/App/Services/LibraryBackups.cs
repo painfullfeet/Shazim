@@ -25,6 +25,8 @@ public static class LibraryBackups
 
         var copy = Path.Combine(Path.GetTempPath(), $"shazim-import-{Guid.NewGuid():N}.db");
         File.Copy(path, copy);
+        // A live library (not one of our backups) may keep recent changes in its -wal file: bring it along.
+        if (File.Exists(path + "-wal")) File.Copy(path + "-wal", copy + "-wal");
         try
         {
             // No pooling: the copy must be closed (and deletable) as soon as it has been read.
@@ -37,7 +39,7 @@ public static class LibraryBackups
         finally
         {
             foreach (var f in new[] { copy, copy + "-wal", copy + "-shm" })
-                try { File.Delete(f); } catch (IOException) { }
+                try { File.Delete(f); } catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { }
         }
     }
 }

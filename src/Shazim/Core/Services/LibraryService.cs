@@ -233,19 +233,29 @@ public class LibraryService
     public async Task<ImportResult> ImportAsync(LibraryArchive archive)
     {
         int tracksAdded = 0, detectionsAdded = 0, favoritesAdded = 0;
-        var known = new HashSet<string>(StringComparer.Ordinal);
+        // Archive id → id in this library (the same song may already be here under another id,
+        // e.g. liked from search on one PC and Shazimed on the other).
+        var idMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        var local = await _repository.GetAllTracksAsync().ConfigureAwait(false);
+        var byId = local.ToDictionary(t => t.Id, t => t.Id, StringComparer.Ordinal);
+        var bySong = new Dictionary<string, string>(StringComparer.Ordinal);
+        static string SongKey(Track t) => Fold(t.Artist) + "\u0000" + Fold(t.Title);
+        foreach (var t in local) bySong.TryAdd(SongKey(t), t.Id);
         foreach (var track in archive.Tracks)
         {
             if (string.IsNullOrWhiteSpace(track.Id) || string.IsNullOrWhiteSpace(track.Title) && string.IsNullOrWhiteSpace(track.Artist)) continue;
-            if (await _repository.GetTrackByIdAsync(track.Id).ConfigureAwait(false) == null)
+            if (byId.TryGetValue(track.Id, out var same) || bySong.TryGetValue(SongKey(track), out same))
             {
-                await _repository.UpsertTrackAsync(track).ConfigureAwait(false);
-                tracksAdded++;
+                idMap[track.Id] = same;
+                continue;
             }
-            known.Add(track.Id);
+            await _repository.UpsertTrackAsync(track).ConfigureAwait(false);
+            idMap[track.Id] = byId[track.Id] = track.Id;
+            bySong.TryAdd(SongKey(track), track.Id);
+            tracksAdded++;
         }
 
-        foreach (var group in archive.Detections.Where(d => known.Contains(d.TrackId)).GroupBy(d => d.TrackId))
+        foreach (var group in archive.Detections.Where(d => idMap.ContainsKey(d.TrackId)).GroupBy(d => idMap[d.TrackId]))
         {
             var here = (await _repository.GetDetectionsForTrackAsync(group.Key).ConfigureAwait(false))
                 .Select(d => SecondKey(d.DetectedAt)).ToHashSet();
@@ -254,7 +264,7 @@ public class LibraryService
                 if (d.DetectedAt == default || !here.Add(SecondKey(d.DetectedAt))) continue;
                 await _repository.AddDetectionAsync(new Detection
                 {
-                    TrackId = d.TrackId,
+                    TrackId = group.Key,
                     DetectedAt = d.DetectedAt,
                     Confidence = d.Confidence,
                     AudioDevice = d.AudioDevice,
@@ -266,7 +276,7 @@ public class LibraryService
             }
         }
 
-        foreach (var id in archive.FavoriteIds.Where(known.Contains))
+        foreach (var id in archive.FavoriteIds.Where(idMap.ContainsKey).Select(i => idMap[i]).Distinct())
         {
             if (await _repository.IsFavoriteAsync(id).ConfigureAwait(false)) continue;
             await _repository.SetFavoriteAsync(id, true).ConfigureAwait(false);
@@ -291,16 +301,23 @@ public class LibraryService
     {
         var today = now ?? DateTime.Now;
         Directory.CreateDirectory(folder);
-        var existing = new DirectoryInfo(folder).GetFiles("shazim-*.db").OrderByDescending(f => f.Name, StringComparer.Ordinal).ToList();
-        if (existing.Count > 0 && BackupDate(existing[0].Name) is { } last && today - last < every) return null;
+        // Only our own dated files count (a renamed copy or another file is left alone).
+        List<(FileInfo File, DateTime Date)> Dated() => new DirectoryInfo(folder).GetFiles("shazim-*.db")
+            .Select(f => (File: f, Date: BackupDate(f.Name)))
+            .Where(x => x.Date != null).Select(x => (x.File, x.Date!.Value))
+            .OrderByDescending(x => x.Item2).ToList();
+        var existing = Dated();
+        // A backup dated in the future (clock once ahead) must not stop backups until that date.
+        var latest = existing.FirstOrDefault(x => x.Date <= today);
+        if (latest.File != null && today - latest.Date < every) return null;
         if (await _repository.GetTrackCountAsync().ConfigureAwait(false) == 0) return null; // nothing worth keeping yet
 
         var path = Path.Combine(folder, $"shazim-{today:yyyy-MM-dd}.db");
         await _repository.BackupToAsync(path).ConfigureAwait(false);
-        foreach (var old in new DirectoryInfo(folder).GetFiles("shazim-*.db").OrderByDescending(f => f.Name, StringComparer.Ordinal).Skip(Math.Max(1, keep)))
+        foreach (var (old, _) in Dated().Skip(Math.Max(1, keep)))
         {
             try { old.Delete(); }
-            catch (IOException ex) { _logger.LogWarning("Old backup not deleted: {Message}", ex.Message); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger.LogWarning("Old backup not deleted: {Message}", ex.Message); }
         }
         _logger.LogInformation("Library backed up to {Path}", path);
         return path;
