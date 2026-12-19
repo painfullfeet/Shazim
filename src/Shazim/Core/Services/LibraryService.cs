@@ -236,4 +236,133 @@ public class LibraryService
         _logger.LogInformation("Library exported to {Path}", outputPath);
         return outputPath;
     }
+    // ===== Import =====
+
+    /// <summary>What a Shazim JSON export holds (the same shape <see cref="ExportAsync"/> writes).</summary>
+    public sealed record LibraryArchive(IReadOnlyList<Track> Tracks, IReadOnlyList<Detection> Detections, IReadOnlySet<string> FavoriteIds);
+
+    /// <summary>What an import added: tracks new to this library, listens and favourites.</summary>
+    public readonly record struct ImportResult(int TracksAdded, int DetectionsAdded, int FavoritesAdded);
+
+    /// <summary>Reads a full JSON export (CSV exports are a summary and cannot be imported).</summary>
+    public static async Task<LibraryArchive> ReadExportAsync(string path)
+    {
+        await using var stream = File.OpenRead(path);
+        var file = await JsonSerializer.DeserializeAsync<ExportFile>(stream).ConfigureAwait(false)
+            ?? throw new InvalidDataException("empty file");
+        if (file.Tracks == null) throw new InvalidDataException("not a Shazim export (no \"tracks\")");
+        var favorites = new HashSet<string>(file.FavoriteTrackIds ?? new(), StringComparer.Ordinal);
+        foreach (var t in file.Tracks.Where(t => t.IsFavorite)) favorites.Add(t.Id);
+        return new LibraryArchive(file.Tracks, file.Detections ?? new(), favorites);
+    }
+
+    private sealed class ExportFile
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("tracks")] public List<Track>? Tracks { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("detections")] public List<Detection>? Detections { get; set; }
+        [System.Text.Json.Serialization.JsonPropertyName("favoriteTrackIds")] public List<string>? FavoriteTrackIds { get; set; }
+    }
+
+    /// <summary>
+    /// Merges another library into this one (another PC, a backup, a JSON export). Nothing is replaced or deleted:
+    /// tracks already here keep their data, listens already here are not counted twice (same track, same second),
+    /// and favourites are added.
+    /// </summary>
+    public async Task<ImportResult> ImportAsync(LibraryArchive archive)
+    {
+        int tracksAdded = 0, detectionsAdded = 0, favoritesAdded = 0;
+        // Archive id → id in this library (the same song may already be here under another id,
+        // e.g. liked from search on one PC and Shazimed on the other).
+        var idMap = new Dictionary<string, string>(StringComparer.Ordinal);
+        var local = await _repository.GetAllTracksAsync().ConfigureAwait(false);
+        var byId = local.ToDictionary(t => t.Id, t => t.Id, StringComparer.Ordinal);
+        var bySong = new Dictionary<string, string>(StringComparer.Ordinal);
+        static string SongKey(Track t) => Fold(t.Artist) + "\u0000" + Fold(t.Title);
+        foreach (var t in local) bySong.TryAdd(SongKey(t), t.Id);
+        foreach (var track in archive.Tracks)
+        {
+            if (string.IsNullOrWhiteSpace(track.Id) || string.IsNullOrWhiteSpace(track.Title) && string.IsNullOrWhiteSpace(track.Artist)) continue;
+            if (byId.TryGetValue(track.Id, out var same) || bySong.TryGetValue(SongKey(track), out same))
+            {
+                idMap[track.Id] = same;
+                continue;
+            }
+            await _repository.UpsertTrackAsync(track).ConfigureAwait(false);
+            idMap[track.Id] = byId[track.Id] = track.Id;
+            bySong.TryAdd(SongKey(track), track.Id);
+            tracksAdded++;
+        }
+
+        foreach (var group in archive.Detections.Where(d => idMap.ContainsKey(d.TrackId)).GroupBy(d => idMap[d.TrackId]))
+        {
+            var here = (await _repository.GetDetectionsForTrackAsync(group.Key).ConfigureAwait(false))
+                .Select(d => SecondKey(d.DetectedAt)).ToHashSet();
+            foreach (var d in group)
+            {
+                if (d.DetectedAt == default || !here.Add(SecondKey(d.DetectedAt))) continue;
+                await _repository.AddDetectionAsync(new Detection
+                {
+                    TrackId = group.Key,
+                    DetectedAt = d.DetectedAt,
+                    Confidence = d.Confidence,
+                    AudioDevice = d.AudioDevice,
+                    IsAuto = d.IsAuto,
+                    DurationMs = d.DurationMs,
+                    SourceKind = d.SourceKind
+                }).ConfigureAwait(false);
+                detectionsAdded++;
+            }
+        }
+
+        foreach (var id in archive.FavoriteIds.Where(idMap.ContainsKey).Select(i => idMap[i]).Distinct())
+        {
+            if (await _repository.IsFavoriteAsync(id).ConfigureAwait(false)) continue;
+            await _repository.SetFavoriteAsync(id, true).ConfigureAwait(false);
+            favoritesAdded++;
+        }
+
+        _logger.LogInformation("Library import: {Tracks} tracks, {Detections} listens, {Favorites} favourites added",
+            tracksAdded, detectionsAdded, favoritesAdded);
+        if (tracksAdded + detectionsAdded + favoritesAdded > 0) OnChanged();
+        return new ImportResult(tracksAdded, detectionsAdded, favoritesAdded);
+    }
+
+    private static long SecondKey(DateTime d) => d.ToUniversalTime().Ticks / TimeSpan.TicksPerSecond;
+
+    // ===== Backups =====
+
+    /// <summary>
+    /// Keeps a copy of the library in <paramref name="folder"/> ("shazim-yyyy-MM-dd.db"): a new one when the newest
+    /// is older than <paramref name="every"/>, and only the <paramref name="keep"/> most recent. Returns the new file, or null.
+    /// </summary>
+    public async Task<string?> BackupIfDueAsync(string folder, TimeSpan every, int keep, DateTime? now = null)
+    {
+        var today = now ?? DateTime.Now;
+        Directory.CreateDirectory(folder);
+        // Only our own dated files count (a renamed copy or another file is left alone).
+        List<(FileInfo File, DateTime Date)> Dated() => new DirectoryInfo(folder).GetFiles("shazim-*.db")
+            .Select(f => (File: f, Date: BackupDate(f.Name)))
+            .Where(x => x.Date != null).Select(x => (x.File, x.Date!.Value))
+            .OrderByDescending(x => x.Item2).ToList();
+        var existing = Dated();
+        // A backup dated in the future (clock once ahead) must not stop backups until that date.
+        var latest = existing.FirstOrDefault(x => x.Date <= today);
+        if (latest.File != null && today - latest.Date < every) return null;
+        if (await _repository.GetTrackCountAsync().ConfigureAwait(false) == 0) return null; // nothing worth keeping yet
+
+        var path = Path.Combine(folder, $"shazim-{today:yyyy-MM-dd}.db");
+        await _repository.BackupToAsync(path).ConfigureAwait(false);
+        foreach (var (old, _) in Dated().Skip(Math.Max(1, keep)))
+        {
+            try { old.Delete(); }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger.LogWarning("Old backup not deleted: {Message}", ex.Message); }
+        }
+        _logger.LogInformation("Library backed up to {Path}", path);
+        return path;
+    }
+
+    private static DateTime? BackupDate(string name) =>
+        DateTime.TryParseExact(Path.GetFileNameWithoutExtension(name).Replace("shazim-", ""), "yyyy-MM-dd",
+            System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var d) ? d : null;
 }
+

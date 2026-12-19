@@ -172,6 +172,7 @@ public partial class App : Application
 
         _logger.LogInformation("Shazim started");
         _ = CheckUpdatesLaterAsync();
+        _ = BackupLibraryLaterAsync();
         _ = ScanMusicAsync(TimeSpan.FromSeconds(12));
         _ = PrepareYtDlpAsync();
     }
@@ -242,6 +243,20 @@ public partial class App : Application
 
     public static IReadOnlyList<string> MusicFolders(PlayerSettings p) =>
         p.MusicFolders.Count > 0 ? p.MusicFolders : new[] { Environment.GetFolderPath(Environment.SpecialFolder.MyMusic) };
+
+    /// <summary>A copy of the library once a week (backups\shazim-*.db), well after start-up.</summary>
+    private async Task BackupLibraryLaterAsync()
+    {
+        try
+        {
+            await Task.Delay(TimeSpan.FromSeconds(30));
+            await LibraryBackups.RunIfDueAsync(Services.GetRequiredService<LibraryService>());
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning("Library backup skipped: {Message}", ex.Message);
+        }
+    }
 
     /// <summary>Once a day, a little after start-up (never slows the first window down).</summary>
     private async Task CheckUpdatesLaterAsync()
@@ -335,6 +350,7 @@ public partial class App : Application
                     sp.GetRequiredService<ILogger<Core.Video.YouTubeVideoService>>(), () => sp.GetRequiredService<SettingsService>().GetSettings().Player.YouTubeApiKey));
                 services.AddSingleton<Core.Local.LocalMusicLibrary>();
                 services.AddSingleton<PlayerService>();
+                services.AddSingleton<MediaControlsService>();
                 services.AddSingleton<AutoShazamService>();
                 services.AddHostedService(sp => sp.GetRequiredService<AutoShazamService>());
             })
