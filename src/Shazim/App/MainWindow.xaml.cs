@@ -339,6 +339,15 @@ public partial class MainWindow : Window
 
     private void Full_Click(object sender, RoutedEventArgs e) => ToggleFullView();
 
+    /// <summary>Search page, "New releases" tab.</summary>
+    public void ShowNewReleases()
+    {
+        _player.IsExpanded = false;
+        CloseTrack();
+        Navigate("search");
+        if (_views.TryGetValue("search", out var v) && v is SearchView sv) sv.ShowReleasesTab();
+    }
+
     // ===== Page artiste =====
 
     private ArtistView? _artistView;

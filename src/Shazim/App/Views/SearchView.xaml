@@ -54,10 +54,28 @@
             </ItemsControl>
         </StackPanel>
 
-        <!-- "For you" header (empty search) -->
-        <StackPanel x:Name="SuggestHeader" Grid.Row="3" Margin="0,4,0,10" Visibility="Collapsed">
-            <TextBlock Text="{infra:T search.for_you}" Style="{StaticResource SectionTitle}"/>
-            <TextBlock x:Name="SuggestBasedOn" Style="{StaticResource MutedText}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="None"/>
+        <!-- Empty search: "For you" or "New releases" -->
+        <StackPanel x:Name="DiscoverBar" Grid.Row="3" Margin="0,4,0,10">
+            <Border Background="{DynamicResource NightBrush}" CornerRadius="8" Padding="3" Height="40" HorizontalAlignment="Left" Margin="0,0,0,12">
+                <StackPanel Orientation="Horizontal">
+                    <RadioButton x:Name="TabForYou" Style="{StaticResource SegmentItem}" Content="{infra:T search.for_you}" GroupName="discover"
+                                 IsChecked="True" Checked="Tab_Checked"/>
+                    <RadioButton x:Name="TabReleases" Style="{StaticResource SegmentItem}" GroupName="discover" Checked="Tab_Checked"
+                                 ToolTip="{infra:T releases.tab_tip}">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Text="{infra:T releases.tab}"/>
+                            <Border x:Name="ReleasesBadge" Background="{DynamicResource SignalBrush}" CornerRadius="8" Padding="6,0" Margin="7,0,0,0"
+                                    VerticalAlignment="Center" Visibility="Collapsed">
+                                <TextBlock x:Name="ReleasesCount" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                            </Border>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+            </Border>
+            <StackPanel x:Name="SuggestHeader" Visibility="Collapsed">
+                <TextBlock x:Name="SuggestTitle" Text="{infra:T search.for_you}" Style="{StaticResource SectionTitle}"/>
+                <TextBlock x:Name="SuggestBasedOn" Style="{StaticResource MutedText}" Margin="0,3,0,0" TextWrapping="Wrap" TextTrimming="None"/>
+            </StackPanel>
         </StackPanel>
 
         <!-- Results -->
@@ -122,6 +140,64 @@
                 </DataTemplate>
             </ListBox.ItemTemplate>
         </ListBox>
+
+        <!-- New releases of the library's artists -->
+        <ScrollViewer x:Name="ReleasesPanel" Grid.Row="4" VerticalScrollBarVisibility="Auto" Focusable="False" Visibility="Collapsed">
+            <ItemsControl x:Name="ReleasesList" Margin="-8,0,0,0" AutomationProperties.Name="{infra:T releases.tab}">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate><WrapPanel/></ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Button Width="172" Click="Release_Click" ToolTip="{infra:T artist.play_album}" AutomationProperties.Name="{Binding AccessibleName}">
+                            <Button.Template>
+                                <ControlTemplate TargetType="Button">
+                                    <Border x:Name="Root" Background="Transparent" CornerRadius="12" Padding="8" Cursor="Hand">
+                                        <ContentPresenter/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Root" Property="Background" Value="{DynamicResource HoverBrush}"/>
+                                        </Trigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </Button.Template>
+                            <StackPanel>
+                                <Grid Width="156" Height="156">
+                                    <Border CornerRadius="10" Background="{DynamicResource ArtPlaceholderBrush}">
+                                        <infra:IconView Data="{StaticResource IconMusicNotes}" Width="34" Height="34" Foreground="{DynamicResource MistBrush}"/>
+                                    </Border>
+                                    <Border CornerRadius="10">
+                                        <Border.Background>
+                                            <ImageBrush ImageSource="{Binding CoverUrl, Converter={StaticResource Artwork}, ConverterParameter=156}" Stretch="UniformToFill"/>
+                                        </Border.Background>
+                                    </Border>
+                                    <Border Background="{DynamicResource SignalBrush}" CornerRadius="6" Padding="6,2" Margin="8" HorizontalAlignment="Left" VerticalAlignment="Top"
+                                            Visibility="{Binding IsThisWeek, Converter={StaticResource VisibleWhen}}">
+                                        <TextBlock Text="{infra:T releases.new_badge}" Foreground="White" FontSize="11" FontWeight="SemiBold"/>
+                                    </Border>
+                                </Grid>
+                                <TextBlock Text="{Binding Title}" Style="{StaticResource BodyText}" FontWeight="SemiBold" Margin="0,8,0,0" TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding Artist}" FontSize="13" Margin="0,2,0,0" HorizontalAlignment="Left" Cursor="Hand"
+                                           MouseLeftButtonUp="ReleaseArtist_Click" ToolTip="{infra:T artist.open}" TextTrimming="CharacterEllipsis">
+                                    <TextBlock.Style>
+                                        <Style TargetType="TextBlock" BasedOn="{StaticResource MutedText}">
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="Foreground" Value="{DynamicResource PaperBrush}"/>
+                                                    <Setter Property="TextDecorations" Value="Underline"/>
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
+                                <TextBlock Text="{Binding Subtitle}" Style="{StaticResource MutedText}" FontSize="12" Margin="0,2,0,0"/>
+                            </StackPanel>
+                        </Button>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
 
         <!-- Empty / status -->
         <StackPanel x:Name="StatusPanel" Grid.Row="4" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420">

@@ -548,6 +548,12 @@
                     <ToggleButton x:Name="AutoOnlySwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Any_Click">
                         <TextBlock Text="{infra:T settings.seulement_pour_auto_shazim}" Style="{StaticResource RowLabel}"/>
                     </ToggleButton>
+                    <ToggleButton x:Name="NewReleasesSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Any_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T releases.setting}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T releases.setting_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
                     <ToggleButton x:Name="HotkeysSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Any_Click">
                         <StackPanel>
                             <TextBlock Text="{infra:T settings.raccourcis_clavier_globaux}" Style="{StaticResource RowLabel}"/>
