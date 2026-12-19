@@ -45,6 +45,7 @@ public partial class ExpandedPlayerView : UserControl
             if (IsVisible) UpdateAll();
         });
         _now.Changed += (_, _) => { if (IsVisible) RefreshNudge(); };
+        _now.LyricsReplaced += (_, t) => { if (t.Id == _lyricsFor) { _lyricsFor = null; if (IsVisible) UpdateAll(); } };
         _player.PropertyChanged += OnPlayerChanged;
         _player.PropertyChanged += (_, e) =>
         {
@@ -102,6 +103,7 @@ public partial class ExpandedPlayerView : UserControl
         _fills.Clear();
         LyricsPanel.Children.Clear();
         RefreshNudge();
+        WrongLyricsButton.Visibility = Visibility.Collapsed;
         LyricsEmpty.Text = Loc.T("player.lyrics_loading");
         LyricsEmpty.Visibility = Visibility.Visible;
 
@@ -110,6 +112,8 @@ public partial class ExpandedPlayerView : UserControl
         if (_lyricsFor != track.Id) return;
         _lyrics = lyrics;
 
+        WrongLyricsButton.Visibility = Visibility.Visible;
+        WrongLyricsButton.IsEnabled = true;
         if (lyrics == null || lyrics.IsEmpty)
         {
             LyricsEmpty.Text = Loc.T(lyrics?.IsInstrumental == true ? "player.instrumental" : "player.no_lyrics");
@@ -274,6 +278,19 @@ public partial class ExpandedPlayerView : UserControl
         NudgePanel.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
         NudgeText.Content = Loc.F("lyrics.nudge", _offset.ToString("+0.0;-0.0;0", Loc.Instance.Culture));
         _currentLine = -2; // redraw the sung line at the new timing
+    }
+
+    /// <summary>"Wrong lyrics?": the next source; the view reloads through LyricsReplaced.</summary>
+    private async void WrongLyrics_Click(object sender, RoutedEventArgs e)
+    {
+        if (_player.Current is not { } track) return;
+        WrongLyricsButton.IsEnabled = false;
+        var other = await _now.TryOtherLyricsAsync(track, _lyrics?.Source);
+        if (other == null && _lyricsFor == track.Id)
+        {
+            WrongLyricsButton.IsEnabled = true;
+            WrongLyricsButton.ToolTip = Loc.T("lyrics.wrong_none");
+        }
     }
 
     private void NudgeEarlier_Click(object sender, RoutedEventArgs e) => _now.AddNudge(-LyricsOffsets.Step, _player.Current);

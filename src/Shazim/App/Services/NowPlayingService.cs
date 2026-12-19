@@ -76,6 +76,24 @@ public sealed class NowPlayingService
     public Task<TrackLyrics?> GetLyricsAsync(Track track, CancellationToken ct = default) =>
         _settings.GetSettings().Lyrics.Enabled ? _lyrics.GetAsync(track, ct) : Task.FromResult<TrackLyrics?>(null);
 
+    /// <summary>"Wrong lyrics?": the next source's lyrics for <paramref name="track"/> (remembered), or null when none has other lyrics.</summary>
+    public async Task<TrackLyrics?> TryOtherLyricsAsync(Track track, string? currentSource)
+    {
+        TrackLyrics? lyrics;
+        try { lyrics = await _lyrics.TryAnotherSourceAsync(track, currentSource); }
+        catch (Exception) { return null; }
+        if (lyrics != null && Track?.Id == track.Id)
+        {
+            Lyrics = lyrics;
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+        if (lyrics != null) LyricsReplaced?.Invoke(this, track);
+        return lyrics;
+    }
+
+    /// <summary>Raised when a track got other lyrics ("Wrong lyrics?"), so every view shows them.</summary>
+    public event EventHandler<Track>? LyricsReplaced;
+
     /// <summary>True when <paramref name="trackId"/> is the song playing now (found recently, not over yet).</summary>
     public bool IsLive(string? trackId, DateTime utcNow) =>
         trackId != null && Track?.Id == trackId && Anchor is { } a && Position(utcNow) is { } p && p <= Length(a) ;

@@ -156,6 +156,8 @@ public partial class TrackDetailView : UserControl
         _align = LyricsLook.Alignment(look.Align);
         _lyrics = lyrics;
         LyricsSourceText.Text = Loc.F("lyrics.source_named", lyrics?.Source ?? "LRCLIB");
+        WrongLyricsButton.Visibility = _track != null ? Visibility.Visible : Visibility.Collapsed;
+        WrongLyricsButton.IsEnabled = true;
         _currentLine = -2;
         LyricsLines.Children.Clear();
         if (lyrics == null || (lyrics.IsEmpty && !lyrics.IsInstrumental))
@@ -340,6 +342,22 @@ public partial class TrackDetailView : UserControl
         if (_track == null || _now.Track?.Id != _track.Id) { if (_lyrics != null) UpdateLive(); return; }
         if (_now.Lyrics != null && !ReferenceEquals(_now.Lyrics, _lyrics)) ShowLyrics(_now.Lyrics);
         else UpdateLive();
+    }
+
+    /// <summary>"Wrong lyrics?": shows the next source's lyrics, or says there are no others.</summary>
+    private async void WrongLyrics_Click(object sender, RoutedEventArgs e)
+    {
+        if (_track is not { } track) return;
+        WrongLyricsButton.IsEnabled = false;
+        LyricsSourceText.Text = Loc.T("lyrics.wrong_searching");
+        var other = await _now.TryOtherLyricsAsync(track, _lyrics?.Source);
+        if (_track?.Id != track.Id) return;
+        if (other != null) ShowLyrics(other);
+        else
+        {
+            LyricsSourceText.Text = Loc.T("lyrics.wrong_none");
+            WrongLyricsButton.IsEnabled = true;
+        }
     }
 
     private void NudgeEarlier_Click(object sender, RoutedEventArgs e) { _now.AddNudge(-Core.Lyrics.LyricsOffsets.Step, _track); _currentLine = -2; UpdateLive(); }

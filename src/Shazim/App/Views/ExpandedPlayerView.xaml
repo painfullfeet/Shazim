@@ -96,6 +96,8 @@
                     </Grid.RowDefinitions>
                     <DockPanel Margin="0,0,0,12">
                         <!-- Lyrics early or late: moved by half seconds, remembered for the song -->
+                        <Button x:Name="WrongLyricsButton" DockPanel.Dock="Right" Style="{StaticResource GhostButton}" Padding="8,2" FontSize="11" Margin="4,0,0,0"
+                                Content="{infra:T lyrics.wrong}" ToolTip="{infra:T lyrics.wrong_tip}" Click="WrongLyrics_Click" Visibility="Collapsed"/>
                         <StackPanel x:Name="NudgePanel" DockPanel.Dock="Right" Orientation="Horizontal" Visibility="Collapsed" VerticalAlignment="Center">
                             <Button Style="{StaticResource GhostButton}" Content="−" Padding="9,2" Click="NudgeEarlier_Click"
                                     ToolTip="{infra:T lyrics.earlier}" AutomationProperties.Name="{infra:T lyrics.earlier}"/>
