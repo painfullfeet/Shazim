@@ -29,11 +29,13 @@ plusieurs facteurs sur GitHub et SignPath.*
 
 ## Privacy policy / Confidentialité
 
-This program will not transfer any information to other networked systems unless specifically requested by the user
-or the person installing or operating it. The services it contacts, and why:
+Apart from the daily update check described below (on by default, can be turned off in Settings), this program will not
+transfer any information to other networked systems unless specifically requested by the user or the person installing
+or operating it. The services it contacts, and why:
 
-*Ce programme ne transmet aucune information à d'autres systèmes en réseau sauf à la demande de l'utilisateur. Les
-services contactés, et pourquoi :*
+*En dehors de la recherche quotidienne de mises à jour (activée par défaut, désactivable dans les réglages), ce programme
+ne transmet aucune information à d'autres systèmes en réseau sauf à la demande de l'utilisateur. Les services contactés,
+et pourquoi :*
 
 | Service | When / Quand | What is sent / Ce qui est envoyé |
 |---|---|---|

@@ -54,6 +54,7 @@ jobs:
           wait-for-completion-timeout-in-seconds: 3600
           skip-decompress: true
           output-artifact-directory: signed
+      # Requires a publicly trusted certificate: a SignPath test-signing policy would fail here on purpose.
       - name: Check the signature
         shell: pwsh
         run: |

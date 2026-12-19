@@ -27,7 +27,7 @@ if ($SignedExe) {
     $sig = Get-AuthenticodeSignature $SignedExe
     if ($sig.Status -ne 'Valid') { Write-Host "No valid signature on $SignedExe ($($sig.Status))." -ForegroundColor Red; exit 1 }
     $fileVersion = (Get-Item $SignedExe).VersionInfo.ProductVersion
-    if ($fileVersion -notlike "$version*") { Write-Host "$SignedExe is version $fileVersion, not $version." -ForegroundColor Red; exit 1 }
+    if ($fileVersion -notmatch "^$([regex]::Escape($version))(\+|$)") { Write-Host "$SignedExe is version $fileVersion, not $version." -ForegroundColor Red; exit 1 }
     Write-Host "Using the signed executable ($($sig.SignerCertificate.Subject))" -ForegroundColor Cyan
     Copy-Item $SignedExe $setup -Force
 } else {
