@@ -121,6 +121,14 @@
                 </Border>
                 <infra:IconView x:Name="YouTubeMark" Data="{StaticResource IconYoutubeLogo}" Width="18" Height="18" Margin="0,0,10,0"
                                 Foreground="{DynamicResource MistBrush}" ToolTip="{infra:T player.via_youtube}" Visibility="Collapsed"/>
+                <!-- Sleep timer: moon, plus the time left when set -->
+                <Button x:Name="SleepButton" Style="{StaticResource PillButton}" Height="32" Padding="9,0" Margin="0,0,6,0" Click="Sleep_Click"
+                        ToolTip="{infra:T sleep.title}" AutomationProperties.Name="{infra:T sleep.title}">
+                    <StackPanel Orientation="Horizontal">
+                        <infra:IconView x:Name="SleepIcon" Data="{StaticResource IconMoon}" Width="16" Height="16" Foreground="{DynamicResource MistBrush}"/>
+                        <TextBlock x:Name="SleepText" FontSize="12" Margin="6,0,0,0" VerticalAlignment="Center" Visibility="Collapsed"/>
+                    </StackPanel>
+                </Button>
                 <local:VolumeButton VerticalAlignment="Center"/>
                 <Grid>
                     <ToggleButton x:Name="QueueButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconQueue}" Margin="4,0,0,0"

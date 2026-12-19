@@ -39,7 +39,8 @@ public partial class SearchView : UserControl, IRefreshable
         InitializeComponent();
         FillChartCountries();
 
-        _debounce.Tick += async (_, _) => { _debounce.Stop(); await SearchAsync(QueryBox.Text, remember: false); };
+        // By lyrics: one search when Enter is pressed (each one asks several services), not at every key.
+        _debounce.Tick += async (_, _) => { _debounce.Stop(); if (!ByLyrics) await SearchAsync(QueryBox.Text, remember: false); };
         _player.PropertyChanged += OnPlayerChanged;
         _library.Changed += (_, _) => { _suggestions.Invalidate(); Dispatcher.BeginInvoke(SyncFavoritesAsync); };
         ShowStatus("IconMagnifyingGlass", Loc.T("search.start_title"), Loc.T("search.start_text"));
@@ -139,16 +140,17 @@ public partial class SearchView : UserControl, IRefreshable
         _cts?.Cancel();
         var cts = _cts = new CancellationTokenSource();
         _lastQuery = query;
-        if (_items.Count == 0) ShowStatus("IconMagnifyingGlass", Loc.T("search.searching"), "");
+        if (_items.Count == 0 || ByLyrics) ShowStatus(ByLyrics ? "IconLyrics" : "IconMagnifyingGlass", Loc.T(ByLyrics ? "search.lyrics_searching" : "search.searching"), "");
         try
         {
-            var tracks = await _catalog.SearchAsync(query, cts.Token);
+            var tracks = ByLyrics ? await SearchByLyricsAsync(query, cts.Token) : await _catalog.SearchAsync(query, cts.Token);
             if (cts.IsCancellationRequested) return;
             var favorites = await _library.GetFavoritesAsync();
             _items = tracks.Select(t => new TrackItem(t) { IsFavorite = IsLiked(t, favorites) }).ToList();
             foreach (var i in _items) i.SyncWith(_player);
             ResultList.ItemsSource = _items;
-            if (_items.Count == 0) ShowStatus("IconMagnifyingGlass", Loc.T("home.no_result"), Loc.F("lib.no_match", query));
+            if (_items.Count == 0) ShowStatus(ByLyrics ? "IconLyrics" : "IconMagnifyingGlass", Loc.T("home.no_result"),
+                ByLyrics ? Loc.T("search.lyrics_none") : Loc.F("lib.no_match", query));
             else
             {
                 StatusPanel.Visibility = Visibility.Collapsed;
@@ -163,6 +165,41 @@ public partial class SearchView : UserControl, IRefreshable
             _lastQuery = "";
             ShowStatus("IconGlobe", Loc.T("search.offline_title"), Loc.T("search.offline_text"));
         }
+    }
+
+    private bool ByLyrics => ModeLyrics.IsChecked == true;
+
+    /// <summary>Songs whose lyrics contain the words, then found in the catalog so they can be played.</summary>
+    private async Task<List<Core.Models.Track>> SearchByLyricsAsync(string phrase, CancellationToken ct)
+    {
+        var finder = App.Current.Services.GetRequiredService<Core.Lyrics.LyricsFinder>();
+        var hits = await finder.FindAsync(phrase, ct) ?? throw new System.Net.Http.HttpRequestException("lyrics search offline");
+        var lookups = hits.Select(async h =>
+        {
+            try
+            {
+                var found = await _catalog.SearchAsync($"{h.Artist} {h.Title}", ct);
+                return found.FirstOrDefault(t => Same(t.Artist, h.Artist) && Same(t.Title, h.Title)) ?? found.FirstOrDefault();
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException) { return null; }
+        });
+        var tracks = (await Task.WhenAll(lookups)).Where(t => t != null).Select(t => t!).ToList();
+        return tracks.GroupBy(t => t.Id).Select(g => g.First()).ToList();
+    }
+
+    private static bool Same(string a, string b)
+    {
+        static string F(string s) => new(s.ToLowerInvariant().Where(char.IsLetterOrDigit).ToArray());
+        string x = F(a), y = F(b);
+        return x.Length > 0 && y.Length > 0 && (x.Contains(y) || y.Contains(x));
+    }
+
+    private async void Mode_Checked(object sender, RoutedEventArgs e)
+    {
+        Placeholder.Text = Loc.T(ByLyrics ? "search.placeholder_lyrics" : "search.placeholder");
+        if (!IsLoaded) return;
+        _lastQuery = ""; // same words, other kind of search
+        await SearchAsync(QueryBox.Text, remember: false);
     }
 
     private static bool IsLiked(Core.Models.Track t, List<Core.Models.Track> favorites) =>

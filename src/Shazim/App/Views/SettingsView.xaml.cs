@@ -39,6 +39,9 @@ public partial class SettingsView : UserControl, IRefreshable
         Fill(ListenCombo, (8000, Sec(8)), (12000, Loc.F("unit.seconds_recommended", 12)), (16000, Sec(16)), (20000, Sec(20)));
         Fill(IntervalCombo, (5000, Sec(5)), (15000, Sec(15)), (30000, Sec(30)), (60000, Min(1)), (120000, Min(2)), (300000, Min(5)));
         Fill(DuplicateCombo, (5, Min(5)), (15, Min(15)), (30, Min(30)), (60, Hour(1)), (180, Hour(3)), (1440, Hour(24)));
+        Fill(WidgetLinesCombo, (1, Loc.T("widget.lines_1")), (2, Loc.T("widget.lines_2")), (3, Loc.T("widget.lines_3")));
+        foreach (var size in LyricsLook.Sizes) LyricsSizeCombo.Items.Add(new ComboBoxItem { Content = Loc.T("lyrics.size_" + size), Tag = size });
+        foreach (var align in LyricsLook.Alignments) LyricsAlignCombo.Items.Add(new ComboBoxItem { Content = Loc.T("lyrics.align_" + align), Tag = align });
         BuildLanguages();
         AboutLogo.Source = Brand.Logo;
         VersionText.Text = Loc.F("about.version", AppVersion());
@@ -259,7 +262,11 @@ public partial class SettingsView : UserControl, IRefreshable
             WidgetOpacitySlider.Value = s.Widget.Opacity;
             WidgetOpacityText.Text = $"{Math.Round(s.Widget.Opacity * 100)} %";
             WidgetLyricsSwitch.IsChecked = s.Widget.ShowLyrics;
+            SelectValue(WidgetLinesCombo, s.Widget.LyricLines);
+            Select(LyricsSizeCombo, s.Lyrics.Size);
+            Select(LyricsAlignCombo, s.Lyrics.Align);
             LyricsSwitch.IsChecked = s.Lyrics.Enabled;
+            DesktopLyricsSwitch.IsChecked = s.Lyrics.Desktop;
             HotkeysSwitch.IsChecked = s.Hotkeys.Enabled;
             IdentifyHotkeyBox.Text = s.Hotkeys.Identify;
             AutoHotkeyBox.Text = s.Hotkeys.ToggleAuto;
@@ -311,6 +318,8 @@ public partial class SettingsView : UserControl, IRefreshable
             foreach (var eq in EqPreset.All) EqCombo.Items.Add(new ComboBoxItem { Content = Loc.T("eq." + eq), Tag = eq, ToolTip = Loc.T("eq." + eq + "_tip") });
             foreach (var p in Core.Lyrics.LyricsService.Providers.All)
                 LyricsSourceCombo.Items.Add(new ComboBoxItem { Content = Loc.T("lyrics.provider_" + p), Tag = p, ToolTip = Loc.T("lyrics.provider_" + p + "_tip") });
+            foreach (var mode in LyricsSettings.ExtraModes)
+                LyricsExtrasCombo.Items.Add(new ComboBoxItem { Content = Loc.T("lyrics.extras_" + mode), Tag = mode });
             var local = App.Current.Services.GetRequiredService<Core.Local.LocalMusicLibrary>();
             local.Changed += (_, _) => Dispatcher.BeginInvoke(UpdateLocalCount);
         }
@@ -335,9 +344,13 @@ public partial class SettingsView : UserControl, IRefreshable
         UpdateStreamRows(pl);
         UpdateCacheStatus();
         NormalizeSwitch.IsChecked = pl.Normalize;
+        ResumeSwitch.IsChecked = pl.ResumeOnStart;
+        DiscordSwitch.IsChecked = s.General.DiscordStatus;
         Select(PlayOutputCombo, pl.OutputDevice);
         Select(EqCombo, pl.Equalizer);
+        BuildEqSliders(pl);
         Select(LyricsSourceCombo, s.Lyrics.Provider);
+        Select(LyricsExtrasCombo, s.Lyrics.Extras);
         WordByWordSwitch.IsChecked = s.Lyrics.WordByWord;
         FoldersText.Text = string.Join("\n", App.MusicFolders(pl));
         FoldersRow.IsEnabled = pl.UseLocalFiles;
@@ -510,9 +523,13 @@ public partial class SettingsView : UserControl, IRefreshable
         pl.Source = "youtube"; // no sign-in needed: YouTube plays full songs
         pl.UseLocalFiles = LocalSwitch.IsChecked == true;
         pl.Normalize = NormalizeSwitch.IsChecked == true;
+        pl.ResumeOnStart = ResumeSwitch.IsChecked == true;
+        s.General.DiscordStatus = DiscordSwitch.IsChecked == true;
         if (PlayOutputCombo.SelectedItem is ComboBoxItem { Tag: string dev }) pl.OutputDevice = dev;
         if (EqCombo.SelectedItem is ComboBoxItem { Tag: string eq }) pl.Equalizer = eq;
+        EqPanel.Visibility = pl.Equalizer == EqPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
         if (LyricsSourceCombo.SelectedItem is ComboBoxItem { Tag: string ly }) s.Lyrics.Provider = ly;
+        if (LyricsExtrasCombo.SelectedItem is ComboBoxItem { Tag: string ex }) s.Lyrics.Extras = ex;
         s.Lyrics.WordByWord = WordByWordSwitch.IsChecked == true;
         FoldersRow.IsEnabled = pl.UseLocalFiles;
         FoldersRow.Opacity = pl.UseLocalFiles ? 1 : 0.5;
@@ -766,7 +783,11 @@ public partial class SettingsView : UserControl, IRefreshable
         s.Notifications.NewReleases = NewReleasesSwitch.IsChecked == true;
         AutoOnlySwitch.IsEnabled = s.Notifications.Enabled;
         s.Widget.ShowLyrics = WidgetLyricsSwitch.IsChecked == true;
+        s.Widget.LyricLines = SelectedValue(WidgetLinesCombo, 2);
+        if (LyricsSizeCombo.SelectedItem is ComboBoxItem { Tag: string size }) s.Lyrics.Size = size;
+        if (LyricsAlignCombo.SelectedItem is ComboBoxItem { Tag: string align }) s.Lyrics.Align = align;
         s.Lyrics.Enabled = LyricsSwitch.IsChecked == true;
+        s.Lyrics.Desktop = DesktopLyricsSwitch.IsChecked == true;
 
         s.Hotkeys.Enabled = HotkeysSwitch.IsChecked == true;
         IdentifyHotkeyBox.IsEnabled = AutoHotkeyBox.IsEnabled = s.Hotkeys.Enabled;
@@ -992,6 +1013,73 @@ public partial class SettingsView : UserControl, IRefreshable
         if (answer != MessageBoxResult.Yes) return;
         await _library.ClearHistoryAsync();
         ShowSaved(Loc.T("settings.history_cleared"));
+    }
+    // ===== Custom equaliser =====
+
+    private readonly List<(Slider Slider, TextBlock Value)> _eqSliders = new();
+    private System.Windows.Threading.DispatcherTimer? _eqSave;
+
+    /// <summary>Ten vertical sliders (32 Hz … 16 kHz, ±12 dB); the sound changes as they move.</summary>
+    private void BuildEqSliders(PlayerSettings pl)
+    {
+        EqPanel.Visibility = pl.Equalizer == EqPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
+        var gains = Core.Audio.GraphicEq.Normalize(pl.EqBands);
+        if (_eqSliders.Count == 0)
+        {
+            EqSliders.Columns = Core.Audio.GraphicEq.Frequencies.Length;
+            for (int i = 0; i < Core.Audio.GraphicEq.Frequencies.Length; i++)
+            {
+                int band = i;
+                var value = new TextBlock { Style = (Style)FindResource("MutedText"), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center };
+                // The app's slider is horizontal: turned a quarter, it rises from -12 dB at the bottom.
+                var slider = new Slider
+                {
+                    Minimum = -Core.Audio.GraphicEq.MaxDb, Maximum = Core.Audio.GraphicEq.MaxDb, Width = 130, SmallChange = 0.5, LargeChange = 3,
+                    TickFrequency = 0.5, IsSnapToTickEnabled = true, LayoutTransform = new RotateTransform(-90), HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 4, 0, 4)
+                };
+                var label = Core.Audio.GraphicEq.Label(Core.Audio.GraphicEq.Frequencies[i]) + " Hz";
+                System.Windows.Automation.AutomationProperties.SetName(slider, label);
+                slider.ValueChanged += (_, e) => EqBand_Changed(band, e.NewValue);
+                var column = new StackPanel();
+                column.Children.Add(value);
+                column.Children.Add(slider);
+                column.Children.Add(new TextBlock { Text = Core.Audio.GraphicEq.Label(Core.Audio.GraphicEq.Frequencies[i]), Style = (Style)FindResource("MutedText"), FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center });
+                EqSliders.Children.Add(column);
+                _eqSliders.Add((slider, value));
+            }
+        }
+        for (int i = 0; i < _eqSliders.Count; i++)
+        {
+            _eqSliders[i].Slider.Value = gains[i];
+            _eqSliders[i].Value.Text = FormatDb(gains[i]);
+        }
+    }
+
+    private static string FormatDb(double db) => db.ToString("+0.#;-0.#;0", Loc.Instance.Culture) + " dB";
+
+    private void EqBand_Changed(int band, double db)
+    {
+        _eqSliders[band].Value.Text = FormatDb(db);
+        if (_loading || !IsLoaded) return;
+        var pl = _settings.GetSettings().Player;
+        var gains = Core.Audio.GraphicEq.Normalize(pl.EqBands);
+        gains[band] = db;
+        pl.EqBands = gains.ToList();
+        // Saving applies the sound; wait for the slider to settle a little.
+        _eqSave ??= new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(200), System.Windows.Threading.DispatcherPriority.Background,
+            (_, _) => { _eqSave!.Stop(); _settings.Save(); }, Dispatcher);
+        _eqSave.Stop();
+        _eqSave.Start();
+    }
+
+    private void EqReset_Click(object sender, RoutedEventArgs e)
+    {
+        var pl = _settings.GetSettings().Player;
+        pl.EqBands = new double[Core.Audio.GraphicEq.Frequencies.Length].ToList();
+        _loading = true;
+        try { BuildEqSliders(pl); } finally { _loading = false; }
+        _settings.Save();
     }
 }
 

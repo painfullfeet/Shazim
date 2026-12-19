@@ -16,6 +16,7 @@ namespace Shazim.App.Views;
 public partial class PlayerBar : UserControl
 {
     private readonly PlayerService _player;
+    private readonly SleepTimerService _sleep;
     private bool _dragging;
     private Storyboard? _loadingPulse;
 
@@ -30,6 +31,8 @@ public partial class PlayerBar : UserControl
         TopLine.MouseLeave += (_, _) => AnimateTopLine(3);
         TopLine.SizeChanged += (_, _) => UpdateTime();
         App.Current.Services.GetRequiredService<SettingsService>().Saved += (_, _) => Dispatcher.BeginInvoke(UpdateModes);
+        _sleep = App.Current.Services.GetRequiredService<SleepTimerService>();
+        _sleep.Changed += (_, _) => UpdateSleep();
         UpdateAll();
     }
 
@@ -266,5 +269,39 @@ public partial class PlayerBar : UserControl
             QueueButton.IsChecked = false;
             _player.JumpTo(t);
         }
+    }
+
+    // ===== Sleep timer =====
+
+    private void UpdateSleep()
+    {
+        bool on = _sleep.IsActive;
+        SleepText.Visibility = on ? Visibility.Visible : Visibility.Collapsed;
+        SleepText.Text = _sleep.EndOfTrack ? Loc.T("sleep.end_short") : _sleep.Remaining is { } left ? SleepTimer.Format(left) : "";
+        SleepIcon.SetResourceReference(IconView.ForegroundProperty, on ? "SignalBrush" : "MistBrush");
+        SleepButton.ToolTip = on ? Loc.F("sleep.active", SleepText.Text) : Loc.T("sleep.title");
+    }
+
+    private void Sleep_Click(object sender, RoutedEventArgs e)
+    {
+        var menu = new ContextMenu { PlacementTarget = SleepButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
+        menu.Items.Add(new MenuItem { Header = Loc.T("sleep.title"), IsEnabled = false });
+        foreach (var minutes in SleepTimer.Choices)
+        {
+            var item = new MenuItem { Header = minutes < 60 ? Loc.F("unit.minutes", minutes) : minutes % 60 == 0 && minutes == 60 ? Loc.T("unit.hour") : minutes % 60 == 0 ? Loc.F("unit.hours", minutes / 60) : Loc.F("sleep.hours_minutes", minutes / 60, minutes % 60) };
+            item.Click += (_, _) => _sleep.StartMinutes(minutes);
+            menu.Items.Add(item);
+        }
+        var end = new MenuItem { Header = Loc.T("sleep.end_of_track"), IsChecked = _sleep.EndOfTrack };
+        end.Click += (_, _) => _sleep.StartEndOfTrack();
+        menu.Items.Add(end);
+        if (_sleep.IsActive)
+        {
+            menu.Items.Add(new Separator());
+            var off = new MenuItem { Header = Loc.T("sleep.off") };
+            off.Click += (_, _) => _sleep.Cancel();
+            menu.Items.Add(off);
+        }
+        menu.IsOpen = true;
     }
 }

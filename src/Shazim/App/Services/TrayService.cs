@@ -1,3 +1,4 @@
+using Microsoft.Extensions.DependencyInjection;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
@@ -39,6 +40,7 @@ public sealed class TrayService : IDisposable
         _menu.Items.Add(Item(Loc.T("tray.identify"), "IconWaveform", identify, accent: true));
         _menu.Items.Add(Item(Loc.T("mainwin.auto_shazim"), "IconMusicNotes", toggleAuto, trailing: _autoSwitch));
         _menu.Items.Add(Item(Loc.T("mainwin.mini_lecteur"), "IconPictureInPicture", openMini));
+        _menu.Items.Add(Item(Loc.T("desktop_lyrics.toggle"), "IconLyrics", () => App.Current.Services.GetRequiredService<DesktopLyricsService>().Toggle()));
         _menu.Items.Add(Item(Loc.T("mainwin.statistiques"), "IconChartBar", () => { open(); App.Current.NavigateMain("stats"); }));
         _menu.Items.Add(new Separator { Style = Res<Style>("MenuSeparator") });
         _menu.Items.Add(Item(Loc.T("tray.quit"), "IconPower", exit));

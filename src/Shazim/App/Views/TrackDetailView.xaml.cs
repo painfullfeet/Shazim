@@ -31,8 +31,10 @@ public partial class TrackDetailView : UserControl
         _extras = services.GetRequiredService<Core.Services.TrackExtrasService>();
         _showHistory = showHistory;
         _now = services.GetRequiredService<NowPlayingService>();
+        _translator = services.GetRequiredService<Core.Lyrics.LyricsTranslator>();
         var settings = services.GetRequiredService<SettingsService>();
         _settingsLyricsEnabled = () => settings.GetSettings().Lyrics.Enabled;
+        _lyricsLook = () => settings.GetSettings().Lyrics;
         InitializeComponent();
         _lyricsTimer.Tick += (_, _) => Tick();
 
@@ -123,6 +125,9 @@ public partial class TrackDetailView : UserControl
     // ===== Paroles =====
 
     private readonly NowPlayingService _now;
+    private readonly Core.Lyrics.LyricsTranslator _translator;
+    /// <summary>One TextBlock per lyric line (the panel also holds translations between them).</summary>
+    private readonly List<TextBlock> _lineBlocks = new();
     private readonly System.Windows.Threading.DispatcherTimer _lyricsTimer = new() { Interval = TimeSpan.FromMilliseconds(150) };
     private Core.Lyrics.TrackLyrics? _lyrics;
     private int _currentLine = -2;
@@ -133,6 +138,7 @@ public partial class TrackDetailView : UserControl
         _lyrics = null;
         _currentLine = -2;
         LyricsLines.Children.Clear();
+        _lineBlocks.Clear();
         NudgePanel.Visibility = Visibility.Collapsed;
         if (!_settingsLyricsEnabled()) { LyricsSection.Visibility = Visibility.Collapsed; return; }
 
@@ -146,13 +152,20 @@ public partial class TrackDetailView : UserControl
     }
 
     private Func<bool> _settingsLyricsEnabled = () => true;
+    private Func<LyricsSettings> _lyricsLook = () => new LyricsSettings();
 
     private void ShowLyrics(Core.Lyrics.TrackLyrics? lyrics)
     {
+        var look = _lyricsLook();
+        _scale = LyricsLook.Scale(look.Size);
+        _align = LyricsLook.Alignment(look.Align);
         _lyrics = lyrics;
         LyricsSourceText.Text = Loc.F("lyrics.source_named", lyrics?.Source ?? "LRCLIB");
+        WrongLyricsButton.Visibility = _track != null ? Visibility.Visible : Visibility.Collapsed;
+        WrongLyricsButton.IsEnabled = true;
         _currentLine = -2;
         LyricsLines.Children.Clear();
+        _lineBlocks.Clear();
         if (lyrics == null || (lyrics.IsEmpty && !lyrics.IsInstrumental))
         {
             LyricsLines.Children.Add(LyricText(Loc.T("lyrics.none"), muted: true));
@@ -165,9 +178,15 @@ public partial class TrackDetailView : UserControl
             LyricsLines.Children.Add(LyricText(Loc.T("lyrics.instrumental"), muted: true));
             return;
         }
+        _lineBlocks.Clear();
         foreach (var line in lyrics.Lines)
-            LyricsLines.Children.Add(LyricText(line.Text.Length == 0 ? "♪" : line.Text, muted: false));
+        {
+            var block = LyricText(line.Text.Length == 0 ? "♪" : line.Text, muted: false);
+            _lineBlocks.Add(block);
+            LyricsLines.Children.Add(block);
+        }
         UpdateLive();
+        if (_track != null && LyricsExtrasView.Wanted(look.Extras)) _ = AddExtrasAsync(_track, lyrics, look.Extras);
     }
 
     private TextBlock LyricText(string text, bool muted)
@@ -176,6 +195,7 @@ public partial class TrackDetailView : UserControl
         {
             // Bigger as soon as there are lyrics; the sung line grows further when live.
             Text = text, Tag = text, TextWrapping = TextWrapping.Wrap, FontSize = muted ? 15 : BaseLyricSize, Margin = new Thickness(0, 5, 0, 5),
+            TextAlignment = muted ? TextAlignment.Left : _align,
             FontFamily = (FontFamily)FindResource("BodyFont")
         };
         t.SetResourceReference(TextBlock.ForegroundProperty, muted ? "MistBrush" : "PaperBrush");
@@ -189,8 +209,7 @@ public partial class TrackDetailView : UserControl
     private bool _rendering;
     private readonly List<(System.Windows.Media.GradientStop A, System.Windows.Media.GradientStop B, TimeSpan Start, TimeSpan Length)> _fills = new();
 
-    private static string SongKey(Track t) =>
-        (Core.Services.TrackExtrasService.MainArtist(t.Artist) + "\u0001" + Core.Services.TrackExtrasService.CleanTitle(t.Title)).ToLowerInvariant();
+    private static string SongKey(Track t) => Core.Lyrics.LyricsOffsets.Key(t);
 
     /// <summary>This song is playing in full in Shazim's player: its clock is exact.</summary>
     private bool PlayerFollows =>
@@ -205,7 +224,7 @@ public partial class TrackDetailView : UserControl
             double pos = _anchorPos;
             if (Full.IsPlaying && !Full.IsLoading)
                 pos += Math.Min(1.0, (System.Diagnostics.Stopwatch.GetTimestamp() - _anchorTicks) / (double)System.Diagnostics.Stopwatch.Frequency);
-            return pos + _now.Nudge;
+            return pos + _now.NudgeFor(_track);
         }
         return _track != null && _now.IsLive(_track.Id, DateTime.UtcNow) ? _now.Position(DateTime.UtcNow)?.TotalSeconds : null;
     }
@@ -217,7 +236,7 @@ public partial class TrackDetailView : UserControl
         bool live = _lyrics is { IsSynced: true } && _track != null && (player || _now.IsLive(_track.Id, DateTime.UtcNow));
         LyricsBadge.Text = live ? Loc.T(player ? "lyrics.live_player" : "lyrics.live") : "";
         NudgePanel.Visibility = live ? Visibility.Visible : Visibility.Collapsed;
-        NudgeText.Text = Loc.F("lyrics.nudge", _now.Nudge.ToString("+0.0;-0.0;0", Loc.Instance.Culture));
+        NudgeText.Text = Loc.F("lyrics.nudge", _now.NudgeFor(_track).ToString("+0.0;-0.0;0", Loc.Instance.Culture));
         if (live && IsLoaded)
         {
             if (!_rendering) { _rendering = true; CompositionTarget.Rendering += OnRendering; }
@@ -283,7 +302,11 @@ public partial class TrackDetailView : UserControl
         }
     }
 
-    private const double BaseLyricSize = 18, LiveLyricSize = 28;
+    // Usual sizes, times the "text size" setting.
+    private double _scale = 1;
+    private TextAlignment _align = TextAlignment.Left;
+    private double BaseLyricSize => 18 * _scale;
+    private double LiveLyricSize => 28 * _scale;
 
     private void Highlight(int index, bool live)
     {
@@ -293,9 +316,9 @@ public partial class TrackDetailView : UserControl
         LyricsScroller.MaxHeight = live ? 460 : 340;
         var sung = (Color)FindResource("SignalColor");
         var rest = (Color)FindResource("PaperColor");
-        for (int i = 0; i < LyricsLines.Children.Count; i++)
+        for (int i = 0; i < _lineBlocks.Count; i++)
         {
-            if (LyricsLines.Children[i] is not TextBlock t) continue;
+            var t = _lineBlocks[i];
             bool current = live && i == index;
             double opacity = !live || current ? 1 : i < index ? 0.38 : Math.Max(0.45, 0.8 - (i - index) * 0.08);
             if (current)
@@ -318,7 +341,7 @@ public partial class TrackDetailView : UserControl
             }
         }
         // Glide so the line being sung sits a little above the middle of the box.
-        if (live && index >= 0 && index < LyricsLines.Children.Count && LyricsLines.Children[index] is FrameworkElement line)
+        if (live && index >= 0 && index < _lineBlocks.Count && _lineBlocks[index] is FrameworkElement line)
         {
             LyricsLines.UpdateLayout();
             var y = line.TransformToAncestor(LyricsLines).Transform(new Point(0, 0)).Y;
@@ -333,8 +356,39 @@ public partial class TrackDetailView : UserControl
         else UpdateLive();
     }
 
-    private void NudgeEarlier_Click(object sender, RoutedEventArgs e) { _now.AddNudge(-0.5); _currentLine = -2; UpdateLive(); }
-    private void NudgeLater_Click(object sender, RoutedEventArgs e) { _now.AddNudge(0.5); _currentLine = -2; UpdateLive(); }
+    /// <summary>Romanization and/or translation under each line, once Google answered.</summary>
+    private async Task AddExtrasAsync(Track track, Core.Lyrics.TrackLyrics lyrics, string mode)
+    {
+        Core.Lyrics.LyricsExtras? extras = null;
+        try { extras = await _translator.GetAsync(track.Id, lyrics, LyricsExtrasView.TargetLanguage()); } catch (Exception) { }
+        if (extras == null || _track?.Id != track.Id || !ReferenceEquals(_lyrics, lyrics)) return;
+        for (int i = _lineBlocks.Count - 1; i >= 0; i--)
+        {
+            if (LyricsExtrasView.Text(extras, mode, i) is not { } text) continue;
+            int at = LyricsLines.Children.IndexOf(_lineBlocks[i]) + 1;
+            if (at <= 0) continue;
+            LyricsLines.Children.Insert(at, LyricsExtrasView.Make(text, Math.Round(13 * _scale), _align, new Thickness(0, -3, 0, 7)));
+        }
+    }
+
+    /// <summary>"Wrong lyrics?": shows the next source's lyrics, or says there are no others.</summary>
+    private async void WrongLyrics_Click(object sender, RoutedEventArgs e)
+    {
+        if (_track is not { } track) return;
+        WrongLyricsButton.IsEnabled = false;
+        LyricsSourceText.Text = Loc.T("lyrics.wrong_searching");
+        var other = await _now.TryOtherLyricsAsync(track, _lyrics?.Source);
+        if (_track?.Id != track.Id) return;
+        if (other != null) ShowLyrics(other);
+        else
+        {
+            LyricsSourceText.Text = Loc.T("lyrics.wrong_none");
+            WrongLyricsButton.IsEnabled = true;
+        }
+    }
+
+    private void NudgeEarlier_Click(object sender, RoutedEventArgs e) { _now.AddNudge(-Core.Lyrics.LyricsOffsets.Step, _track); _currentLine = -2; UpdateLive(); }
+    private void NudgeLater_Click(object sender, RoutedEventArgs e) { _now.AddNudge(Core.Lyrics.LyricsOffsets.Step, _track); _currentLine = -2; UpdateLive(); }
 
     // ===== Plateformes =====
 

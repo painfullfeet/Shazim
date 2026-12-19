@@ -55,6 +55,15 @@ public partial class LibraryView : UserControl, IRefreshable
         if (FavoritesOnly) tracks = tracks.Where(t => t.IsFavorite).ToList();
         else if (FilterShazimed.IsChecked == true) tracks = tracks.Where(t => t.DetectionCount > 0).ToList();
         else if (FilterLiked.IsChecked == true) tracks = tracks.Where(t => t.Source == Core.Catalog.CatalogSearchService.SourceName).ToList();
+        // Apps the songs were heard in: fill the filter, and keep only that app's songs when one is picked.
+        var detections = await _library.GetHistoryAsync(20000);
+        if (version != _loadVersion) return;
+        FillApps(detections);
+        if (SelectedApp is { } app)
+        {
+            var ids = Core.Services.SourceApps.TracksIn(detections, app);
+            tracks = tracks.Where(t => ids.Contains(t.Id)).ToList();
+        }
         if (version != _loadVersion) return; // a newer load started meanwhile
 
         _items = tracks.Select(t => new TrackItem(t)).ToList();
@@ -72,6 +81,34 @@ public partial class LibraryView : UserControl, IRefreshable
             _ => Loc.F("lib.count_many", total, plays)
         };
         UpdateEmptyState(tracks.Count, total, query);
+    }
+
+    private bool _fillingApps;
+
+    private string? SelectedApp => AppCombo.SelectedItem is ComboBoxItem { Tag: string app } && app.Length > 0 ? app : null;
+
+    /// <summary>"All apps", then each app with its number of Shazams; hidden until an app is known.</summary>
+    private void FillApps(List<Core.Models.Detection> detections)
+    {
+        var apps = Core.Services.SourceApps.Count(detections);
+        var keep = SelectedApp;
+        _fillingApps = true;
+        try
+        {
+            AppCombo.Items.Clear();
+            AppCombo.Items.Add(new ComboBoxItem { Content = Loc.T("library.all_apps"), Tag = "" });
+            foreach (var (name, count) in apps)
+                AppCombo.Items.Add(new ComboBoxItem { Content = $"{name} ({count})", Tag = name });
+            AppCombo.SelectedItem = AppCombo.Items.Cast<ComboBoxItem>().FirstOrDefault(i => (string)i.Tag == (keep ?? "")) ?? AppCombo.Items[0];
+        }
+        finally { _fillingApps = false; }
+        AppCombo.Visibility = apps.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void App_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_fillingApps || !IsLoaded) return;
+        await LoadAsync();
     }
 
     private void UpdateEmptyState(int shown, int total, string query)

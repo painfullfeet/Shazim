@@ -41,6 +41,9 @@ et pourquoi :*
 |---|---|---|
 | Shazam (`amp.shazam.com`) | You identify a song, or Auto Shazim is on / Identification ou Auto Shazim | A spectral fingerprint of up to 12 s (never the audio) and a fixed, generic location / Une empreinte spectrale (jamais le son) et une position fixe et générique |
 | LRCLIB (`lrclib.net`), then NetEase Music and lyrics.ovh as fallbacks / puis NetEase Music et lyrics.ovh en secours | Lyrics (can be turned off) / Paroles (désactivable) | Artist, title, album, duration / Artiste, titre, album, durée |
+| Google Translate (`translate.googleapis.com`) | Lyrics translation or romanization, off by default / Traduction ou romanisation des paroles, désactivée par défaut | The lyrics text / Le texte des paroles |
+| NetEase Music and LRCLIB search / Recherche NetEase et LRCLIB | Search by lyrics / Recherche par paroles | The words you type / Les mots tapés |
+| Discord app on this PC (local pipe) / Application Discord de ce PC (canal local) | "Show the song on Discord", off by default / « Afficher le morceau sur Discord », désactivé par défaut | Title, artist, album, artwork link / Titre, artiste, album, lien de la pochette |
 | Apple iTunes Search | The Search page / Page Rechercher | The words you type / Les mots tapés |
 | Apple chart feeds (`rss.marketingtools.apple.com`) | The Top tab of the Search page / Onglet Top de la page Rechercher | The country you pick / Le pays choisi |
 | Deezer, MusicBrainz | Track details / Fiche du morceau | Artist and title / Artiste et titre |
