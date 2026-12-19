@@ -364,6 +364,7 @@ public partial class App : Application
                 services.AddSingleton<Core.Lyrics.LyricsFinder>();
                 services.AddSingleton<NowPlayingService>();
                 services.AddSingleton<SleepTimerService>();
+                services.AddSingleton<LyricsClock>();
                 services.AddSingleton<DesktopLyricsService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
                 services.AddSingleton<Core.Services.MusicBrainzService>();

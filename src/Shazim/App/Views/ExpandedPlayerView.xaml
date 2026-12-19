@@ -77,6 +77,12 @@
                                 </Border>
                             </Popup>
                         </Grid>
+                        <Button Style="{StaticResource SecondaryButton}" Click="Karaoke_Click" Margin="0,0,8,0" ToolTip="{infra:T karaoke.tip}">
+                            <StackPanel Orientation="Horizontal">
+                                <infra:IconView Data="{StaticResource IconMicrophone}" Width="16" Height="16" Margin="0,0,8,0"/>
+                                <TextBlock Text="{infra:T karaoke.title}"/>
+                            </StackPanel>
+                        </Button>
                         <Button Style="{StaticResource SecondaryButton}" Click="Collapse_Click" ToolTip="{infra:T player.collapse}">
                             <StackPanel Orientation="Horizontal">
                                 <infra:IconView Data="{StaticResource IconCornersIn}" Width="16" Height="16" Margin="0,0,8,0"/>

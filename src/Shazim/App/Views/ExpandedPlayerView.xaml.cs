@@ -278,6 +278,18 @@ public partial class ExpandedPlayerView : UserControl
         if (_player.IsFavorite && !Shell.ReduceMotion) PlayerBar.Pop(LikeButton);
     }
 
+    /// <summary>Karaoke on the whole screen, following this song.</summary>
+    private void Karaoke_Click(object sender, RoutedEventArgs e)
+    {
+        var services = App.Current.Services;
+        var w = new KaraokeWindow(services.GetRequiredService<LyricsClock>(), _player, _now, LyricsLook.Scale(_settings.GetSettings().Lyrics.Size))
+        {
+            Owner = Window.GetWindow(this)
+        };
+        w.Show();
+        w.Activate();
+    }
+
     private void Collapse_Click(object sender, RoutedEventArgs e) => _player.IsExpanded = false;
 
     private void VideoList_Click(object sender, MouseButtonEventArgs e)
