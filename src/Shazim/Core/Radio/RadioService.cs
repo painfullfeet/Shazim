@@ -47,6 +47,10 @@ public sealed class RadioStation
         }
     }
 
+    /// <summary>True when a tag names the style ("hiphop" also finds "Hip-Hop" and "hip hop").</summary>
+    public bool HasStyle(string style) =>
+        (Tags ?? "").Replace(" ", "").Replace("-", "").Contains(style, StringComparison.OrdinalIgnoreCase);
+
     /// <summary>The station as a "track" for the player bar (no audio file, a live stream).</summary>
     public Track ToTrack() => new()
     {

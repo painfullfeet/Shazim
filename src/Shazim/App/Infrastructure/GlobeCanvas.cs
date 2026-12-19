@@ -26,6 +26,9 @@ public sealed class GlobeCanvas : FrameworkElement
     private Point _lastMouse;
     private bool _dragged;
     private RadioPlace? _hover, _selected, _current;
+    private RadioPlace[] _biggest = Array.Empty<RadioPlace>();
+    private IReadOnlyList<RadioPlace> _marked = Array.Empty<RadioPlace>();
+    private List<(string Name, double Lat, double Lon)> _countries = new();
     private (double Lat, double Lon, double Zoom) _flyFrom, _flyTo;
     private DateTime _flyStart;
     private bool _flying;
@@ -67,10 +70,18 @@ public sealed class GlobeCanvas : FrameworkElement
         {
             _places = value;
             _placeVectors = value.Select(p => GlobeView.Vector(p.Lat, p.Lon)).ToArray();
-            _hover = null;
+            _biggest = value.OrderByDescending(p => p.Stations.Count).ToArray();
+            _countries = value.Where(p => p.CountryCode.Length == 2).GroupBy(p => p.CountryCode)
+                .OrderByDescending(g => g.Sum(p => p.Stations.Count))
+                .Select(g => (Views.RadioView.CountryName(g.Key, g.First().Country), RadioPlace.CenterOf(g, g.Key)!.Value))
+                .Select(x => (x.Item1, x.Value.Lat, x.Value.Lon)).ToList();
+            _hover = _selected = _current = null;
             Rebuild();
         }
     }
+
+    /// <summary>Places with a favourite station (drawn in the accent colour).</summary>
+    public IReadOnlyList<RadioPlace> Marked { get => _marked; set { _marked = value; InvalidateVisual(); } }
 
     public RadioPlace? Selected { get => _selected; set { _selected = value; InvalidateVisual(); } }
 
@@ -250,7 +261,7 @@ public sealed class GlobeCanvas : FrameworkElement
     }
 
     private double DotRadius(RadioPlace p) =>
-        Math.Min(7, 1.8 + 0.9 * Math.Log2(p.Stations.Count)) * Math.Clamp(Math.Sqrt(_zoom), 1, 1.8);
+        Math.Min(7, 1.8 + 0.9 * Math.Log2(p.Stations.Count)) * Math.Clamp(0.5 * Math.Sqrt(_zoom), _places.Count > 1500 ? 0.5 : 1, 1.8); // small from afar when there are many, or Europe is one blob
 
     // ===== Drawing =====
 
@@ -277,6 +288,8 @@ public sealed class GlobeCanvas : FrameworkElement
         var night = ColorOf(Res("NightBrush", Brushes.Black));
         var paperBrush = new SolidColorBrush(paper);
         paperBrush.Freeze();
+        foreach (var m in _marked)
+            if (ScreenOf(m, out var at)) dc.DrawEllipse(Res("SignalBrush", Brushes.HotPink), new Pen(paperBrush, 1.5), at, Math.Max(5, DotRadius(m)), Math.Max(5, DotRadius(m)));
         DrawRing(dc, _selected, new Pen(paperBrush, 2), 5);
         DrawRing(dc, _current, new Pen(Res("SignalBrush", Brushes.HotPink), 2.5), 8);
         if (_hover != null) DrawLabel(dc, _hover, paperBrush, night);
@@ -327,11 +340,46 @@ public sealed class GlobeCanvas : FrameworkElement
                 }
             }
             dots.Freeze();
-            dc.DrawGeometry(wave, null, dots);
+            // A thin dark edge keeps neighbours apart.
+            var edge = fast ? null : new Pen(new SolidColorBrush(Color.FromArgb(170, night.R, night.G, night.B)), 0.8);
+            edge?.Freeze();
+            dc.DrawGeometry(wave, edge, dots);
             dc.Pop();
+            if (!fast) DrawNames(dc, paper, night);
         }
         group.Freeze();
         return group;
+    }
+
+    /// <summary>Names to find one's way: countries from afar, the biggest places from close. Never one over another.</summary>
+    private void DrawNames(DrawingContext dc, Color text, Color halo)
+    {
+        const int max = 24;
+        var fill = new SolidColorBrush(text);
+        fill.Freeze();
+        var outline = new Pen(new SolidColorBrush(Color.FromArgb(220, halo.R, halo.G, halo.B)), 3.5) { LineJoin = PenLineJoin.Round };
+        outline.Freeze();
+        var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
+        var taken = new List<Rect>();
+        var said = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var close = _zoom >= 7;
+        var names = close ? _biggest.Select(p => (Name: Views.RadioView.PlaceName(p), p.Lat, p.Lon, Up: DotRadius(p) + 3)) : _countries.Select(c => (c.Name, c.Lat, c.Lon, Up: 0.0));
+        foreach (var n in names)
+        {
+            if (taken.Count >= max) break;
+            if (said.Contains(n.Name) || !_view.Project(n.Lat, n.Lon, out var x, out var y) || x * x + y * y > 0.85) continue;
+            var p = ToScreen(x, y);
+            if (p.X < 0 || p.Y < 0 || p.X > ActualWidth || p.Y > ActualHeight) continue;
+            var ft = new FormattedText(n.Name, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFace, close ? 12 : 13, fill, dpi);
+            var box = new Rect(p.X - ft.Width / 2, n.Up > 0 ? p.Y - n.Up - ft.Height : p.Y - ft.Height / 2, ft.Width, ft.Height);
+            var room = Rect.Inflate(box, 8, 4);
+            if (taken.Any(t => t.IntersectsWith(room))) continue;
+            taken.Add(room);
+            said.Add(n.Name);
+            var shape = ft.BuildGeometry(box.TopLeft);
+            dc.DrawGeometry(null, outline, shape);
+            dc.DrawGeometry(fill, null, shape);
+        }
     }
 
     /// <summary>
@@ -384,10 +432,10 @@ public sealed class GlobeCanvas : FrameworkElement
             new Point(p.X - radius * k, p.Y + radius * k), new Point(p.X - radius, p.Y),
             new Point(p.X - radius * k, p.Y - radius * k), new Point(p.X, p.Y - radius),
             new Point(p.X + radius * k, p.Y - radius * k),
-        }, false, false);
+        }, true, false);
     }
 
-    private bool ScreenOf(RadioPlace place, out Point p)
+    public bool ScreenOf(RadioPlace place, out Point p)
     {
         p = default;
         if (!_view.Project(place.Lat, place.Lon, out var x, out var y)) return false;
@@ -406,7 +454,7 @@ public sealed class GlobeCanvas : FrameworkElement
     {
         if (!ScreenOf(place, out var p)) return;
         var dpi = VisualTreeHelper.GetDpi(this).PixelsPerDip;
-        var label = $"{place.Name} · {place.Stations.Count.ToString("N0", Loc.Instance.Culture)}";
+        var label = $"{Views.RadioView.PlaceName(place)} · {place.Stations.Count.ToString("N0", Loc.Instance.Culture)}";
         var ft = new FormattedText(label, CultureInfo.CurrentUICulture, FlowDirection.LeftToRight, LabelFace, 12.5, text, dpi);
         var box = new Rect(p.X + 10, p.Y - ft.Height - 12, ft.Width + 16, ft.Height + 8);
         if (box.Right > ActualWidth - 4) box.X = p.X - 10 - box.Width;

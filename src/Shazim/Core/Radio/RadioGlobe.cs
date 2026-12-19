@@ -114,6 +114,50 @@ public sealed class RadioPlace
         static double Median(List<double> v) { v.Sort(); return v.Count % 2 == 1 ? v[v.Count / 2] : (v[v.Count / 2 - 1] + v[v.Count / 2]) / 2; }
         return (Median(mine.Select(p => p.Lat).ToList()), Median(mine.Select(p => p.Lon).ToList()));
     }
+
+    /// <summary>Where to turn the globe, and how close, to see a whole country (its farthest tenth left out: overseas territories).</summary>
+    public static (double Lat, double Lon, double Zoom)? FrameOf(IReadOnlyList<RadioPlace> places, string countryCode)
+    {
+        if (CenterOf(places, countryCode) is not { } c) return null;
+        var km = places.Where(p => string.Equals(p.CountryCode, countryCode, StringComparison.OrdinalIgnoreCase))
+            .Select(p => Kilometres(c.Lat, c.Lon, p.Lat, p.Lon)).Order().ToList();
+        var angle = Math.Min(Math.PI / 2, km[(km.Count - 1) * 9 / 10] / 6371);
+        return (c.Lat, c.Lon, Math.Clamp(0.9 / Math.Max(0.01, Math.Sin(angle)), 1, 8));
+    }
+}
+
+/// <summary>Something found on the globe: a country (no place), a place (no station) or a station.</summary>
+public sealed record GlobeHit(string Title, string CountryCode, string Country, int Count, RadioPlace? Place = null, RadioStation? Station = null)
+{
+    /// <summary>
+    /// Countries, then places, then stations whose name contains the words (accents and case ignored), those that
+    /// start with them first, then the biggest. Works on the stations already loaded: nothing is sent.
+    /// </summary>
+    public static List<GlobeHit> Search(IReadOnlyList<RadioPlace> places, string query, Func<string, string, string> countryName)
+    {
+        query = query.Trim();
+        if (query.Length < 2) return new();
+        var compare = System.Globalization.CultureInfo.InvariantCulture.CompareInfo;
+        int At(string? s) => string.IsNullOrEmpty(s) ? -1
+            : compare.IndexOf(s.Trim(), query, System.Globalization.CompareOptions.IgnoreCase | System.Globalization.CompareOptions.IgnoreNonSpace);
+
+        var countries = places.Where(p => p.CountryCode.Length == 2).GroupBy(p => p.CountryCode)
+            .Select(g => (Code: g.Key, Name: countryName(g.Key, g.First().Country), Count: g.Sum(p => p.Stations.Count)))
+            .ToDictionary(c => c.Code);
+        string NameOf(RadioPlace p) => countries.TryGetValue(p.CountryCode, out var c) ? c.Name : p.Country;
+
+        var hits = countries.Values.Select(c => (At: At(c.Name), c)).Where(x => x.At >= 0)
+            .OrderBy(x => x.At > 0).ThenByDescending(x => x.c.Count).Take(2)
+            .Select(x => new GlobeHit(x.c.Name, x.c.Code, x.c.Name, x.c.Count)).ToList();
+        hits.AddRange(places.Where(p => p.Name != p.Country).Select(p => (At: At(p.Name), p)).Where(x => x.At >= 0)
+            .OrderBy(x => x.At > 0).ThenByDescending(x => x.p.Stations.Count)
+            .DistinctBy(x => (x.p.Name.ToLowerInvariant(), x.p.CountryCode)).Take(3)
+            .Select(x => new GlobeHit(x.p.Name, x.p.CountryCode, NameOf(x.p), x.p.Stations.Count, x.p)));
+        hits.AddRange(places.SelectMany(p => p.Stations.Select(s => (At: At(s.Name), p, s))).Where(x => x.At >= 0)
+            .OrderBy(x => x.At > 0).ThenByDescending(x => x.s.ClickCount).Take(8 - hits.Count)
+            .Select(x => new GlobeHit(x.s.Name.Trim(), x.p.CountryCode, NameOf(x.p), 1, x.p, x.s)));
+        return hits;
+    }
 }
 
 /// <summary>
