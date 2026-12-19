@@ -65,6 +65,8 @@ public partial class App : Application
         _mutex = new Mutex(true, MutexName + suffix, out bool isFirst);
         if (!isFirst)
         {
+            // A jump list entry ("Shazam now", "Library"…): leave the command for the running Shazim.
+            if (Core.Services.LaunchCommand.Parse(e.Args) is { } command) Core.Services.LaunchCommand.Hand(command);
             try { EventWaitHandle.OpenExisting(ShowEventName + suffix).Set(); } catch { }
             Shutdown();
             return;
@@ -75,7 +77,8 @@ public partial class App : Application
             while (_showEvent.WaitOne())
             {
                 if (_exiting) break;
-                Dispatcher.BeginInvoke(ShowMainWindow);
+                var command = Core.Services.LaunchCommand.Take();
+                Dispatcher.BeginInvoke(() => { if (command == null) ShowMainWindow(); else RunLaunchCommand(command); });
             }
         }) { IsBackground = true, Name = "SingleInstanceListener" }.Start();
 
@@ -172,6 +175,16 @@ public partial class App : Application
             _logger.LogInformation("Started minimized in the notification area");
         else
             ShowMainWindow();
+
+        // Taskbar: player buttons in the thumbnail, and the jump list.
+        try
+        {
+            if (_main != null) TaskbarService.AttachThumbButtons(_main, Services.GetRequiredService<PlayerService>());
+            TaskbarService.ApplyJumpList();
+        }
+        catch (Exception ex) { _logger.LogWarning("Taskbar extras not set: {Message}", ex.Message); }
+        if (Core.Services.LaunchCommand.Parse(e.Args) is { } startCommand)
+            Dispatcher.BeginInvoke(() => RunLaunchCommand(startCommand), DispatcherPriority.ApplicationIdle);
 
         _logger.LogInformation("Shazim started");
         _ = CheckUpdatesLaterAsync();
@@ -411,6 +424,7 @@ public partial class App : Application
         Infrastructure.Loc.Instance.SetLanguage(code);
         _main?.RebuildViews();
         CreateTray();
+        TaskbarService.ApplyJumpList();
         _mini?.Close();
     }
 
@@ -557,6 +571,24 @@ public partial class App : Application
     {
         ShowMainWindow();
         _main?.ShowArtist(artist);
+    }
+
+    /// <summary>Runs a jump list command (already checked by <see cref="Core.Services.LaunchCommand"/>).</summary>
+    private void RunLaunchCommand(string command)
+    {
+        var player = Services.GetRequiredService<PlayerService>();
+        switch (command)
+        {
+            case Core.Services.LaunchCommand.Shazam: _ = Services.GetRequiredService<IdentifyController>().StartAsync(); break;
+            case Core.Services.LaunchCommand.Auto: Services.GetRequiredService<AutoShazamService>().Toggle(); break;
+            case Core.Services.LaunchCommand.PlayPause: player.TogglePlay(); break;
+            case Core.Services.LaunchCommand.Next: player.Next(); break;
+            case Core.Services.LaunchCommand.Previous: player.Previous(); break;
+            default:
+                ShowMainWindow();
+                if (command.StartsWith("page:")) NavigateMain(command[5..]);
+                break;
+        }
     }
 
     public void ShowMainWindow()
