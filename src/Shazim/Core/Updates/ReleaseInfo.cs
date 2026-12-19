@@ -13,6 +13,13 @@ public sealed record ReleaseInfo(Version Version, string Tag, string Notes, stri
     public ReleaseAsset? SetupAsset => Assets.FirstOrDefault(a =>
         a.Name.StartsWith("Shazim-Setup", StringComparison.OrdinalIgnoreCase) && a.Name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase));
 
+    /// <summary>
+    /// The portable package, "Shazim-x.y.z-portable-x64.zip": the same Shazim.exe, compressed (about 2.5 times smaller).
+    /// Updates download it when it is listed in the signed checksums, and fall back to the installer otherwise.
+    /// </summary>
+    public ReleaseAsset? PortableAsset => Assets.FirstOrDefault(a =>
+        a.Name.Equals($"Shazim-{DisplayVersion}-portable-x64.zip", StringComparison.OrdinalIgnoreCase));
+
     /// <summary>"SHA256SUMS.txt", the checksums of the files of the release.</summary>
     public ReleaseAsset? ChecksumAsset => Assets.FirstOrDefault(a => a.Name.Equals("SHA256SUMS.txt", StringComparison.OrdinalIgnoreCase));
 
