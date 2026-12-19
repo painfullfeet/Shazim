@@ -363,6 +363,12 @@
                             <TextBlock Text="{infra:T settings.resume_hint}" Style="{StaticResource RowHint}"/>
                         </StackPanel>
                     </ToggleButton>
+                    <ToggleButton x:Name="DiscordSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
+                        <StackPanel>
+                            <TextBlock Text="{infra:T discord.setting}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T discord.hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                    </ToggleButton>
                     <ToggleButton x:Name="CrossfadeSwitch" Style="{StaticResource Switch}" Margin="0,9" Click="Player_Click">
                         <StackPanel>
                             <TextBlock Text="{infra:T settings.crossfade}" Style="{StaticResource RowLabel}"/>

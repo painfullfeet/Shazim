@@ -242,6 +242,9 @@ public class GeneralSettings
 
     /// <summary>Closing the window keeps the app running in the notification area.</summary>
     public bool CloseToTray { get; set; } = true;
+
+    /// <summary>Show the song playing in Shazim on the user's Discord profile (local Discord app only).</summary>
+    public bool DiscordStatus { get; set; }
     public bool StartWithWindows { get; set; }
 
     /// <summary>When launched with Windows, start hidden in the notification area.</summary>

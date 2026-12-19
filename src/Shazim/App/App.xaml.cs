@@ -111,6 +111,7 @@ public partial class App : Application
         var auto = Services.GetRequiredService<AutoShazamService>();
         var controller = Services.GetRequiredService<IdentifyController>();
         Services.GetRequiredService<NowPlayingService>(); // follows every match from now on
+        try { Services.GetRequiredService<DiscordStatusService>().Start(); } catch (Exception ex) { _logger.LogError(ex, "Discord status not started"); }
         try { Services.GetRequiredService<DesktopLyricsService>().Apply(); } catch (Exception ex) { _logger.LogError(ex, "Desktop lyrics not shown"); }
         try { Services.GetRequiredService<PlayerService>().RestoreSession(); } catch (Exception ex) { _logger.LogError(ex, "Player session not restored"); }
 
@@ -365,6 +366,8 @@ public partial class App : Application
                 services.AddSingleton<NowPlayingService>();
                 services.AddSingleton<SleepTimerService>();
                 services.AddSingleton<LyricsClock>();
+                services.AddSingleton<Core.Social.DiscordPresence>();
+                services.AddSingleton<DiscordStatusService>();
                 services.AddSingleton<DesktopLyricsService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
                 services.AddSingleton<Core.Services.MusicBrainzService>();
@@ -490,6 +493,7 @@ public partial class App : Application
         _exiting = true;
         try { Services.GetService<PlayerService>()?.FlushListen(); } catch (Exception) { }
         try { Services.GetService<PlayerService>()?.SaveSession(); } catch (Exception) { }
+        try { Services.GetService<Core.Social.DiscordPresence>()?.Dispose(); } catch (Exception) { }
         try
         {
             _hotkeys?.Dispose();

@@ -343,6 +343,7 @@ public partial class SettingsView : UserControl, IRefreshable
         UpdateCacheStatus();
         NormalizeSwitch.IsChecked = pl.Normalize;
         ResumeSwitch.IsChecked = pl.ResumeOnStart;
+        DiscordSwitch.IsChecked = s.General.DiscordStatus;
         Select(PlayOutputCombo, pl.OutputDevice);
         Select(EqCombo, pl.Equalizer);
         BuildEqSliders(pl);
@@ -521,6 +522,7 @@ public partial class SettingsView : UserControl, IRefreshable
         pl.UseLocalFiles = LocalSwitch.IsChecked == true;
         pl.Normalize = NormalizeSwitch.IsChecked == true;
         pl.ResumeOnStart = ResumeSwitch.IsChecked == true;
+        s.General.DiscordStatus = DiscordSwitch.IsChecked == true;
         if (PlayOutputCombo.SelectedItem is ComboBoxItem { Tag: string dev }) pl.OutputDevice = dev;
         if (EqCombo.SelectedItem is ComboBoxItem { Tag: string eq }) pl.Equalizer = eq;
         EqPanel.Visibility = pl.Equalizer == EqPreset.Custom ? Visibility.Visible : Visibility.Collapsed;
