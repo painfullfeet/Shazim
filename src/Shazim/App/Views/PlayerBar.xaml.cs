@@ -73,6 +73,7 @@ public partial class PlayerBar : UserControl
             _ => null
         };
         ShuffleButton.IsChecked = _player.Shuffle;
+        TimelineRow.Visibility = _player.IsRadio ? Visibility.Collapsed : Visibility.Visible;
         UpdateModes();
         ExpandButton.Tag = IconView.Get(_player.IsExpanded ? "IconCornersIn" : "IconCornersOut");
         ExpandButton.ToolTip = Loc.T(_player.IsExpanded ? "player.collapse" : "player.expand");
