@@ -624,6 +624,50 @@
                 </StackPanel>
             </Border>
 
+            <!-- Concerts -->
+            <TextBlock x:Name="ConcertsTitle" Text="{infra:T concerts.settings_title}" Tag="general" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
+            <Border Style="{StaticResource Panel}" Margin="0,0,0,22">
+                <StackPanel>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T concerts.city}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock Text="{infra:T concerts.city_hint}" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <TextBox x:Name="ConcertCityBox" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" MaxLength="60"
+                                 LostFocus="Concerts_Changed" AutomationProperties.Name="{infra:T concerts.city}"/>
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T concerts.country}" Style="{StaticResource RowLabel}"/>
+                        </StackPanel>
+                        <ComboBox x:Name="ConcertCountryCombo" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center"
+                                  SelectionChanged="Concerts_Changed" AutomationProperties.Name="{infra:T concerts.country}"/>
+                    </Grid>
+                    <Grid Style="{StaticResource Row}">
+                        <StackPanel Margin="0,0,24,0">
+                            <TextBlock Text="{infra:T concerts.key}" Style="{StaticResource RowLabel}"/>
+                            <TextBlock x:Name="ConcertKeyStatus" Style="{StaticResource RowHint}"/>
+                        </StackPanel>
+                        <PasswordBox x:Name="ConcertKeyBox" Width="300" HorizontalAlignment="Right" VerticalAlignment="Center" PasswordChanged="ConcertKey_Changed"
+                                     AutomationProperties.Name="{infra:T concerts.key}"/>
+                    </Grid>
+                    <Expander Margin="0,4,0,6" Foreground="{DynamicResource PaperBrush}">
+                        <Expander.Header>
+                            <TextBlock Text="{infra:T concerts.key_howto}" Style="{StaticResource RowLabel}"/>
+                        </Expander.Header>
+                        <StackPanel Margin="4,8,0,4">
+                            <TextBlock Text="{infra:T concerts.key_step1}" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <TextBlock Text="{infra:T concerts.key_step2}" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,0,0,6"/>
+                            <TextBlock Text="{infra:T concerts.key_step3}" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,0,0,10"/>
+                            <StackPanel Orientation="Horizontal">
+                                <Button Style="{StaticResource PillButton}" Content="{infra:T concerts.key_open}" Click="OpenTicketmaster_Click"/>
+                            </StackPanel>
+                            <TextBlock Text="{infra:T concerts.key_privacy}" Style="{StaticResource RowHint}" TextWrapping="Wrap" Margin="0,10,0,0"/>
+                        </StackPanel>
+                    </Expander>
+                </StackPanel>
+            </Border>
+
             <!-- Confidentialité et données -->
             <TextBlock Text="{infra:T settings.confidentialite_et_donnees}" Tag="privacy" Style="{StaticResource SectionTitle}" Margin="0,0,0,10"/>
             <Border Style="{StaticResource Panel}">
