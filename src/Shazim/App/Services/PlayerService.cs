@@ -530,11 +530,14 @@ public sealed class PlayerService : ObservableObject
     /// </summary>
     private async void Guard(Task work, string step, bool quiet = false)
     {
+        // Each step raises _generation before its first await: this is the attempt the step belongs to.
+        int attempt = _generation;
         try { await work; }
         catch (Exception ex)
         {
             Log.LogError(ex, "Player step failed: {Step}", step);
-            if (quiet) return;
+            // A late failure of an older attempt must not stop the song that started since.
+            if (quiet || attempt != _generation) return;
             RecoverFromError();
         }
     }
@@ -546,6 +549,7 @@ public sealed class PlayerService : ObservableObject
         _transitioning = false;
         try { StopOutputs(); }
         catch (Exception ex) { Log.LogError(ex, "Player outputs did not stop"); }
+        Mode = PlayerMode.None; // Play then starts the song again instead of resuming the previous source
         IsLoading = false;
         IsPlaying = false;
         Notice = Loc.T("player.error");
