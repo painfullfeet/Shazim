@@ -382,4 +382,60 @@ public class RadioGlobeTests : IDisposable
     {
         public void Report(int value) => report(value);
     }
+
+    // ===== Search, style and framing =====
+
+    private static RadioStation At(string name, string state, string code, double lat, double lon, string tags = "", int clicks = 1) => new()
+    {
+        Id = name, Name = name, State = state, CountryCode = code, Country = code, Lat = lat, Lon = lon, Tags = tags, ClickCount = clicks,
+    };
+
+    private static List<RadioPlace> SomePlaces() => RadioPlace.Group(new[]
+    {
+        At("Radio Orléans", "Orléans", "FR", 47.9, 1.9, clicks: 5), At("FIP", "Paris", "FR", 48.85, 2.35, clicks: 90),
+        At("Nova", "Paris", "FR", 48.86, 2.36, clicks: 50), At("Radio Nova Lisboa", "Lisboa", "PT", 38.7, -9.1, clicks: 99),
+    });
+
+    private static string CountryName(string code, string fallback) => code == "FR" ? "France" : code == "PT" ? "Portugal" : fallback;
+
+    [Fact]
+    public void Globe_search_finds_countries_places_and_stations()
+    {
+        var places = SomePlaces();
+        var country = Assert.Single(GlobeHit.Search(places, "fran", CountryName));
+        Assert.Equal(("France", 3), (country.Title, country.Count));
+        Assert.Null(country.Place);
+
+        var orleans = GlobeHit.Search(places, "orleans", CountryName); // no accent typed
+        Assert.Equal(new[] { "Orléans", "Radio Orléans" }, orleans.Select(h => h.Title));
+        Assert.Null(orleans[0].Station);
+        Assert.Equal("Radio Orléans", orleans[1].Station!.Name);
+
+        // A name that starts with the words comes before a more played one that only contains them.
+        Assert.Equal(new[] { "Nova", "Radio Nova Lisboa" }, GlobeHit.Search(places, "nova", CountryName).Select(h => h.Title));
+        Assert.Empty(GlobeHit.Search(places, "n", CountryName));
+    }
+
+    [Theory]
+    [InlineData("Hip-Hop,rap", "hiphop", true)]
+    [InlineData("hip hop", "hiphop", true)]
+    [InlineData("Smooth Jazz", "jazz", true)]
+    [InlineData("rock", "jazz", false)]
+    public void Style_reads_the_tags_however_they_are_written(string tags, string style, bool expected) =>
+        Assert.Equal(expected, new RadioStation { Tags = tags }.HasStyle(style));
+
+    [Fact]
+    public void Framing_a_country_goes_closer_for_a_small_one()
+    {
+        var places = RadioPlace.Group(new[]
+        {
+            At("a", "", "US", 40, -74), At("b", "", "US", 34, -118), At("c", "", "US", 39, -95),
+            At("d", "", "BE", 50.8, 4.3), At("e", "", "BE", 51.2, 3.2), At("f", "", "BE", 50.4, 5.6),
+        });
+        var us = RadioPlace.FrameOf(places, "US")!.Value;
+        var be = RadioPlace.FrameOf(places, "BE")!.Value;
+        Assert.InRange(us.Zoom, 1, 4);
+        Assert.True(be.Zoom > us.Zoom);
+        Assert.Null(RadioPlace.FrameOf(places, "FR"));
+    }
 }

@@ -264,8 +264,8 @@ public partial class SearchView : UserControl, IRefreshable
 
     private async void Mode_Checked(object sender, RoutedEventArgs e)
     {
+        if (!IsLoaded) return; // also raised while the page is being built, before the other button exists
         Placeholder.Text = Loc.T(ByLyrics ? "search.placeholder_lyrics" : "search.placeholder");
-        if (!IsLoaded) return;
         _lastQuery = ""; // same words, other kind of search
         await SearchAsync(QueryBox.Text, remember: false);
     }

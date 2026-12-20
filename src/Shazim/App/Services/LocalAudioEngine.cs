@@ -151,7 +151,7 @@ public sealed class LocalAudioEngine : IDisposable
         if (s.WaveFormat.Channels == 1) s = new MonoToStereoSampleProvider(s);
         else if (s.WaveFormat.Channels > 2) s = new MultiplexingSampleProvider(new[] { s }, 2);
         if (s.WaveFormat.SampleRate != Format.SampleRate) s = new WdlResamplingSampleProvider(s, Format.SampleRate);
-        var v = new Voice(reader, s, (float)Math.Pow(10, Math.Clamp(gainDb, -15, 9) / 20));
+        var v = new Voice(reader, s, path, (float)Math.Pow(10, Math.Clamp(gainDb, -15, 9) / 20));
         v.FadeIn(fadeSeconds);
         v.Finished += voice =>
         {
@@ -243,12 +243,14 @@ public sealed class LocalAudioEngine : IDisposable
         private readonly MediaFoundationReader _reader;
         private readonly ISampleProvider _source;
         private readonly object _lock = new();
+        private readonly string _path;
         private readonly float _gain;
         private float _level, _target = 1, _step;
         private bool _ended, _disposed;
 
-        public Voice(MediaFoundationReader reader, ISampleProvider source, float gain)
+        public Voice(MediaFoundationReader reader, ISampleProvider source, string path, float gain)
         {
+            _path = path;
             _reader = reader;
             _source = source;
             _gain = gain;
@@ -269,12 +271,15 @@ public sealed class LocalAudioEngine : IDisposable
             _step = (float)((to - _level) / frames);
         }
 
-        public void Seek(double seconds)
+        /// <summary>On the thread pool (MTA), like every other use of the reader: it may be opened for real here.</summary>
+        public void Seek(double seconds) => Task.Run(() => SeekCore(seconds)).GetAwaiter().GetResult();
+
+        private void SeekCore(double seconds)
         {
             lock (_lock)
             {
                 if (_disposed) return;
-                try { _reader.CurrentTime = TimeSpan.FromSeconds(Math.Clamp(seconds, 0, Math.Max(0, _reader.TotalTime.TotalSeconds - 0.5))); }
+                try { ExactSeek.Seek(_reader, _path, seconds); }
                 catch (Exception ex) { Log.LogError(ex, "Seek failed"); }
             }
         }

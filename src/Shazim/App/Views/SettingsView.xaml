@@ -47,7 +47,7 @@
             <DockPanel>
                 <!-- Search across every category -->
                 <Grid x:Name="SearchArea" DockPanel.Dock="Top" Margin="0,0,0,12">
-                    <TextBox x:Name="SearchBox" Padding="32,0,8,0" TextChanged="Search_TextChanged" PreviewKeyDown="Search_PreviewKeyDown"
+                    <TextBox x:Name="SearchBox" Padding="15,0,4,0" TextChanged="Search_TextChanged" PreviewKeyDown="Search_PreviewKeyDown"
                              AutomationProperties.Name="{infra:T settings.search}"/>
                     <infra:IconView Data="{StaticResource IconMagnifyingGlass}" Width="15" Height="15" Foreground="{DynamicResource MistBrush}" VerticalAlignment="Center"
                                     HorizontalAlignment="Left" Margin="11,0,0,0" IsHitTestVisible="False"/>

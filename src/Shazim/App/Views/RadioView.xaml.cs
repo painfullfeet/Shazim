@@ -33,6 +33,9 @@ public partial class RadioView : UserControl, IRefreshable
     private List<Row> _placeRows = new();
     private List<RadioPlace> _places = new();
     private Dictionary<string, RadioPlace> _placeOf = new();
+    private List<RadioStation> _stations = new();
+    private readonly DispatcherTimer _globeDebounce = new() { Interval = TimeSpan.FromMilliseconds(200) };
+    private int _styleRun, _searchRun;
     private string _filter = "country";
     private CancellationTokenSource? _cts;
     private bool _loaded, _countriesLoaded, _globeLoading, _settingCountries;
@@ -42,7 +45,7 @@ public partial class RadioView : UserControl, IRefreshable
         public Row(RadioStation s, bool fav) { Station = s; _isFavorite = fav; }
         public RadioStation Station { get; }
         public string Name => Station.Name.Trim();
-        public string Detail => string.Join(" · ", new[] { Station.Country, Station.Detail }.Where(x => x.Length > 0));
+        public string Detail => string.Join(" · ", new[] { CountryName(Station.CountryCode, Station.Country), Station.Detail }.Where(x => x.Length > 0));
         public string Logo => Station.Favicon.StartsWith("https://", StringComparison.OrdinalIgnoreCase) ? Station.Favicon : "";
         private bool _isFavorite, _isCurrent, _isPlaying;
         public bool IsFavorite { get => _isFavorite; set => Set(ref _isFavorite, value); }
@@ -55,6 +58,15 @@ public partial class RadioView : UserControl, IRefreshable
     {
         public override string ToString() => Label;
     }
+
+    /// <summary>A style of the globe's filter ("" for all).</summary>
+    public sealed record StyleItem(string Key, string Label)
+    {
+        public override string ToString() => Label;
+    }
+
+    /// <summary>A line of the globe's search.</summary>
+    public sealed record HitRow(GlobeHit Hit, string Title, string Detail);
 
     public RadioView(IServiceProvider services)
     {
@@ -75,12 +87,16 @@ public partial class RadioView : UserControl, IRefreshable
         _countryBox.DropDownOpened += async (_, _) => await LoadCountriesAsync();
         SetCountryItems(new[] { new CountryItem(CountryCode, CountryName(CountryCode, "")) });
         BuildFilters();
+        StyleBox.ItemsSource = Styles.Select(s => new StyleItem(s, Loc.T("radio.style_" + s))).Prepend(new StyleItem("", Loc.T("radio.globe_all_styles"))).ToList();
+        StyleBox.SelectedIndex = 0;
+        _globeDebounce.Tick += async (_, _) => { _globeDebounce.Stop(); await SearchGlobeAsync(); };
         _debounce.Tick += async (_, _) => { _debounce.Stop(); await LoadAsync(); };
         _player.PropertyChanged += OnPlayerChanged;
         _radios.FavoritesChanged += (_, _) => Dispatcher.BeginInvoke(() =>
         {
             foreach (var r in _rows.Concat(_placeRows)) r.IsFavorite = _radios.IsFavorite(r.Station.Id);
             if (_filter == "favorites" && QueryBox.Text.Trim().Length < 2) _ = LoadAsync();
+            MarkFavorites();
         });
         _auto.StatusChanged += (_, _) => Dispatcher.BeginInvoke(UpdateAutoTip);
         UpdateAutoTip();
@@ -105,12 +121,32 @@ public partial class RadioView : UserControl, IRefreshable
     private string CountryCode => Prefs.Country is { Length: 2 } chosen ? chosen
         : RegionInfo.CurrentRegion.TwoLetterISORegionName is { Length: 2 } c && c.All(char.IsAsciiLetterUpper) ? c : "FR";
 
-    /// <summary>The country's name in Windows' language, else the name Radio Browser gives.</summary>
-    private static string CountryName(string code, string fallback)
+    /// <summary>
+    /// The country's name in the app's language, else the name Radio Browser gives. Asked to Windows' own ICU:
+    /// RegionInfo.DisplayName gives each country in its own language ("Россия", "日本").
+    /// </summary>
+    internal static string CountryName(string code, string fallback)
     {
-        try { return new RegionInfo(code).DisplayName; }
-        catch (ArgumentException) { return fallback.Length > 0 ? fallback : code; }
+        try
+        {
+            var name = new char[128];
+            int error = 0;
+            var length = uloc_getDisplayCountry("und_" + code, Loc.Instance.Culture.TwoLetterISOLanguageName, name, name.Length, ref error);
+            if (error == 0 && length > 0) return new string(name, 0, length); // an unknown code gives a warning (below 0)
+        }
+        catch (Exception ex) when (ex is DllNotFoundException or EntryPointNotFoundException) { } // Windows 10 before 1903
+        return fallback.Length > 0 ? fallback : code;
     }
+
+    /// <summary>The place's name; one that only has its country's gets it in the app's language.</summary>
+    internal static string PlaceName(RadioPlace p) => p.Name == p.Country ? CountryName(p.CountryCode, p.Country) : p.Name;
+
+    [System.Runtime.InteropServices.DllImport("icu.dll", CallingConvention = System.Runtime.InteropServices.CallingConvention.Cdecl)]
+    private static extern int uloc_getDisplayCountry(
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPStr)] string locale,
+        [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPStr)] string displayLocale,
+        [System.Runtime.InteropServices.Out, System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.LPArray,
+            ArraySubType = System.Runtime.InteropServices.UnmanagedType.U2)] char[] name, int capacity, ref int error);
 
     private void BuildFilters()
     {
@@ -254,7 +290,7 @@ public partial class RadioView : UserControl, IRefreshable
     /// <summary>Loads the world's stations once (from the cache when recent) and turns the globe to the user's country.</summary>
     private async Task LoadGlobeAsync()
     {
-        if (_places.Count > 0 || _globeLoading) return;
+        if (_stations.Count > 0 || _globeLoading) return;
         _globeLoading = true;
         ShowGlobeStatus(Loc.T("radio.globe_loading"), Loc.T("radio.globe_loading_text"));
         try
@@ -263,16 +299,10 @@ public partial class RadioView : UserControl, IRefreshable
             {
                 if (_globeLoading) GlobeStatusText.Text = Loc.F("radio.globe_loading_count", n.ToString("N0", Loc.Instance.Culture));
             });
-            var stations = await _radios.GlobeAsync(progress);
-            _places = await Task.Run(() => RadioPlace.Group(stations));
-            _placeOf = _places.SelectMany(p => p.Stations.Select(s => (s.Id, p))).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().p);
-            Globe.Places = _places;
-            GlobeCount.Text = Loc.F("radio.globe_count", stations.Count.ToString("N0", Loc.Instance.Culture), _places.Count.ToString("N0", Loc.Instance.Culture));
-            GlobeStatus.Visibility = _places.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-            if (_places.Count == 0) ShowGlobeStatus(Loc.T("radio.none_title"), Loc.T("radio.offline"));
-            var home = RadioPlace.CenterOf(_places, CountryCode);
-            Globe.JumpTo(home?.Lat ?? 30, home?.Lon ?? 10, home != null ? 2.2 : 1);
-            Sync();
+            _stations = await _radios.GlobeAsync(progress);
+            await ShowStyleAsync();
+            var home = RadioPlace.FrameOf(_places, CountryCode);
+            Globe.JumpTo(home?.Lat ?? 30, home?.Lon ?? 10, home != null ? HomeZoom(home.Value.Zoom) : 1);
         }
         catch (Exception)
         {
@@ -281,6 +311,98 @@ public partial class RadioView : UserControl, IRefreshable
             ShowGlobeStatus(Loc.T("search.offline_title"), Loc.T("radio.offline"));
         }
         finally { _globeLoading = false; }
+    }
+
+    /// <summary>The user's country with its neighbours around, still seen as a globe.</summary>
+    private static double HomeZoom(double whole) => Math.Min(whole, 3.5);
+
+    /// <summary>Puts the stations of the style chosen on the globe.</summary>
+    private async Task ShowStyleAsync()
+    {
+        var run = ++_styleRun;
+        var style = (StyleBox.SelectedItem as StyleItem)?.Key ?? "";
+        var stations = _stations;
+        var (places, placeOf, count) = await Task.Run(() =>
+        {
+            var chosen = style.Length == 0 ? stations : stations.Where(s => s.HasStyle(style)).ToList();
+            var grouped = RadioPlace.Group(chosen);
+            return (grouped, grouped.SelectMany(p => p.Stations.Select(s => (s.Id, p))).GroupBy(x => x.Id).ToDictionary(g => g.Key, g => g.First().p), chosen.Count);
+        });
+        if (run != _styleRun) return; // another style was chosen meanwhile
+        _places = places;
+        _placeOf = placeOf;
+        ClosePlace();
+        Globe.Places = _places;
+        GlobeCount.Text = Loc.F("radio.globe_count", count.ToString("N0", Loc.Instance.Culture), _places.Count.ToString("N0", Loc.Instance.Culture));
+        GlobeStatus.Visibility = Visibility.Collapsed;
+        if (_places.Count == 0) ShowGlobeStatus(Loc.T("radio.none_title"), Loc.T("radio.offline"));
+        MarkFavorites();
+        Sync();
+        if (GlobeSearch.Text.Length > 0) await SearchGlobeAsync();
+    }
+
+    private async void Style_Changed(object sender, SelectionChangedEventArgs e)
+    {
+        if (_stations.Count > 0) await ShowStyleAsync();
+    }
+
+    private void MarkFavorites() =>
+        Globe.Marked = _radios.Favorites().Select(s => _placeOf.GetValueOrDefault(s.Id)).OfType<RadioPlace>().Distinct().ToList();
+
+    // ===== Search on the globe =====
+
+    private void GlobeSearch_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        _globeDebounce.Stop();
+        _globeDebounce.Start();
+    }
+
+    private async Task SearchGlobeAsync()
+    {
+        var run = ++_searchRun;
+        var (query, places) = (GlobeSearch.Text, _places);
+        var hits = await Task.Run(() => GlobeHit.Search(places, query, CountryName));
+        if (run != _searchRun) return;
+        GlobeHitList.ItemsSource = hits.Select(h => new HitRow(h, h.Title, h.Station != null ? $"{PlaceName(h.Place!)} · {h.Country}"
+            : h.Place != null ? $"{h.Country} · {CountText(h.Count)}" : CountText(h.Count))).ToList();
+        GlobeNoHit.Visibility = hits.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        GlobeHits.Visibility = query.Trim().Length >= 2 && places.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    private async void GlobeSearch_KeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && GlobeSearch.Text.Length > 0) { GlobeSearch.Text = ""; e.Handled = true; }
+        else if (e.Key == Key.Enter)
+        {
+            e.Handled = true;
+            _globeDebounce.Stop();
+            await SearchGlobeAsync(); // the last letters may not have been searched yet
+            if (GlobeHitList.Items.Count > 0) Open((HitRow)GlobeHitList.Items[0]);
+        }
+    }
+
+    private void GlobeHit_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is HitRow row) Open(row);
+    }
+
+    /// <summary>Goes to a country or a place; a station also plays.</summary>
+    private void Open(HitRow row)
+    {
+        GlobeSearch.Text = "";
+        GlobeHits.Visibility = Visibility.Collapsed;
+        if (row.Hit.Place is not { } place)
+        {
+            if (RadioPlace.FrameOf(_places, row.Hit.CountryCode) is { } c) Globe.FlyTo(c.Lat, c.Lon, c.Zoom);
+            return;
+        }
+        ShowPlace(place);
+        Globe.FlyTo(place.Lat, place.Lon, Math.Max(Globe.Zoom, 10));
+        if (row.Hit.Station is { } station && _placeRows.FirstOrDefault(r => r.Station.Id == station.Id) is { } found)
+        {
+            PlaceList.ScrollIntoView(found);
+            if (!found.IsCurrent) Play(found);
+        }
     }
 
     private void ShowGlobeStatus(string title, string text)
@@ -295,13 +417,28 @@ public partial class RadioView : UserControl, IRefreshable
     private void ShowPlace(RadioPlace place)
     {
         Globe.Selected = place;
-        PlaceTitle.Text = place.Name;
-        var count = Loc.F(place.Stations.Count == 1 ? "radio.globe_place_one" : "radio.globe_place", place.Stations.Count.ToString("N0", Loc.Instance.Culture));
-        PlaceText.Text = place.Country.Length > 0 && place.Country != place.Name ? $"{place.Country} · {count}" : count;
+        PlaceTitle.Text = PlaceName(place);
+        var count = CountText(place.Stations.Count);
+        PlaceText.Text = place.Country.Length > 0 && place.Country != place.Name ? $"{CountryName(place.CountryCode, place.Country)} · {count}" : count;
         _placeRows = place.Stations.Select(s => new Row(s, _radios.IsFavorite(s.Id))).ToList();
         Sync();
         PlaceList.ItemsSource = _placeRows;
         if (_placeRows.Count > 0) PlaceList.ScrollIntoView(_placeRows[0]);
+        PlaceCard.Visibility = Visibility.Visible;
+        // The card would cover the place just chosen: bring it to the middle.
+        if (Globe.ScreenOf(place, out var at) && at.X > Globe.ActualWidth - PlaceCard.Width - 30) Globe.FlyTo(place.Lat, place.Lon);
+    }
+
+    private static string CountText(int n) => Loc.F(n == 1 ? "radio.globe_place_one" : "radio.globe_place", n.ToString("N0", Loc.Instance.Culture));
+
+    private void ClosePlace_Click(object sender, RoutedEventArgs e) => ClosePlace();
+
+    private void ClosePlace()
+    {
+        PlaceCard.Visibility = Visibility.Collapsed;
+        Globe.Selected = null;
+        _placeRows = new();
+        PlaceList.ItemsSource = null;
     }
 
     private void ZoomIn_Click(object sender, RoutedEventArgs e) => Globe.ZoomBy(1.6);
@@ -310,8 +447,8 @@ public partial class RadioView : UserControl, IRefreshable
 
     private void Recenter_Click(object sender, RoutedEventArgs e)
     {
-        var home = RadioPlace.CenterOf(_places, CountryCode);
-        Globe.FlyTo(home?.Lat ?? 30, home?.Lon ?? 10, home != null ? 2.2 : 1);
+        var home = RadioPlace.FrameOf(_places, CountryCode);
+        Globe.FlyTo(home?.Lat ?? 30, home?.Lon ?? 10, home != null ? HomeZoom(home.Value.Zoom) : 1);
     }
 
     /// <summary>A random place somewhere in the world, and its most played radio.</summary>
@@ -319,8 +456,8 @@ public partial class RadioView : UserControl, IRefreshable
     {
         if (_places.Count == 0) return;
         var place = _places[Random.Shared.Next(_places.Count)];
-        Globe.FlyTo(place.Lat, place.Lon, Math.Max(Globe.Zoom, 3));
         ShowPlace(place);
+        Globe.FlyTo(place.Lat, place.Lon, Math.Max(Globe.Zoom, 3));
         if (_placeRows.Count > 0) Play(_placeRows[0]);
     }
 
@@ -341,6 +478,10 @@ public partial class RadioView : UserControl, IRefreshable
         }
         Globe.Current = current != null && _placeOf.TryGetValue(current, out var place) ? place : null;
     }
+
+    /// <summary>In a narrow window the tip leaves; Auto Shazim stays in the side bar.</summary>
+    private void Header_SizeChanged(object sender, SizeChangedEventArgs e) =>
+        AutoTip.Visibility = e.NewSize.Width < 480 ? Visibility.Collapsed : Visibility.Visible;
 
     private void UpdateAutoTip()
     {
