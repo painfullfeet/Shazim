@@ -120,6 +120,7 @@ public partial class App : Application
 
         _logger.LogDebug("Creating main window");
         _main = new MainWindow(Services);
+        MainWindow = _main; // not the desktop lyrics overlay, created first when it is on
         _logger.LogDebug("Main window created");
 
         // Developer measurement: process start → first frame of the main window, then quit.
