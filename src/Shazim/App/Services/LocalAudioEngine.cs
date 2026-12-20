@@ -50,6 +50,12 @@ public sealed class LocalAudioEngine : IDisposable
     private readonly MasterStage _master;
     private WasapiOut? _output;
     private string? _deviceId;
+    /// <summary>The device the output really plays on.</summary>
+    private string? _boundId;
+    /// <summary>The user wants sound (playing, not paused/stopped): the output is reopened for it after a device change.</summary>
+    private bool _wantPlaying;
+    private readonly MMDeviceEnumerator _devices = Task.Run(() => new MMDeviceEnumerator()).GetAwaiter().GetResult();
+    private readonly DeviceWatcher _watcher;
     private Voice? _current;
     private Voice? _leaving;
 
@@ -60,6 +66,8 @@ public sealed class LocalAudioEngine : IDisposable
     {
         _eq = new Equalizer(_mixer);
         _master = new MasterStage(_eq);
+        _watcher = new DeviceWatcher(OnDevicesChanged);
+        try { _devices.RegisterEndpointNotificationCallback(_watcher); } catch (Exception ex) { Log.LogError(ex, "Audio device notifications unavailable"); }
     }
 
     public bool IsActive => _current != null;
@@ -75,7 +83,68 @@ public sealed class LocalAudioEngine : IDisposable
     {
         if (id == _deviceId) return;
         _deviceId = id;
-        if (_output != null) { var old = _output; _output = null; Task.Run(() => { try { old.Stop(); old.Dispose(); } catch { } }); EnsureOutput(); }
+        if (_output != null) Rebuild();
+    }
+
+    /// <summary>
+    /// Opens the output again on the right device, keeping what plays (the mix is the source).
+    /// Needed when Windows' default device changes (a headset plugged in, chosen in the sound menu) or the
+    /// device in use disappears: a WASAPI output stays bound to its device and would play into the void.
+    /// </summary>
+    private void Rebuild()
+    {
+        // The wish, not the old output's state: after a device error NAudio has already marked it Stopped.
+        bool wasPlaying = _wantPlaying && _current != null;
+        var old = _output;
+        _output = null;
+        _boundId = null;
+        // Stopped before the new one starts: two outputs must never read the mix at once.
+        if (old != null) Task.Run(() => { try { old.Stop(); old.Dispose(); } catch { } }).Wait(2000);
+        if (_current == null) return; // opened again at the next song
+        EnsureOutput();
+        if (wasPlaying) { try { _output?.Play(); } catch (Exception ex) { Log.LogError(ex, "Audio output did not restart"); } }
+    }
+
+    /// <summary>Windows tells a device change (any thread): the output follows the default device.</summary>
+    private void OnDevicesChanged()
+    {
+        Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (_output == null)
+            {
+                // No device at all a moment ago: one is back, so play on it.
+                if (_wantPlaying && _current != null) Rebuild();
+                return;
+            }
+            if (!string.IsNullOrEmpty(_deviceId) && _boundId == _deviceId && DeviceAlive(_deviceId)) return;
+            if (string.IsNullOrEmpty(_deviceId) && _boundId != null && _boundId == DefaultId()) return;
+            Log.LogInformation("Audio device changed: output opened again");
+            Rebuild();
+        });
+    }
+
+    private static string? DefaultId()
+    {
+        try { return Task.Run(() => new MMDeviceEnumerator().GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia).ID).GetAwaiter().GetResult(); }
+        catch { return null; }
+    }
+
+    private static bool DeviceAlive(string id)
+    {
+        try { return Task.Run(() => new MMDeviceEnumerator().GetDevice(id).State == DeviceState.Active).GetAwaiter().GetResult(); }
+        catch { return false; }
+    }
+
+    /// <summary>Receives Windows' audio device notifications (kept alive with the enumerator).</summary>
+    private sealed class DeviceWatcher : NAudio.CoreAudioApi.Interfaces.IMMNotificationClient
+    {
+        private readonly Action _changed;
+        public DeviceWatcher(Action changed) => _changed = changed;
+        public void OnDefaultDeviceChanged(DataFlow flow, Role role, string defaultDeviceId) { if (flow == DataFlow.Render && role == Role.Multimedia) _changed(); }
+        public void OnDeviceStateChanged(string deviceId, DeviceState newState) => _changed();
+        public void OnDeviceRemoved(string deviceId) => _changed();
+        public void OnDeviceAdded(string pwstrDeviceId) { }
+        public void OnPropertyValueChanged(string pwstrDeviceId, PropertyKey key) { }
     }
 
     /// <summary>Plays a file now (whatever was playing stops).</summary>
@@ -85,21 +154,7 @@ public sealed class LocalAudioEngine : IDisposable
         var v = Open(path, gainDb, fadeSeconds: 0.05);
         _current = v;
         _mixer.AddMixerInput(v);
-        EnsureOutput();
-        _output?.Play();
-    }
-
-    /// <summary>Starts the next file while the current one fades out over <paramref name="seconds"/>.</summary>
-    public void Crossfade(string path, double gainDb, double seconds)
-    {
-        if (_current == null) { Play(path, gainDb); return; }
-        if (_leaving != null) _mixer.RemoveMixerInput(_leaving);
-        _leaving = _current;
-        _leaving.FadeOut(seconds);
-        var v = Open(path, gainDb, seconds);
-        _current = v;
-        _mixer.AddMixerInput(v);
-        _output?.Play();
+        StartOutput();
     }
 
     /// <summary>
@@ -121,18 +176,27 @@ public sealed class LocalAudioEngine : IDisposable
         else RemoveAll();
         _current = v;
         _mixer.AddMixerInput(v);
-        EnsureOutput();
-        _output?.Play();
+        StartOutput();
         return true;
     }
 
-    public void Pause() { try { _output?.Pause(); } catch (Exception ex) { Log.LogError(ex, "Pause failed"); } }
-    public void Resume() { try { EnsureOutput(); _output?.Play(); } catch (Exception ex) { Log.LogError(ex, "Resume failed"); } }
+    /// <summary>Plays the mix; throws when Windows gives no output, so the player falls back instead of showing a silent "playing".</summary>
+    private void StartOutput()
+    {
+        EnsureOutput();
+        if (_output == null) { RemoveAll(); throw new InvalidOperationException("No audio output device"); }
+        _wantPlaying = true;
+        _output.Play();
+    }
+
+    public void Pause() { _wantPlaying = false; try { _output?.Pause(); } catch (Exception ex) { Log.LogError(ex, "Pause failed"); } }
+    public void Resume() { _wantPlaying = true; try { EnsureOutput(); _output?.Play(); } catch (Exception ex) { Log.LogError(ex, "Resume failed"); } }
     public void Seek(double seconds) => _current?.Seek(seconds);
 
     public void Stop()
     {
         RemoveAll();
+        _wantPlaying = false;
         try { _output?.Pause(); } catch { }
     }
 
@@ -174,17 +238,27 @@ public sealed class LocalAudioEngine : IDisposable
         {
             string? id = _deviceId;
             // WASAPI objects are created on the thread pool (MTA), like the preview player's.
-            _output = Task.Run(() =>
+            var (mine, boundId) = Task.Run(() =>
             {
                 MMDevice? device = null;
                 if (!string.IsNullOrEmpty(id))
                 {
-                    try { device = new MMDeviceEnumerator().GetDevice(id); } catch { device = null; }
+                    try { device = new MMDeviceEnumerator().GetDevice(id); if (device.State != DeviceState.Active) device = null; } catch { device = null; }
                 }
-                var output = device != null ? new WasapiOut(device, AudioClientShareMode.Shared, true, 150) : new WasapiOut(AudioClientShareMode.Shared, 150);
+                device ??= new MMDeviceEnumerator().GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
+                var output = new WasapiOut(device, AudioClientShareMode.Shared, true, 150);
                 output.Init(new SampleToWaveProvider(_master));
-                return output;
+                return (output, device.ID);
             }).GetAwaiter().GetResult();
+            _output = mine;
+            _boundId = boundId;
+            mine.PlaybackStopped += (_, e) =>
+            {
+                if (e.Exception == null) return;
+                // The device went away mid-song: open the output again (default device) instead of staying silent.
+                Log.LogError(e.Exception, "Audio output stopped");
+                Application.Current?.Dispatcher.BeginInvoke(() => { if (_output == mine) Rebuild(); });
+            };
         }
         catch (Exception ex)
         {
@@ -231,6 +305,7 @@ public sealed class LocalAudioEngine : IDisposable
 
     public void Dispose()
     {
+        try { _devices.UnregisterEndpointNotificationCallback(_watcher); } catch { }
         RemoveAll();
         try { _output?.Stop(); _output?.Dispose(); } catch { }
     }
@@ -291,7 +366,13 @@ public sealed class LocalAudioEngine : IDisposable
             lock (_lock)
             {
                 if (_disposed || _ended) return 0;
-                n = _source.Read(buffer, offset, count);
+                try { n = _source.Read(buffer, offset, count); }
+                catch (Exception ex)
+                {
+                    // A web stream dropped or expired: end this song (the player moves on) instead of breaking the output.
+                    Log.LogError(ex, "Audio source failed");
+                    n = 0;
+                }
                 for (int i = 0; i < n; i += 2)
                 {
                     if (_step != 0)

@@ -163,8 +163,9 @@ public sealed class PreviewPlayer : ObservableObject, IDisposable
             // The output chosen in the settings (else the Windows default device).
             MMDevice? device = null;
             var deviceId = _settings.GetSettings().Player.OutputDevice;
-            if (!string.IsNullOrEmpty(deviceId)) { try { device = new MMDeviceEnumerator().GetDevice(deviceId); } catch { device = null; } }
-            var output = device != null ? new WasapiOut(device, AudioClientShareMode.Shared, true, 200) : new WasapiOut(AudioClientShareMode.Shared, 200);
+            if (!string.IsNullOrEmpty(deviceId)) { try { device = new MMDeviceEnumerator().GetDevice(deviceId); if (device.State != DeviceState.Active) device = null; } catch { device = null; } }
+            device ??= new MMDeviceEnumerator().GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia); // unplugged choice: the default device
+            var output = new WasapiOut(device, AudioClientShareMode.Shared, true, 200);
             output.Init(new SampleToWaveProvider(stage));
             output.PlaybackStopped += (_, e) => dispatcher.BeginInvoke(() =>
             {

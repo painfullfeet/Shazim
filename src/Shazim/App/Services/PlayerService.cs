@@ -746,6 +746,10 @@ public sealed class PlayerService : ObservableObject
                 return;
             }
         }
+        // No WebView (the video player failed to start): full songs still come through yt-dlp.
+        if (UseStreams && await PlayStreamAsync(track, null, generation)) return;
+        if (generation != _generation) return;
+        if (await PlayFromAnySourceAsync(track, generation) || generation != _generation) return;
         FallBack(track, Loc.T("player.no_webview"));
     }
 
@@ -1090,6 +1094,9 @@ public sealed class PlayerService : ObservableObject
     {
         if (e.PropertyName == nameof(PreviewPlayer.Volume)) { ApplyVolume(); return; }
         if (e.PropertyName == nameof(PreviewPlayer.IsLoading) && _ownsPreview && !_preview.IsLoading) IsLoading = false;
+        // Our preview could not play (expired address, no network): say so instead of a silent "playing".
+        if (e.PropertyName == nameof(PreviewPlayer.ErrorTrackId) && _ownsPreview && _mode == PlayerMode.Preview &&
+            _preview.ErrorTrackId != null && _preview.ErrorTrackId == _current?.Id) { RecoverFromError(); return; }
         if (e.PropertyName != nameof(PreviewPlayer.TrackId)) return;
 
         // A preview started elsewhere (library, track sheet): our player gives way.

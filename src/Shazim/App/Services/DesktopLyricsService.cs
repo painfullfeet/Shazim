@@ -27,7 +27,9 @@ public sealed class DesktopLyricsService
     /// <summary>Turns the desktop lyrics on or off (tray menu, settings).</summary>
     public void Toggle()
     {
-        _settings.GetSettings().Lyrics.Desktop = !IsOn;
+        var l = _settings.GetSettings().Lyrics;
+        l.Desktop = !IsOn;
+        if (l.Desktop) l.Enabled = true; // the overlay shows nothing while lyrics are off
         _settings.Save(); // Saved → Apply
     }
 

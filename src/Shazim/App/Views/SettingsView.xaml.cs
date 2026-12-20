@@ -32,6 +32,16 @@ public partial class SettingsView : UserControl, IRefreshable
         _updates = services.GetRequiredService<UpdateService>();
         InitializeComponent();
         BuildCategories();
+        // The tray menu can switch the desktop lyrics too: keep the switches in step, or the next save here undoes it.
+        _settings.Saved += (_, _) => Dispatcher.BeginInvoke(() =>
+        {
+            var l = _settings.GetSettings().Lyrics;
+            bool was = _loading;
+            _loading = true;
+            DesktopLyricsSwitch.IsChecked = l.Desktop;
+            LyricsSwitch.IsChecked = l.Enabled;
+            _loading = was;
+        });
 
         string Sec(int n) => Loc.F("unit.seconds", n);
         string Min(int n) => n == 1 ? Loc.T("unit.minute") : Loc.F("unit.minutes", n);
@@ -876,7 +886,11 @@ public partial class SettingsView : UserControl, IRefreshable
     // ===== Enregistrement automatique =====
 
     private void Any_Changed(object sender, SelectionChangedEventArgs e) => SaveAll();
-    private void Any_Click(object sender, RoutedEventArgs e) => SaveAll();
+    private void Any_Click(object sender, RoutedEventArgs e)
+    {
+        if (ReferenceEquals(sender, DesktopLyricsSwitch) && DesktopLyricsSwitch.IsChecked == true) LyricsSwitch.IsChecked = true; // desktop lyrics need lyrics
+        SaveAll();
+    }
 
     private void Source_Click(object sender, RoutedEventArgs e)
     {

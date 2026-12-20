@@ -13,6 +13,7 @@ public sealed class LyricsClock
     private readonly NowPlayingService _now;
     private readonly LyricsService _lyrics;
     private string? _lyricsFor;
+    private long _retryAt;
     private TrackLyrics? _playerLyrics;
     private double _anchorPos;
     private long _anchorTicks;
@@ -38,14 +39,14 @@ public sealed class LyricsClock
 
     public readonly record struct Moment(Track Track, TrackLyrics Lyrics, TimeSpan Position, bool FromPlayer);
 
-    private bool PlayerFollows => _player.Current != null && _player.Mode is PlayerMode.Video or PlayerMode.Local && !_player.IsRadio;
+    private bool PlayerFollows => _player.Current != null && _player.Mode is PlayerMode.Video or PlayerMode.Local or PlayerMode.Deezer && !_player.IsRadio;
 
     /// <summary>The synced lyrics being sung and the position in the song (offset included), or null.</summary>
     public Moment? Now()
     {
         if (PlayerFollows && _player.Current is { } track)
         {
-            if (_lyricsFor != track.Id) _ = LoadAsync(track);
+            if (_lyricsFor != track.Id && Environment.TickCount64 >= _retryAt) _ = LoadAsync(track);
             if (_playerLyrics is not { IsSynced: true } l) return null;
             double pos = _anchorPos;
             if (_player.IsPlaying && !_player.IsLoading)
@@ -64,6 +65,8 @@ public sealed class LyricsClock
         TrackLyrics? lyrics = null;
         try { lyrics = await _lyrics.GetAsync(track); } catch (Exception) { }
         if (_lyricsFor != track.Id) return;
+        // Nothing (network trouble): try again in 15 s rather than never for this song.
+        if (lyrics == null) { _lyricsFor = null; _retryAt = Environment.TickCount64 + 15_000; return; }
         _playerLyrics = lyrics;
         LyricsChanged?.Invoke(this, EventArgs.Empty);
     }

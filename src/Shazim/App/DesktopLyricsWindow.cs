@@ -37,16 +37,17 @@ public sealed class DesktopLyricsWindow : Window
         _now = new TextBlock
         {
             FontSize = 34, FontWeight = FontWeights.Bold, Foreground = Brushes.White, TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap, Effect = shadow
+            TextWrapping = TextWrapping.Wrap
         };
         _next = new TextBlock
         {
             FontSize = 22, Foreground = new SolidColorBrush(Color.FromArgb(0xD0, 0xFF, 0xFF, 0xFF)), TextAlignment = TextAlignment.Center,
-            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0), Effect = shadow
+            TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 6, 0, 0)
         };
         _now.SetResourceReference(TextBlock.FontFamilyProperty, "BodyFont");
         _next.SetResourceReference(TextBlock.FontFamilyProperty, "BodyFont");
-        Content = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Children = { _now, _next } };
+        // The shadow sits on the panel: the line animation swaps the text's own Effect (and clears it after).
+        Content = new StackPanel { VerticalAlignment = VerticalAlignment.Bottom, Effect = shadow, Children = { _now, _next } };
 
         SourceInitialized += (_, _) =>
         {
