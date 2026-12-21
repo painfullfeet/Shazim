@@ -624,6 +624,31 @@ public partial class TrackDetailView : UserControl
         StatusText.Text = Loc.T(_track.IsFavorite ? "detail.fav_added" : "detail.fav_removed");
     }
 
+    /// <summary>Makes the share image (cover, title, artist, sung or chorus line), copies it and saves it in Pictures\Shazim.</summary>
+    private async void ShareImage_Click(object sender, RoutedEventArgs e)
+    {
+        if (_track is not { } track || sender is not Button button) return;
+        button.IsEnabled = false;
+        StatusText.Text = Loc.T("share.making");
+        try
+        {
+            var quote = Core.Social.ShareCardText.PickLine(_lyrics, _currentLine);
+            var http = App.Current.Services.GetRequiredService<Core.Interfaces.IAppHttpClientFactory>();
+            var card = await ShareCard.RenderAsync(track, quote, http);
+            if (_track?.Id != track.Id) return;
+            var file = ShareCard.Save(card, track);
+            bool copied = true;
+            try { Clipboard.SetImage(card); } catch { copied = false; }
+            StatusText.Text = Loc.F(copied ? "share.done" : "share.saved_only", System.IO.Path.GetFileName(file));
+            try { System.Diagnostics.Process.Start("explorer.exe", "/select,\"" + file + "\""); } catch { }
+        }
+        catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException or InvalidOperationException)
+        {
+            StatusText.Text = Loc.T("share.failed");
+        }
+        finally { button.IsEnabled = true; }
+    }
+
     private void Copy_Click(object sender, RoutedEventArgs e)
     {
         if (_track == null) return;
