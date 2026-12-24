@@ -17,6 +17,8 @@ public static class Installer
 {
     public const string SetupArg = "--setup";
     public const string UninstallArg = "--uninstall";
+    /// <summary>With --setup or --uninstall: no window at all ("--quiet" is the updater's: it shows progress and restarts Shazim).</summary>
+    public const string SilentArg = "--silent";
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Shazim";
 
     public static string InstallDir { get; } = Path.Combine(
@@ -52,6 +54,22 @@ public static class Installer
     public static long PackageSizeBytes
     {
         get { try { return new FileInfo(CurrentExe).Length; } catch { return 0; } }
+    }
+
+    /// <summary>Installs or uninstalls with the default choices: the library and settings are always kept.</summary>
+    public static async Task RunSilentAsync(SetupMode mode)
+    {
+        var progress = new Progress<(double Value, string Key)>();
+        if (mode == SetupMode.Install)
+        {
+            // Same default as the window: a desktop shortcut, unless an update finds it was removed.
+            await InstallAsync(!IsInstalled || DesktopShortcutExists, progress);
+        }
+        else
+        {
+            await UninstallAsync(removeData: false, progress);
+            ScheduleFolderRemoval();
+        }
     }
 
     // ===== Install =====
@@ -193,7 +211,7 @@ public static class Installer
         key.SetValue("DisplayIcon", InstalledExe + ",0");
         key.SetValue("InstallLocation", InstallDir);
         key.SetValue("UninstallString", $"\"{InstalledExe}\" {UninstallArg}");
-        key.SetValue("QuietUninstallString", $"\"{InstalledExe}\" {UninstallArg} --quiet");
+        key.SetValue("QuietUninstallString", $"\"{InstalledExe}\" {UninstallArg} {SilentArg}");
         key.SetValue("URLInfoAbout", Infrastructure.Shell.RepositoryUrl);
         key.SetValue("HelpLink", Infrastructure.Shell.RepositoryUrl + "#readme");
         key.SetValue("NoModify", 1, RegistryValueKind.DWord);

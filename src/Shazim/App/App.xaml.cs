@@ -42,6 +42,13 @@ public partial class App : Application
         var setupMode = Setup.Installer.ModeFor(e.Args);
         if (setupMode != Setup.SetupMode.None)
         {
+            // Package managers (winget): no window, Shazim is not started, the exit code tells the result.
+            if (e.Args.Contains(Setup.Installer.SilentArg, StringComparer.OrdinalIgnoreCase))
+            {
+                ShutdownMode = ShutdownMode.OnExplicitShutdown;
+                RunSilentSetup(setupMode);
+                return;
+            }
             Infrastructure.Loc.Instance.SetLanguage("");
             ThemeService.ApplyDefault();
             ShutdownMode = ShutdownMode.OnMainWindowClose;
@@ -632,6 +639,18 @@ public partial class App : Application
         _mini?.Close();
         _main?.Close();
         Shutdown();
+    }
+
+    private async void RunSilentSetup(Setup.SetupMode mode)
+    {
+        int exitCode = 0;
+        try { await Setup.Installer.RunSilentAsync(mode); }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Silent setup failed");
+            exitCode = 1;
+        }
+        Shutdown(exitCode);
     }
 
     protected override void OnExit(ExitEventArgs e)
