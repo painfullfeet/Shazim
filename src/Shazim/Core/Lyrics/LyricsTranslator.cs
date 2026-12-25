@@ -176,7 +176,8 @@ public sealed class LyricsTranslator
         try
         {
             Directory.CreateDirectory(_cacheDir);
-            var tmp = file + ".tmp";
+            // Two parts of the app may look up the same song at once: a name of its own for each write.
+            var tmp = $"{file}.{Guid.NewGuid():N}.tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(new Stored { Language = e.SourceLanguage, Translations = e.Translations.ToList(), Romanized = e.Romanized.ToList() }));
             File.Move(tmp, file, overwrite: true);
         }

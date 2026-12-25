@@ -98,6 +98,25 @@ public sealed class AudioCacheService
         }
     }
 
+    /// <summary>Keeps a YouTube song (AAC) that was just streamed in full, when the cache is on.</summary>
+    public void Add(Track t, string videoId, byte[] audio, double duration)
+    {
+        if (!_options().Enabled || !YouTubeVideoService.IsVideoId(videoId) || Find(t) != null) return;
+        var key = KeyOf(t);
+        lock (_lock) if (_pending.ContainsKey(key)) return; // being downloaded: same file
+        try
+        {
+            Directory.CreateDirectory(_dir);
+            var path = System.IO.Path.Combine(_dir, "yt-" + videoId + ".m4a");
+            File.WriteAllBytes(path, audio);
+            lock (_lock) _byKey[key] = new CachedAudio { Key = key, Id = videoId, Path = path, Duration = duration, Size = audio.Length };
+            Evict(keep: key);
+            Save();
+            Changed?.Invoke(this, EventArgs.Empty);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { _logger.LogWarning("Audio cache: {Message}", ex.Message); }
+    }
+
     private async Task<CachedAudio?> DownloadAsync(Track t, string key, string? videoId)
     {
         try

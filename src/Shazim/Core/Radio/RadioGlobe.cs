@@ -1,4 +1,3 @@
-using System.IO.Compression;
 using System.Text.Json.Serialization;
 
 namespace Shazim.Core.Radio;
@@ -27,7 +26,7 @@ public sealed class RadioCountry
         .ToList();
 }
 
-/// <summary>A dot of the globe: the stations of one town (stations a few kilometres apart).</summary>
+/// <summary>A dot of the map: the stations of one town (stations a few kilometres apart).</summary>
 public sealed class RadioPlace
 {
     public double Lat { get; init; }
@@ -104,7 +103,7 @@ public sealed class RadioPlace
     }
 
     /// <summary>
-    /// Where to turn the globe for a country: the median position of its stations (a median, so
+    /// The middle of a country: the median position of its stations (a median, so
     /// overseas territories do not drag the view into the ocean). Null when it has none.
     /// </summary>
     public static (double Lat, double Lon)? CenterOf(IEnumerable<RadioPlace> places, string countryCode)
@@ -115,18 +114,23 @@ public sealed class RadioPlace
         return (Median(mine.Select(p => p.Lat).ToList()), Median(mine.Select(p => p.Lon).ToList()));
     }
 
-    /// <summary>Where to turn the globe, and how close, to see a whole country (its farthest tenth left out: overseas territories).</summary>
-    public static (double Lat, double Lon, double Zoom)? FrameOf(IReadOnlyList<RadioPlace> places, string countryCode)
+    /// <summary>
+    /// The area to show for a whole country (its farthest tenth left out: overseas territories), as west, south,
+    /// east, north. Across the date line, east or west goes past 180. Null when the country has no place.
+    /// </summary>
+    public static (double West, double South, double East, double North)? BoundsOf(IReadOnlyList<RadioPlace> places, string countryCode)
     {
         if (CenterOf(places, countryCode) is not { } c) return null;
-        var km = places.Where(p => string.Equals(p.CountryCode, countryCode, StringComparison.OrdinalIgnoreCase))
-            .Select(p => Kilometres(c.Lat, c.Lon, p.Lat, p.Lon)).Order().ToList();
-        var angle = Math.Min(Math.PI / 2, km[(km.Count - 1) * 9 / 10] / 6371);
-        return (c.Lat, c.Lon, Math.Clamp(0.9 / Math.Max(0.01, Math.Sin(angle)), 1, 8));
+        var near = places.Where(p => string.Equals(p.CountryCode, countryCode, StringComparison.OrdinalIgnoreCase))
+            .OrderBy(p => Kilometres(c.Lat, c.Lon, p.Lat, p.Lon)).ToList();
+        near = near.Take((near.Count - 1) * 9 / 10 + 1).ToList();
+        var lons = near.Select(p => c.Lon + Math.IEEERemainder(p.Lon - c.Lon, 360)).ToList();
+        const double margin = 0.3; // degrees: a country with one place is still an area
+        return (lons.Min() - margin, Math.Max(-85, near.Min(p => p.Lat) - margin), lons.Max() + margin, Math.Min(85, near.Max(p => p.Lat) + margin));
     }
 }
 
-/// <summary>Something found on the globe: a country (no place), a place (no station) or a station.</summary>
+/// <summary>Something found on the map: a country (no place), a place (no station) or a station.</summary>
 public sealed record GlobeHit(string Title, string CountryCode, string Country, int Count, RadioPlace? Place = null, RadioStation? Station = null)
 {
     /// <summary>
@@ -157,126 +161,5 @@ public sealed record GlobeHit(string Title, string CountryCode, string Country, 
             .OrderBy(x => x.At > 0).ThenByDescending(x => x.s.ClickCount).Take(8 - hits.Count)
             .Select(x => new GlobeHit(x.s.Name.Trim(), x.p.CountryCode, NameOf(x.p), 1, x.p, x.s)));
         return hits;
-    }
-}
-
-/// <summary>
-/// Orthographic projection of the globe (the Earth seen from far away), turned so that
-/// (<see cref="Lat"/>, <see cref="Lon"/>) faces the viewer. Screen units: the globe is a disc of
-/// radius 1 around (0, 0), x to the right, y up.
-/// </summary>
-public readonly struct GlobeView
-{
-    public double Lat { get; }
-    public double Lon { get; }
-    private readonly double _sinLat, _cosLat, _sinLon, _cosLon;
-
-    /// <summary>Latitudes are kept within ±85° so the poles never turn the globe upside down.</summary>
-    public const double MaxLat = 85;
-
-    public GlobeView(double lat, double lon)
-    {
-        Lat = Math.Clamp(lat, -MaxLat, MaxLat);
-        Lon = NormalizeLon(lon);
-        const double rad = Math.PI / 180;
-        _sinLat = Math.Sin(Lat * rad); _cosLat = Math.Cos(Lat * rad);
-        _sinLon = Math.Sin(Lon * rad); _cosLon = Math.Cos(Lon * rad);
-    }
-
-    public static double NormalizeLon(double lon)
-    {
-        lon %= 360;
-        if (lon > 180) lon -= 360;
-        else if (lon <= -180) lon += 360;
-        return lon;
-    }
-
-    /// <summary>Unit vector of a position (precomputed once for the map's points).</summary>
-    public static (double A, double B, double Z) Vector(double lat, double lon)
-    {
-        const double rad = Math.PI / 180;
-        var c = Math.Cos(lat * rad);
-        return (c * Math.Cos(lon * rad), c * Math.Sin(lon * rad), Math.Sin(lat * rad));
-    }
-
-    /// <summary>Projects a unit vector. Returns false when the point is on the far side.</summary>
-    public bool Project(double a, double b, double z, out double x, out double y)
-    {
-        var u = a * _cosLon + b * _sinLon;
-        x = b * _cosLon - a * _sinLon;
-        y = _cosLat * z - _sinLat * u;
-        return _sinLat * z + _cosLat * u >= 0;
-    }
-
-    public bool Project(double lat, double lon, out double x, out double y)
-    {
-        var (a, b, z) = Vector(lat, lon);
-        return Project(a, b, z, out x, out y);
-    }
-
-    /// <summary>The position under a screen point, or null outside the disc.</summary>
-    public (double Lat, double Lon)? Unproject(double x, double y)
-    {
-        var r2 = x * x + y * y;
-        if (r2 > 1) return null;
-        var c = Math.Sqrt(1 - r2); // depth towards the viewer
-        // Inverse of Project: rebuild the vector in the turned frame, then turn it back.
-        var u = c * _cosLat - y * _sinLat;
-        var z = c * _sinLat + y * _cosLat;
-        var a = u * _cosLon - x * _sinLon;
-        var b = u * _sinLon + x * _cosLon;
-        const double deg = 180 / Math.PI;
-        return (Math.Asin(Math.Clamp(z, -1, 1)) * deg, Math.Atan2(b, a) * deg);
-    }
-}
-
-/// <summary>
-/// Outlines of the countries for the globe: Natural Earth 1:50m (public domain, via the
-/// world-atlas package), simplified and stored as "world-map.bin" (gzip; "SHZG", version,
-/// ring count, then per ring its point count and longitude/latitude pairs in hundredths of a
-/// degree as 16-bit integers). Rings are kept as unit vectors, ready to project.
-/// </summary>
-public sealed class GlobeMap
-{
-    public IReadOnlyList<double[]> Rings { get; }
-
-    private GlobeMap(List<double[]> rings) => Rings = rings;
-
-    private static readonly Lazy<GlobeMap> Embedded = new(() =>
-    {
-        using var s = typeof(GlobeMap).Assembly.GetManifestResourceStream("Shazim.Core.Radio.world-map.bin")
-                      ?? throw new InvalidOperationException("world-map.bin missing");
-        return Read(s);
-    });
-
-    /// <summary>The map built into the app.</summary>
-    public static GlobeMap World => Embedded.Value;
-
-    /// <summary>Total points of all rings (for tests).</summary>
-    public int PointCount => Rings.Sum(r => r.Length / 3);
-
-    public static GlobeMap Read(Stream compressed)
-    {
-        using var gz = new GZipStream(compressed, CompressionMode.Decompress);
-        using var r = new BinaryReader(gz);
-        if (new string(r.ReadChars(4)) != "SHZG") throw new InvalidDataException("not a globe map");
-        if (r.ReadInt32() != 1) throw new InvalidDataException("unknown globe map version");
-        var count = r.ReadInt32();
-        if (count is < 0 or > 100_000) throw new InvalidDataException("bad ring count");
-        var rings = new List<double[]>(count);
-        for (int i = 0; i < count; i++)
-        {
-            var n = r.ReadInt32();
-            if (n is < 0 or > 1_000_000) throw new InvalidDataException("bad ring size");
-            var ring = new double[n * 3];
-            for (int k = 0; k < n; k++)
-            {
-                double lon = r.ReadInt16() / 100.0, lat = r.ReadInt16() / 100.0;
-                var (a, b, z) = GlobeView.Vector(lat, lon);
-                ring[k * 3] = a; ring[k * 3 + 1] = b; ring[k * 3 + 2] = z;
-            }
-            rings.Add(ring);
-        }
-        return new GlobeMap(rings);
     }
 }

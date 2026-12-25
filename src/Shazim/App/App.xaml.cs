@@ -37,6 +37,7 @@ public partial class App : Application
         base.OnStartup(e);
         Infrastructure.DevSnapshot.Start(Dispatcher);
         Infrastructure.WheelSliders.Register();
+        Infrastructure.WarmOnHover.Register();
 
         // The same exe is also the installer (Shazim-Setup*.exe / --setup) and the uninstaller (--uninstall).
         var setupMode = Setup.Installer.ModeFor(e.Args);
@@ -295,7 +296,8 @@ public partial class App : Application
         {
             if (!Services.GetRequiredService<SettingsService>().GetSettings().Player.UseYtDlp) return;
             await Task.Delay(TimeSpan.FromSeconds(15));
-            await Services.GetRequiredService<Core.Video.YtDlpService>().EnsureAsync();
+            var ytdlp = Services.GetRequiredService<Core.Video.YtDlpService>();
+            if (await ytdlp.EnsureAsync()) ytdlp.StandBy();
             await PrecacheRecentAsync();
             // Each new Shazam is downloaded too (a little later, once the library has it).
             var library = Services.GetRequiredService<LibraryService>();

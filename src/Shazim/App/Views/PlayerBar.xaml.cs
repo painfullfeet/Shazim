@@ -122,6 +122,7 @@ public partial class PlayerBar : UserControl
         if (pulse && _loadingPulse == null)
         {
             _loadingPulse = new Storyboard { RepeatBehavior = RepeatBehavior.Forever, AutoReverse = true };
+            System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(_loadingPulse, 30);
             var a = new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(600));
             Storyboard.SetTarget(a, PlayGlyph);
             Storyboard.SetTargetProperty(a, new PropertyPath(OpacityProperty));
@@ -139,7 +140,7 @@ public partial class PlayerBar : UserControl
     private void UpdateTime()
     {
         double d = _player.Duration, p = Math.Min(_player.Position, d > 0 ? d : _player.Position);
-        PosText.Text = Clock(p);
+        if (!_dragging) PosText.Text = Clock(p);
         DurText.Text = Clock(d);
         double f = d > 0 ? Math.Clamp(p / d, 0, 1) : 0;
         if (!_dragging) Timeline.Value = f;
@@ -253,13 +254,46 @@ public partial class PlayerBar : UserControl
         if (TopLine.ActualWidth > 0) _player.Seek(e.GetPosition(TopLine).X / TopLine.ActualWidth);
     }
 
-    private void Timeline_Down(object sender, MouseButtonEventArgs e) => _dragging = true;
+    // The whole press is followed here, from anywhere on the line: the slider alone loses the mouse when it is
+    // released outside, and the line then stayed frozen.
+    private void Timeline_Down(object sender, MouseButtonEventArgs e)
+    {
+        if (_player.Duration <= 0) return;
+        Timeline.Focus();
+        _dragging = Timeline.CaptureMouse();
+        MoveTimeline(e);
+        e.Handled = true;
+    }
+
+    private void Timeline_Move(object sender, MouseEventArgs e) { if (_dragging) MoveTimeline(e); }
+
+    private void MoveTimeline(MouseEventArgs e)
+    {
+        if (Timeline.Template.FindName("PART_Track", Timeline) is not System.Windows.Controls.Primitives.Track track) return;
+        double at = track.ValueFromPoint(e.GetPosition(track));
+        if (!double.IsFinite(at)) return;
+        Timeline.Value = Math.Clamp(at, 0, 1);
+        PosText.Text = Clock(Timeline.Value * _player.Duration);
+    }
+
+    private void Timeline_Lost(object sender, MouseEventArgs e) => _dragging = false;
+
+    /// <summary>Left and right arrows: 5 seconds back or forward.</summary>
+    private void Timeline_Key(object sender, KeyEventArgs e)
+    {
+        int step = e.Key switch { Key.Left or Key.Down => -5, Key.Right or Key.Up => 5, _ => 0 };
+        if (step == 0) return;
+        e.Handled = true;
+        if (_player.Duration > 0) _player.Seek((_player.Position + step) / _player.Duration);
+    }
 
     private void Timeline_Up(object sender, MouseButtonEventArgs e)
     {
-        _dragging = false;
-        // Let the slider move to the click point first.
-        Dispatcher.BeginInvoke(() => _player.Seek(Timeline.Value), System.Windows.Threading.DispatcherPriority.Input);
+        if (!_dragging) return;
+        double at = Timeline.Value;
+        Timeline.ReleaseMouseCapture();
+        _player.Seek(at);
+        e.Handled = true;
     }
 
     private void QueueList_Click(object sender, MouseButtonEventArgs e)

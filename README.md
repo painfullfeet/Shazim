@@ -90,6 +90,7 @@ If Windows shows "Windows protected your PC", click **More info** then **Run any
 - No account, no ads, no usage statistics, no geolocation.
 - Your data stays on your PC, in `%LOCALAPPDATA%\Shazim`.
 - Lyrics ([LRCLIB](https://lrclib.net)) only receive the artist, title, album and length; video lookup only the artist and title; Search only the words you type. Lyrics and the update check can be turned off in Settings.
+- The radio map comes from [OpenFreeMap](https://openfreemap.org), which sees your IP address and the area you look at.
 - yt-dlp is downloaded on first use and can be turned off (Settings, Playback). It is not allowed by YouTube's terms. When on, audio plays inside Shazim and upcoming songs are downloaded ahead into the data folder, with a size limit and a clear button.
 - [Code signing policy](CODE_SIGNING_POLICY.md): who builds and signs Shazim, and every online service it contacts.
 - Details in [SECURITY.md](SECURITY.md).
@@ -158,7 +159,7 @@ Made by **Painfullfeet**, with the help of [Claude](https://claude.ai), Anthropi
 | Platform logos | [Simple Icons](https://simpleicons.org) | CC0 1.0 |
 | Synced lyrics | [LRCLIB](https://lrclib.net) | |
 | Radio stations | [Radio Browser](https://www.radio-browser.info) | |
-| Radio globe map | [Natural Earth](https://www.naturalearthdata.com) via [world-atlas](https://github.com/topojson/world-atlas) | Public domain, [ISC](assets/licenses/world-atlas-ISC.txt) |
+| Radio map | [OpenStreetMap](https://www.openstreetmap.org/copyright) data, tiles by [OpenFreeMap](https://openfreemap.org) / [OpenMapTiles](https://www.openmaptiles.org), drawn by [MapLibre GL JS](https://maplibre.org) | ODbL, [BSD-3](assets/licenses/MapLibre-BSD.txt) |
 | Credits and suggestions | [MusicBrainz](https://musicbrainz.org), [ListenBrainz](https://listenbrainz.org), [Deezer API](https://developers.deezer.com) | |
 | Full songs | [YouTube IFrame Player](https://developers.google.com/youtube/iframe_api_reference) in [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | YouTube Terms of Service |
 | Design inspiration | [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | |

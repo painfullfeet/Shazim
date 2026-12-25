@@ -90,6 +90,7 @@ Si Windows affiche « Windows a protégé votre ordinateur », clique sur **Info
 - Pas de compte, pas de pub, pas de statistiques d'utilisation, pas de géolocalisation.
 - Tes données restent sur ton PC, dans `%LOCALAPPDATA%\Shazim`.
 - Les paroles ([LRCLIB](https://lrclib.net)) ne reçoivent que l'artiste, le titre, l'album et la durée ; la recherche de clips, que l'artiste et le titre ; l'onglet Rechercher, que les mots que tu tapes. Les paroles et la recherche de mises à jour se désactivent dans les réglages.
+- La carte des radios vient d'[OpenFreeMap](https://openfreemap.org), qui voit ton adresse IP et la zone que tu regardes.
 - yt-dlp est téléchargé à la première utilisation et se désactive dans Réglages, Lecture. Il n'est pas autorisé par les conditions de YouTube. Activé, le son est lu dans Shazim et les prochains morceaux sont téléchargés à l'avance dans le dossier des données, avec une limite de taille et un bouton Vider.
 - [Code signing policy](CODE_SIGNING_POLICY.md) (politique de signature du code) : qui compile et signe Shazim, et chaque service en ligne contacté.
 - Détails dans [SECURITY.md](SECURITY.md).
@@ -158,7 +159,7 @@ Créé par **Painfullfeet**, avec l'aide de [Claude](https://claude.ai), l'assis
 | Logos des plateformes | [Simple Icons](https://simpleicons.org) | CC0 1.0 |
 | Paroles synchronisées | [LRCLIB](https://lrclib.net) | |
 | Radios | [Radio Browser](https://www.radio-browser.info) | |
-| Carte du globe des radios | [Natural Earth](https://www.naturalearthdata.com) via [world-atlas](https://github.com/topojson/world-atlas) | Domaine public, [ISC](assets/licenses/world-atlas-ISC.txt) |
+| Carte des radios | Données [OpenStreetMap](https://www.openstreetmap.org/copyright), tuiles [OpenFreeMap](https://openfreemap.org) / [OpenMapTiles](https://www.openmaptiles.org), dessinées par [MapLibre GL JS](https://maplibre.org) | ODbL, [BSD-3](assets/licenses/MapLibre-BSD.txt) |
 | Crédits et suggestions | [MusicBrainz](https://musicbrainz.org), [ListenBrainz](https://listenbrainz.org), [API Deezer](https://developers.deezer.com) | |
 | Morceaux en entier | [Lecteur YouTube IFrame](https://developers.google.com/youtube/iframe_api_reference) dans [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Conditions d'utilisation de YouTube |
 | Inspiration design | [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | |

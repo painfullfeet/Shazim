@@ -105,6 +105,7 @@ public sealed class PlayerService : ObservableObject
         _queue.Repeat = p.Repeat switch { "all" => RepeatMode.All, "one" => RepeatMode.One, _ => RepeatMode.Off };
         ApplyAudioSettings();
         settings.Saved += (_, _) => Application.Current?.Dispatcher.BeginInvoke(ApplyAudioSettings);
+        _engine.Interrupted += OnStreamInterrupted;
         _engine.Ended += () => { if (_mode == PlayerMode.Local) Next(auto: true); };
 
         _preview.Finished += (_, _) => { if (_ownsPreview && _mode == PlayerMode.Preview) Next(auto: true); };
@@ -138,6 +139,7 @@ public sealed class PlayerService : ObservableObject
 
     // ===== Pick up where the last session stopped =====
 
+    /// <summary>Where the song must start: the last session's place, or a jump made before the sound was there.</summary>
     private double _resumeAt;
     private string? _resumeTrackId;
 
@@ -183,6 +185,15 @@ public sealed class PlayerService : ObservableObject
         _resumeAt = 0;
         _resumeTrackId = null;
         if (at < _duration - 2) Seek(at / _duration);
+    }
+
+    /// <summary>The place kept for <paramref name="track"/> (0: the start). Used once.</summary>
+    private double TakeStart(Track track)
+    {
+        double at = _resumeTrackId == track.Id ? _resumeAt : 0;
+        _resumeAt = 0;
+        _resumeTrackId = null;
+        return at;
     }
 
     // ===== State =====
@@ -264,9 +275,10 @@ public sealed class PlayerService : ObservableObject
         host.StateChanged += OnVideoState;
         host.TimeChanged += (p, d) =>
         {
-            if (_mode != PlayerMode.Video) return;
-            if (d > 0) Duration = d;
+            if (_mode != PlayerMode.Video || d <= 0) return; // no length yet: nothing plays, keep the place asked
+            Duration = d;
             Position = p;
+            _videoTickUtc = DateTime.UtcNow;
             CheckHalfway();
             MaybeTransition();
         };
@@ -443,7 +455,7 @@ public sealed class PlayerService : ObservableObject
             // Ask the next song's audio address now, so it starts (or crossfades) without waiting.
             if (UseStreams && FindLocal(next) == null)
             {
-                if (lookup.PlayOrder.FirstOrDefault() is { } v) _ytdlp.Prefetch(v.Id);
+                if (lookup.PlayOrder.FirstOrDefault() is { } v) { if (!_videoOnly.Contains(v.Id)) _ytdlp.Prefetch(v.Id); }
                 else _ytdlp.PrefetchSearch(next.Artist, next.Title);
             }
         }
@@ -528,7 +540,13 @@ public sealed class PlayerService : ObservableObject
 
     private void SeekSeconds(double seconds)
     {
-        if (_mode == PlayerMode.Video) _host?.Seek(seconds);
+        if (_current != null && !IsRadio && (_mode == PlayerMode.None || (_isLoading && _mode != PlayerMode.Video)))
+        {
+            // No sound yet: the song will start there.
+            _resumeAt = Math.Max(0.01, seconds); // 0 would mean "nothing asked"
+            _resumeTrackId = _current.Id;
+        }
+        else if (_mode == PlayerMode.Video) _host?.Seek(seconds);
         else if (_mode == PlayerMode.Preview && _preview.DurationSeconds > 0) _preview.Seek(seconds / _preview.DurationSeconds);
         else if (_mode == PlayerMode.Local) _engine.Seek(seconds);
         else if (_mode == PlayerMode.Deezer) return; // the Deezer widget cannot seek from outside
@@ -598,6 +616,8 @@ public sealed class PlayerService : ObservableObject
             IsLoading = true;
             if (await PlayStreamAsync(_current, video.Id, g) || g != _generation) return;
         }
+        ++_generation; // a stream still being looked up for the other video must not take over
+        _bridge = BridgeState.Off;
         _tries = _lookup.PlayOrder.ToList();
         _tryIndex = 0;
         Mode = PlayerMode.Video;
@@ -651,26 +671,28 @@ public sealed class PlayerService : ObservableObject
         _lookup = null;
         OnPropertyChanged(nameof(Candidates));
         Current = track;
-        Position = Duration = 0;
+        Mode = PlayerMode.None;
+        double startAt = track == null ? 0 : TakeStart(track);
+        Duration = track is { DurationMs: > 0 } ? track.DurationMs / 1000.0 : 0;
+        Position = startAt;
         Notice = "";
         OnPropertyChanged(nameof(HasNext));
         OnPropertyChanged(nameof(HasPrevious));
         if (track == null) { IsPlaying = false; IsLoading = false; Mode = PlayerMode.None; return; }
         SaveSession(); // a crash or a power cut still finds this song next time
 
-        // Liked state from the library (search results may already be there).
-        if (await _library.FindSameAsync(track) is { } saved && generation == _generation) track.IsFavorite = saved.IsFavorite;
-        OnPropertyChanged(nameof(IsFavorite));
-
         IsLoading = true;
         IsPlaying = true;
+        // Liked state from the library (search results may already be there): the sound does not wait for it.
+        Guard(RefreshLikeAsync(track, generation), nameof(RefreshLikeAsync), quiet: true);
         var settings = _settings.GetSettings().Player;
 
         // 1. The user's own file: best quality and every audio option.
-        if (settings.UseLocalFiles && FindLocal(track) is { } file && PlayLocal(file)) return;
+        if (settings.UseLocalFiles && FindLocal(track) is { } file && await PlayLocalAsync(track, file, generation, startAt)) return;
+        if (generation != _generation) return;
 
         // 1b. Already downloaded (recent Shazam, or pre-downloaded as the next song): instant.
-        if (_cache.Find(track) is { } cached && await PlayEngineAsync(track, FromCache(cached), generation))
+        if (_cache.Find(track) is { } cached && await PlayEngineAsync(track, FromCache(cached), generation, startAt))
         {
             _ = LoadCandidatesAsync(track, generation);
             return;
@@ -708,17 +730,21 @@ public sealed class PlayerService : ObservableObject
                 OnPropertyChanged(nameof(Candidates));
                 _tries = lookup.PlayOrder.ToList();
                 _tryIndex = 0;
-                if (_tries.Count > 0 && UseStreams)
+                if (_tries.Count > 0 && UseStreams && !_videoOnly.Contains(_tries[0].Id))
                 {
-                    // Audio only, in Shazim's engine (EQ, output device, real crossfade, no ads).
-                    if (await PlayStreamAsync(track, _tries[0].Id, generation)) return;
-                    if (generation != _generation) return;
+                    // Audio only, in Shazim's engine (EQ, output device, real crossfade, no ads). Asking for its
+                    // address takes a few seconds: meanwhile the video player starts, then hands over at the same place.
+                    if (!_ytdlp.TryGetCached(_tries[0].Id, out _) && string.IsNullOrEmpty(settings.OutputDevice)) StartBridge(_tries[0].Id, startAt);
+                    bool streamed = await PlayStreamAsync(track, _tries[0].Id, generation, startAt);
+                    if (streamed || generation != _generation) return;
+                    if (_bridge is BridgeState.On or BridgeState.Playing) { _bridge = BridgeState.Off; return; } // the video simply goes on
+                    if (_bridge == BridgeState.Refused) { _bridge = BridgeState.Off; OnVideoFailed(_bridgeError); return; }
                 }
                 if (_tries.Count > 0)
                 {
                     Mode = PlayerMode.Video;
                     SourceLabel = "YouTube";
-                    _host.Load(_tries[0].Id, 0, VideoVolume);
+                    _host.Load(_tries[0].Id, startAt, VideoVolume);
                     OnPropertyChanged(nameof(CurrentVideoId));
                     return;
                 }
@@ -777,6 +803,7 @@ public sealed class PlayerService : ObservableObject
 
     private void StopOutputs()
     {
+        _bridge = BridgeState.Off;
         _host?.Stop();
         _host?.StopDeezer();
         _engine.Stop();
@@ -792,26 +819,9 @@ public sealed class PlayerService : ObservableObject
 
     private double GainOf(Core.Local.LocalFile f) => _settings.GetSettings().Player.Normalize ? f.GainDb ?? 0 : 0;
 
-    private bool PlayLocal(Core.Local.LocalFile file)
+    private async Task<bool> PlayLocalAsync(Track track, Core.Local.LocalFile file, int generation, double startAt)
     {
-        try
-        {
-            _engine.Play(file.Path, GainOf(file));
-        }
-        catch (Exception ex)
-        {
-            Log.LogError(ex, "Local file failed, falling back");
-            return false;
-        }
-        _localFile = file;
-        _streamVideoId = null;
-        _knownDuration = file.DurationMs / 1000.0;
-        Mode = PlayerMode.Local;
-        SourceLabel = file.Format;
-        Duration = file.DurationMs / 1000.0;
-        IsLoading = false;
-        IsPlaying = true;
-        _previewClock.Start();
+        if (!await PlayEngineAsync(track, new(file.Path, GainOf(file), file, null, null, file.DurationMs / 1000.0, file.Format), generation, startAt)) return false;
         MeasureLater(file);
         _ = PrefetchLocalGainAsync();
         return true;
@@ -863,11 +873,11 @@ public sealed class PlayerService : ObservableObject
     }
 
     /// <summary>Plays a song from the cache (instant) or any engine source.</summary>
-    private async Task<bool> PlayEngineAsync(Track track, EngineSource src, int generation)
+    private async Task<bool> PlayEngineAsync(Track track, EngineSource src, int generation, double startAt = 0)
     {
         try
         {
-            if (!await _engine.StartAsync(src.Source, src.Gain, 0, () => generation == _generation)) return false;
+            if (!await _engine.StartAsync(src.Source, src.Gain, 0, () => generation == _generation, startAt, whole: src.VideoId != null && src.Source.StartsWith("https://", StringComparison.Ordinal) ? Keep(track, src.VideoId, src.Duration) : null)) return false;
         }
         catch (Exception ex)
         {
@@ -976,7 +986,7 @@ public sealed class PlayerService : ObservableObject
     /// Plays a YouTube audio stream in the engine: the known video, or (videoId null) what yt-dlp finds
     /// for "artist - title". False: not available (the video player or the preview is used).
     /// </summary>
-    private async Task<bool> PlayStreamAsync(Track track, string? videoId, int generation)
+    private async Task<bool> PlayStreamAsync(Track track, string? videoId, int generation, double startAt = 0)
     {
         if (!_ytdlp.IsInstalled) Notice = Loc.T("player.ytdlp_first");
         var stream = videoId != null ? await _ytdlp.GetAudioAsync(videoId) : await _ytdlp.SearchAudioAsync(track.Artist, track.Title);
@@ -985,13 +995,23 @@ public sealed class PlayerService : ObservableObject
         if (stream == null) return false;
         try
         {
-            if (!await _engine.StartAsync(stream.Url, 0, 0, () => generation == _generation)) return false;
+            // Paused meanwhile: the video player keeps the song.
+            if (_bridge == BridgeState.Playing && !_isPlaying) return false;
+            bool Wanted() => generation == _generation && (_bridge != BridgeState.Playing || _isPlaying);
+            if (!await _engine.StartAsync(stream.Url, 0, 0, Wanted, startAt, _bridge == BridgeState.Off ? null : FollowVideoAsync, Keep(track, stream.VideoId, stream.Duration))) return false;
         }
         catch (Exception ex)
         {
-            Log.LogError(ex, "Audio stream failed, using the video player");
+            Log.LogInformation("Audio stream refused or lost, using the video player: {Message}", ex.Message);
             _ytdlp.Forget(stream.VideoId);
-            return false;
+            _videoOnly.Add(stream.VideoId);
+            // Found by a search: the official player can still play that video.
+            return videoId == null && generation == _generation && ContinueOnVideo(stream.VideoId, startAt);
+        }
+        if (_bridge != BridgeState.Off)
+        {
+            _bridge = BridgeState.Off;
+            _host?.Stop();
         }
         _localFile = null;
         _streamVideoId = stream.VideoId;
@@ -1005,6 +1025,112 @@ public sealed class PlayerService : ObservableObject
         OnPropertyChanged(nameof(CurrentVideoId));
         _ = PrefetchNextAsync();
         return true;
+    }
+
+    // ===== Instant start: the video player first, then the engine =====
+
+    /// <summary>Off, On (video asked), Playing (heard), Refused (YouTube does not allow this video outside its site).</summary>
+    private enum BridgeState { Off, On, Playing, Refused }
+    private BridgeState _bridge;
+    private int _bridgeError;
+    private DateTime _videoTickUtc;
+    private double VideoNow => _position + (_isPlaying ? Math.Clamp((DateTime.UtcNow - _videoTickUtc).TotalSeconds, 0, 0.5) : 0);
+
+    private void StartBridge(string videoId, double startAt)
+    {
+        if (_host is not { IsAvailable: true }) return;
+        _bridge = BridgeState.On;
+        Mode = PlayerMode.Video;
+        SourceLabel = "YouTube";
+        _host.Load(videoId, startAt, VideoVolume);
+        OnPropertyChanged(nameof(CurrentVideoId));
+    }
+
+    /// <summary>
+    /// The video plays while the stream comes in. The engine takes over once it has the complete song (YouTube refuses
+    /// the end of some: those stay in the video player), exactly where the video is.
+    /// </summary>
+    private async Task<bool> FollowVideoAsync(Task<byte[]?> whole, Action<double> seek)
+    {
+        int generation = _generation;
+        if (await whole == null)
+        {
+            if (generation == _generation && CurrentVideoId is { } id) _videoOnly.Add(id);
+            return false;
+        }
+        for (int attempt = 0; attempt < 20 && generation == _generation && _bridge == BridgeState.Playing && _isPlaying; attempt++)
+        {
+            double at = VideoNow + 0.3;
+            seek(at);
+            var giveUp = DateTime.UtcNow.AddSeconds(1);
+            while (VideoNow < at && DateTime.UtcNow < giveUp && generation == _generation && _isPlaying) await Task.Delay(10);
+            if (Math.Abs(VideoNow - at) < 0.25) return true;
+            await Task.Delay(500); // an ad, buffering, or the user just jumped: try again
+        }
+        // The video never started (blocked, very slow): the engine plays. Else the video keeps the song.
+        return generation == _generation && _isPlaying && _bridge is BridgeState.On or BridgeState.Refused;
+    }
+
+    /// <summary>Videos whose sound YouTube only gives to its own player: played there directly, nothing more is asked.</summary>
+    private readonly HashSet<string> _videoOnly = new();
+
+    private bool ContinueOnVideo(string videoId, double at)
+    {
+        if (_host is not { IsAvailable: true }) return false;
+        _tries = _tries.Where(t => t.Id != videoId).Prepend(new VideoCandidate { Id = videoId }).ToList();
+        _tryIndex = 0;
+        Mode = PlayerMode.Video;
+        SourceLabel = "YouTube";
+        IsLoading = true;
+        IsPlaying = true;
+        _host.Load(videoId, at, VideoVolume);
+        OnPropertyChanged(nameof(CurrentVideoId));
+        return true;
+    }
+
+    /// <summary>The stream stopped mid-song (refused, network): the video player goes on from there, not the next song.</summary>
+    private void OnStreamInterrupted(double at)
+    {
+        if (_mode != PlayerMode.Local) return;
+        if (IsRadio) { IsPlaying = false; Notice = Loc.T("radio.unavailable"); return; }
+        if (_streamVideoId is { } id) { _ytdlp.Forget(id); _videoOnly.Add(id); if (ContinueOnVideo(id, at)) return; }
+        Next(auto: true);
+    }
+
+    // ===== Songs the user is about to play =====
+
+    /// <summary>A streamed song is kept once complete: next time it starts at once.</summary>
+    private Action<byte[]> Keep(Track track, string videoId, double duration) => bytes => _cache.Add(track, videoId, bytes, duration);
+
+    private Track? _warmNext;
+    private bool _warming;
+
+    /// <summary>
+    /// The mouse is on this song: its video and stream address are looked up now, so a click starts it at once.
+    /// One at a time, and only the last song pointed at waits.
+    /// </summary>
+    public async void Warm(Track track)
+    {
+        if (!UseStreams || Core.Radio.RadioService.IsRadio(track) || track.Id == _current?.Id) return;
+        _warmNext = track;
+        if (_warming) return;
+        _warming = true;
+        try
+        {
+            _ = _host?.EnsureReadyAsync();
+            while (_warmNext is { } t)
+            {
+                _warmNext = null;
+                if (FindLocal(t) != null || _cache.Find(t) != null) continue;
+                try
+                {
+                    if ((await _videos.FindAsync(t)).PlayOrder.FirstOrDefault() is { } v && !_videoOnly.Contains(v.Id)) await _ytdlp.GetAudioAsync(v.Id);
+                }
+                catch (YouTubeLookupException) { await _ytdlp.SearchAudioAsync(t.Artist, t.Title); }
+            }
+        }
+        catch (Exception ex) { Log.LogInformation("Song not prepared: {Message}", ex.Message); }
+        finally { _warming = false; }
     }
 
     private void MaybeTransitionLocal()
@@ -1029,7 +1155,8 @@ public sealed class PlayerService : ObservableObject
         _transitioning = true;
         try
         {
-            if (!await _engine.StartAsync(src.Source, src.Gain, seconds, () => generation == _generation)) return;
+            if (!await _engine.StartAsync(src.Source, src.Gain, seconds, () => generation == _generation,
+                whole: src.VideoId != null && src.Source.StartsWith("https://", StringComparison.Ordinal) ? Keep(next, src.VideoId, src.Duration) : null)) return;
         }
         catch (Exception ex)
         {
@@ -1066,6 +1193,7 @@ public sealed class PlayerService : ObservableObject
                 IsLoading = false;
                 IsPlaying = true;
                 if (Math.Abs(Speed - 1) > 0.01) _host?.SetRate(Speed);
+                if (_bridge == BridgeState.On) { _bridge = BridgeState.Playing; _videoTickUtc = DateTime.UtcNow; }
                 _ = PrefetchNextAsync();
                 break;
             case 3: IsLoading = true; break;
@@ -1077,6 +1205,7 @@ public sealed class PlayerService : ObservableObject
     private void OnVideoFailed(int code)
     {
         if (_current is not { } track) return;
+        if (_bridge != BridgeState.Off) { _bridge = BridgeState.Refused; _bridgeError = code; IsLoading = true; return; } // the stream is on its way
         if (code == -1) { if (_mode == PlayerMode.Video || _isLoading) FallBack(track, Loc.T("player.no_webview")); return; }
         if (_mode != PlayerMode.Video) return;
         Log.LogInformation("Video refused by YouTube ({Code}), trying the next one", code);
