@@ -195,6 +195,46 @@ public static class DevSnapshot
                 }
                 break;
             }
+            case "trace":
+            {
+                // "trace <seconds>": what the player shows, every 50 ms (to measure how long a click takes to be heard).
+                var player = (Services.PlayerService)App.Current.Services.GetService(typeof(Services.PlayerService))!;
+                var lines = new List<string>();
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                string last = "";
+                while (watch.Elapsed.TotalSeconds < (int.TryParse(arg, out int secs) ? secs : 10))
+                {
+                    var state = $"{player.Mode} playing={player.IsPlaying} loading={player.IsLoading} pos={player.Position:0.0}/{player.Duration:0.0} {player.Current?.Title} {player.Notice}";
+                    if (state != last) lines.Add($"{watch.ElapsedMilliseconds,6} {last = state}");
+                    await Task.Delay(50);
+                }
+                File.WriteAllLines(Path.Combine(Environment.GetEnvironmentVariable("SHAZIM_SNAPSHOT_DIR")!, "trace.txt"), lines);
+                break;
+            }
+            case "warm":
+            {
+                var lib = (Core.Services.LibraryService)App.Current.Services.GetService(typeof(Core.Services.LibraryService))!;
+                var player = (Services.PlayerService)App.Current.Services.GetService(typeof(Services.PlayerService))!;
+                var all = await lib.SearchAsync(null);
+                if (int.TryParse(arg, out int w) && w < all.Count) player.Warm(all[w]);
+                break;
+            }
+            case "map":
+            {
+                // "map <name> [script]": the picture of the radio map in <name>.png, after running a script in its page.
+                var a = arg.Split(' ', 2);
+                if (main == null || FindChild<Views.MapView>(main) is not { } map) break;
+                var dir = Environment.GetEnvironmentVariable("SHAZIM_SNAPSHOT_DIR")!;
+                using var ms = new MemoryStream();
+                var result = await map.DevAsync(a.Length > 1 ? a[1] : "", ms);
+                File.WriteAllText(Path.Combine(dir, a[0] + ".txt"), result);
+                File.WriteAllBytes(Path.Combine(dir, a[0] + ".png"), ms.ToArray());
+                break;
+            }
+            case "mapsearch":
+                if (main != null && FindChild<Views.RadioView>(main) is { } found)
+                    File.WriteAllText(Path.Combine(Environment.GetEnvironmentVariable("SHAZIM_SNAPSHOT_DIR")!, "mapsearch.txt"), await found.DevSearch(arg));
+                break;
             case "playsettings": main?.ShowPlaybackSettings(); break;
             case "radioplay":
                 main?.Navigate("radio");

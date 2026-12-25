@@ -121,11 +121,15 @@
                                 <Grid.RenderTransform><ScaleTransform x:Name="BreathScale"/></Grid.RenderTransform>
                             <Grid x:Name="Core" Width="196" Height="196" RenderTransformOrigin="0.5,0.5">
                                 <Grid.RenderTransform><ScaleTransform x:Name="CoreScale"/></Grid.RenderTransform>
-                                <Ellipse x:Name="CoreDisc" Fill="{DynamicResource SignalGradientBrush}">
-                                    <Ellipse.Effect>
-                                        <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.55" Color="Black"/>
-                                    </Ellipse.Effect>
-                                </Ellipse>
+                                <!-- Kept as a picture: the disc breathes all the time, its shadow must not be blurred again for each image -->
+                                <Grid>
+                                    <Grid.CacheMode><BitmapCache RenderAtScale="1.5"/></Grid.CacheMode>
+                                    <Ellipse x:Name="CoreDisc" Fill="{DynamicResource SignalGradientBrush}">
+                                        <Ellipse.Effect>
+                                            <DropShadowEffect BlurRadius="40" ShadowDepth="0" Opacity="0.55" Color="Black"/>
+                                        </Ellipse.Effect>
+                                    </Ellipse>
+                                </Grid>
                                 <Ellipse x:Name="AsciiDisc" Visibility="Collapsed" Fill="{DynamicResource InkBrush}" Stroke="{DynamicResource SignalBrush}"
                                          StrokeThickness="2" StrokeDashArray="2 2"/>
                                 <TextBlock x:Name="AsciiLogo" Visibility="Collapsed" FontFamily="Consolas" FontSize="17" FontWeight="Bold"

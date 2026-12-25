@@ -17,9 +17,9 @@ namespace Shazim.App.Views;
 /// <summary>
 /// Internet radios (Radio Browser), in two views. The list: favourites, popular in a country
 /// (chosen in a list, the country of Windows by default) or the world, styles, search. The
-/// globe: every station that has a position, a dot per place; clicking one lists its radios.
+/// map: every station that has a position, a dot per place; clicking one lists its radios.
 /// </summary>
-public partial class RadioView : UserControl, IRefreshable
+public partial class RadioView : UserControl, IRefreshable, IDisposable
 {
     private static readonly string[] Styles = { "pop", "rock", "dance", "hiphop", "jazz", "classical", "electronic", "lofi", "news" };
     private readonly RadioService _radios;
@@ -59,13 +59,13 @@ public partial class RadioView : UserControl, IRefreshable
         public override string ToString() => Label;
     }
 
-    /// <summary>A style of the globe's filter ("" for all).</summary>
+    /// <summary>A style of the map's filter ("" for all).</summary>
     public sealed record StyleItem(string Key, string Label)
     {
         public override string ToString() => Label;
     }
 
-    /// <summary>A line of the globe's search.</summary>
+    /// <summary>A line of the map's search.</summary>
     public sealed record HitRow(GlobeHit Hit, string Title, string Detail);
 
     public RadioView(IServiceProvider services)
@@ -92,15 +92,40 @@ public partial class RadioView : UserControl, IRefreshable
         _globeDebounce.Tick += async (_, _) => { _globeDebounce.Stop(); await SearchGlobeAsync(); };
         _debounce.Tick += async (_, _) => { _debounce.Stop(); await LoadAsync(); };
         _player.PropertyChanged += OnPlayerChanged;
-        _radios.FavoritesChanged += (_, _) => Dispatcher.BeginInvoke(() =>
-        {
-            foreach (var r in _rows.Concat(_placeRows)) r.IsFavorite = _radios.IsFavorite(r.Station.Id);
-            if (_filter == "favorites" && QueryBox.Text.Trim().Length < 2) _ = LoadAsync();
-            MarkFavorites();
-        });
-        _auto.StatusChanged += (_, _) => Dispatcher.BeginInvoke(UpdateAutoTip);
+        _radios.FavoritesChanged += OnFavoritesChanged;
+        _auto.StatusChanged += OnAutoChanged;
+        Globe.PlaceClicked += ShowPlace;
+        Globe.HomeClicked += () => ShowHome(fly: true);
+        Globe.RandomClicked += PlayRandom;
+        Globe.Failed += () => { Globe.Visibility = Visibility.Collapsed; GlobeStatus.Visibility = Visibility.Visible; };
         UpdateAutoTip();
         if (_settings.GetSettings().Radio.View == "globe") GlobeViewButton.IsChecked = true;
+    }
+
+    /// <summary>The page is rebuilt when the language changes: the old one leaves nothing behind (its map is a whole browser page).</summary>
+    public void Dispose()
+    {
+        _player.PropertyChanged -= OnPlayerChanged;
+        _radios.FavoritesChanged -= OnFavoritesChanged;
+        _auto.StatusChanged -= OnAutoChanged;
+        _cts?.Cancel();
+        Globe.Dispose();
+    }
+
+    private void OnAutoChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(UpdateAutoTip);
+
+    private void OnFavoritesChanged(object? sender, EventArgs e) => Dispatcher.BeginInvoke(() =>
+    {
+        foreach (var r in _rows.Concat(_placeRows)) r.IsFavorite = _radios.IsFavorite(r.Station.Id);
+        if (_filter == "favorites" && QueryBox.Text.Trim().Length < 2) _ = LoadAsync();
+        MarkFavorites();
+    });
+
+    /// <summary>Hides the map while something of the window must show above it.</summary>
+    internal void CoverMap(bool covered)
+    {
+        var v = covered ? Visibility.Hidden : Visibility.Visible;
+        if (GlobeStatus.Visibility != Visibility.Visible && Globe.Visibility != v) Globe.Visibility = v;
     }
 
     public async Task RefreshAsync()
@@ -108,7 +133,7 @@ public partial class RadioView : UserControl, IRefreshable
         UpdateAutoTip();
         if (_loaded) return;
         _loaded = true;
-        // The globe's first download can take a while: the list loads at the same time.
+        // The map's first download can take a while: the list loads at the same time.
         var globe = GlobeViewButton.IsChecked == true ? LoadGlobeAsync() : Task.CompletedTask;
         if (_radios.Favorites().Count > 0) _filters["favorites"].IsChecked = true;
         else await LoadAsync();
@@ -273,7 +298,7 @@ public partial class RadioView : UserControl, IRefreshable
         StationList.Visibility = Visibility.Collapsed;
     }
 
-    // ===== Globe =====
+    // ===== Map (named "globe" in the settings and texts, since 3.0) =====
 
     private async void ViewMode_Checked(object sender, RoutedEventArgs e)
     {
@@ -284,39 +309,37 @@ public partial class RadioView : UserControl, IRefreshable
         var mode = globe ? "globe" : "list";
         if (Prefs.View != mode) { Prefs.View = mode; _settings.Save(); }
         if (globe && _loaded) await LoadGlobeAsync();
-        if (globe) Globe.Focus();
     }
 
-    /// <summary>Loads the world's stations once (from the cache when recent) and turns the globe to the user's country.</summary>
+    /// <summary>Loads the world's stations once (from the cache when recent) and shows the user's country.</summary>
     private async Task LoadGlobeAsync()
     {
         if (_stations.Count > 0 || _globeLoading) return;
         _globeLoading = true;
-        ShowGlobeStatus(Loc.T("radio.globe_loading"), Loc.T("radio.globe_loading_text"));
+        GlobeCount.Text = Loc.T("radio.globe_loading");
         try
         {
             var progress = new Progress<int>(n =>
             {
-                if (_globeLoading) GlobeStatusText.Text = Loc.F("radio.globe_loading_count", n.ToString("N0", Loc.Instance.Culture));
+                if (_globeLoading) GlobeCount.Text = Loc.F("radio.globe_loading_count", n.ToString("N0", Loc.Instance.Culture));
             });
             _stations = await _radios.GlobeAsync(progress);
             await ShowStyleAsync();
-            var home = RadioPlace.FrameOf(_places, CountryCode);
-            Globe.JumpTo(home?.Lat ?? 30, home?.Lon ?? 10, home != null ? HomeZoom(home.Value.Zoom) : 1);
+            ShowHome(fly: false);
         }
         catch (Exception)
         {
             // Called from an async void handler: whatever goes wrong (network, odd data), show
             // the offline message rather than bring the app down.
-            ShowGlobeStatus(Loc.T("search.offline_title"), Loc.T("radio.offline"));
+            GlobeCount.Text = Loc.T("radio.offline");
         }
         finally { _globeLoading = false; }
     }
 
-    /// <summary>The user's country with its neighbours around, still seen as a globe.</summary>
-    private static double HomeZoom(double whole) => Math.Min(whole, 3.5);
+    /// <summary>The user's country, else Europe and Africa.</summary>
+    private void ShowHome(bool fly) => Globe.Show(RadioPlace.BoundsOf(_places, CountryCode) ?? (-25, -35, 45, 62), fly);
 
-    /// <summary>Puts the stations of the style chosen on the globe.</summary>
+    /// <summary>Puts the stations of the style chosen on the map.</summary>
     private async Task ShowStyleAsync()
     {
         var run = ++_styleRun;
@@ -334,8 +357,6 @@ public partial class RadioView : UserControl, IRefreshable
         ClosePlace();
         Globe.Places = _places;
         GlobeCount.Text = Loc.F("radio.globe_count", count.ToString("N0", Loc.Instance.Culture), _places.Count.ToString("N0", Loc.Instance.Culture));
-        GlobeStatus.Visibility = Visibility.Collapsed;
-        if (_places.Count == 0) ShowGlobeStatus(Loc.T("radio.none_title"), Loc.T("radio.offline"));
         MarkFavorites();
         Sync();
         if (GlobeSearch.Text.Length > 0) await SearchGlobeAsync();
@@ -349,12 +370,21 @@ public partial class RadioView : UserControl, IRefreshable
     private void MarkFavorites() =>
         Globe.Marked = _radios.Favorites().Select(s => _placeOf.GetValueOrDefault(s.Id)).OfType<RadioPlace>().Distinct().ToList();
 
-    // ===== Search on the globe =====
+    // ===== Search on the map =====
 
-    private void GlobeSearch_TextChanged(object sender, TextChangedEventArgs e)
+    private void GlobeSearch_TextChanged(object sender, TextChangedEventArgs? e)
     {
         _globeDebounce.Stop();
         _globeDebounce.Start();
+    }
+
+    private void GlobeSearch_GotFocus(object sender, KeyboardFocusChangedEventArgs e) => GlobeSearch_TextChanged(sender, null);
+
+    private void GlobeSearch_LostFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        // Into the list of results: it stays.
+        if (e.NewFocus is Visual v && v.IsDescendantOf(GlobeHits.Child)) return;
+        GlobeHits.IsOpen = false;
     }
 
     private async Task SearchGlobeAsync()
@@ -363,10 +393,10 @@ public partial class RadioView : UserControl, IRefreshable
         var (query, places) = (GlobeSearch.Text, _places);
         var hits = await Task.Run(() => GlobeHit.Search(places, query, CountryName));
         if (run != _searchRun) return;
-        GlobeHitList.ItemsSource = hits.Select(h => new HitRow(h, h.Title, h.Station != null ? $"{PlaceName(h.Place!)} · {h.Country}"
+        GlobeHitList.ItemsSource = hits.Select(h => new HitRow(h, h.Title, h.Station != null ? PlaceName(h.Place!) is var at && at == h.Country ? at : $"{at} · {h.Country}"
             : h.Place != null ? $"{h.Country} · {CountText(h.Count)}" : CountText(h.Count))).ToList();
         GlobeNoHit.Visibility = hits.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
-        GlobeHits.Visibility = query.Trim().Length >= 2 && places.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        GlobeHits.IsOpen = query.Trim().Length >= 2 && places.Count > 0;
     }
 
     private async void GlobeSearch_KeyDown(object sender, KeyEventArgs e)
@@ -390,14 +420,14 @@ public partial class RadioView : UserControl, IRefreshable
     private void Open(HitRow row)
     {
         GlobeSearch.Text = "";
-        GlobeHits.Visibility = Visibility.Collapsed;
+        GlobeHits.IsOpen = false;
+        _globeDebounce.Stop();
         if (row.Hit.Place is not { } place)
         {
-            if (RadioPlace.FrameOf(_places, row.Hit.CountryCode) is { } c) Globe.FlyTo(c.Lat, c.Lon, c.Zoom);
+            if (RadioPlace.BoundsOf(_places, row.Hit.CountryCode) is { } country) Globe.Show(country, fly: true);
             return;
         }
-        ShowPlace(place);
-        Globe.FlyTo(place.Lat, place.Lon, Math.Max(Globe.Zoom, 10));
+        ShowPlace(place, 9);
         if (row.Hit.Station is { } station && _placeRows.FirstOrDefault(r => r.Station.Id == station.Id) is { } found)
         {
             PlaceList.ScrollIntoView(found);
@@ -405,16 +435,10 @@ public partial class RadioView : UserControl, IRefreshable
         }
     }
 
-    private void ShowGlobeStatus(string title, string text)
-    {
-        GlobeStatusTitle.Text = title;
-        GlobeStatusText.Text = text;
-        GlobeStatus.Visibility = Visibility.Visible;
-    }
+    private void ShowPlace(RadioPlace place) => ShowPlace(place, 0);
 
-    private void Globe_PlaceClicked(object? sender, RadioPlace place) => ShowPlace(place);
-
-    private void ShowPlace(RadioPlace place)
+    /// <summary>Lists the radios of a place beside the map, which flies to it when a zoom is given.</summary>
+    private void ShowPlace(RadioPlace place, double zoom)
     {
         Globe.Selected = place;
         PlaceTitle.Text = PlaceName(place);
@@ -425,8 +449,7 @@ public partial class RadioView : UserControl, IRefreshable
         PlaceList.ItemsSource = _placeRows;
         if (_placeRows.Count > 0) PlaceList.ScrollIntoView(_placeRows[0]);
         PlaceCard.Visibility = Visibility.Visible;
-        // The card would cover the place just chosen: bring it to the middle.
-        if (Globe.ScreenOf(place, out var at) && at.X > Globe.ActualWidth - PlaceCard.Width - 30) Globe.FlyTo(place.Lat, place.Lon);
+        Globe.Reveal(place, zoom); // the list has just taken a part of the map
     }
 
     private static string CountText(int n) => Loc.F(n == 1 ? "radio.globe_place_one" : "radio.globe_place", n.ToString("N0", Loc.Instance.Culture));
@@ -441,23 +464,12 @@ public partial class RadioView : UserControl, IRefreshable
         PlaceList.ItemsSource = null;
     }
 
-    private void ZoomIn_Click(object sender, RoutedEventArgs e) => Globe.ZoomBy(1.6);
-
-    private void ZoomOut_Click(object sender, RoutedEventArgs e) => Globe.ZoomBy(1 / 1.6);
-
-    private void Recenter_Click(object sender, RoutedEventArgs e)
-    {
-        var home = RadioPlace.FrameOf(_places, CountryCode);
-        Globe.FlyTo(home?.Lat ?? 30, home?.Lon ?? 10, home != null ? HomeZoom(home.Value.Zoom) : 1);
-    }
-
     /// <summary>A random place somewhere in the world, and its most played radio.</summary>
-    private void Random_Click(object sender, RoutedEventArgs e)
+    private void PlayRandom()
     {
         if (_places.Count == 0) return;
         var place = _places[Random.Shared.Next(_places.Count)];
-        ShowPlace(place);
-        Globe.FlyTo(place.Lat, place.Lon, Math.Max(Globe.Zoom, 3));
+        ShowPlace(place, 5);
         if (_placeRows.Count > 0) Play(_placeRows[0]);
     }
 
@@ -522,6 +534,16 @@ public partial class RadioView : UserControl, IRefreshable
         _radios.SetFavorite(row.Station, !row.IsFavorite);
         row.IsFavorite = _radios.IsFavorite(row.Station.Id);
         if (sender is ToggleButton tb) tb.IsChecked = row.IsFavorite;
+    }
+
+    /// <summary>Dev tool: searches on the map, says what the list shows, and opens the first line.</summary>
+    internal async Task<string> DevSearch(string query)
+    {
+        GlobeSearch.Text = query;
+        await Task.Delay(1500);
+        var shown = $"open={GlobeHits.IsOpen}: {string.Join(" | ", GlobeHitList.Items.Cast<HitRow>().Select(h => $"{h.Title} ({h.Detail})"))}";
+        if (GlobeHitList.Items.Count > 0) Open((HitRow)GlobeHitList.Items[0]);
+        return shown;
     }
 
     /// <summary>Dev tool: plays the station at <paramref name="index"/> in the list shown.</summary>

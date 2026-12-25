@@ -175,3 +175,14 @@ Auto Shazim se met en pause tant que le lecteur joue, pour ne pas reconnaître l
 | `ShazamMix.ForMoment` | Playlist « Pour ce moment de la journée » : morceaux les plus shazimés à ±2 h de l'heure actuelle, même type de jour (semaine/week-end), 6 derniers mois |
 | `Services/TaskbarService`, `Core/Services/LaunchCommand` | Barre des tâches : Précédent / Lecture / Suivant dans la miniature, liste de raccourcis (Shazimer maintenant, Auto Shazim, pages). Un second lancement transmet sa commande par `launch-command.txt` (validée, 30 s max) |
 | `Core/Player/DjTransition`, `Player.DjTransitions` | Transitions DJ : si les deux tempos (Deezer, cherchés au préchargement) sont proches ou doubles, le fondu dure un nombre entier de mesures du morceau sortant (1 à 12 s) |
+
+## Prochaine version
+
+| Élément | Rôle |
+|---|---|
+| `Services/WebAudioStream` | Morceau du web lu par morceaux de 256 Ko, gardé en mémoire : le saut en avant demande d'abord la partie voulue. Un refus (403) arrête tout de suite : le lecteur vidéo officiel garde le morceau |
+| `Services/PreciseReader` | Décodeur Windows qui atterrit exactement à la seconde demandée (les fichiers de YouTube n'ont un repère que toutes les 5 à 10 s) |
+| `LocalAudioEngine.Voice` | Décodage dans son propre fil avec 8 s d'avance : ni l'interface ni la sortie audio n'attendent le réseau |
+| `PlayerService` (pont) | Clic : la vidéo part tout de suite, puis le moteur audio prend la suite au même endroit quand il a le morceau complet |
+| `YtDlpService.StandBy` | Un yt-dlp déjà démarré attend l'adresse (2 s de gagnées) ; `WarmOnHover` prépare le morceau survolé |
+| `Views/MapView` + `Map/` | Carte du monde des radios : MapLibre GL JS dans une WebView2, tuiles OpenFreeMap (OpenStreetMap). La page est dans l'exécutable ; seules les tuiles viennent du réseau. Fenêtre native : masquée quand quelque chose passe par-dessus (`RadioView.CoverMap`) |

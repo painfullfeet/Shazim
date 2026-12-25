@@ -42,6 +42,12 @@ public partial class MainWindow : Window
             if (e.PropertyName is nameof(PlayerService.HasTrack) or nameof(PlayerService.IsExpanded) or nameof(PlayerService.Mode) or nameof(PlayerService.ShowsWebPlayer)) UpdatePlayerLayout();
         };
         LayoutUpdated += (_, _) => PlaceVideo();
+        // The video player's page takes seconds to load the first time: loaded once the window is up, not at the first song.
+        ContentRendered += async (_, _) =>
+        {
+            await Task.Delay(TimeSpan.FromSeconds(2));
+            if (_settings.GetSettings().Player.UseYtDlp && !App.Current.IsExiting) await Video.EnsureReadyAsync();
+        };
         UpdatePlayerLayout();
 
         _navKeys[NavHome] = "mainwin.ecouter";
@@ -195,6 +201,7 @@ public partial class MainWindow : Window
         _dialogView = null;
         _artistView = null;
         Host.Content = null;
+        foreach (var view in _views.Values.OfType<IDisposable>()) view.Dispose();
         _views.Clear();
         SetSidebar(_collapsed, animate: false);
         UpdateAutoStatus();
@@ -252,6 +259,9 @@ public partial class MainWindow : Window
         }
         var v = show ? Visibility.Visible : Visibility.Hidden;
         if (Video.Visibility != v) Video.Visibility = v;
+        // The radio map too is a native window.
+        if (Host.Content is RadioView radio)
+            radio.CoverMap(_player.IsExpanded || DialogLayer.Visibility == Visibility.Visible || UpdateLayer.Visibility == Visibility.Visible);
     }
 
     // ===== Barre latérale =====
@@ -494,6 +504,7 @@ public partial class MainWindow : Window
         if (on && _autoPulse == null)
         {
             _autoPulse = new Storyboard { RepeatBehavior = RepeatBehavior.Forever };
+            Timeline.SetDesiredFrameRate(_autoPulse, 30);
             var t = TimeSpan.FromSeconds(1.8);
             foreach (var prop in new[] { "ScaleX", "ScaleY" })
             {
@@ -527,7 +538,7 @@ public partial class MainWindow : Window
         bool max = WindowState == WindowState.Maximized;
         RootBorder.Margin = max ? new Thickness(7) : new Thickness(0);
         MaxButton.Tag = FindResource(max ? "IconCopySimple" : "IconSquare");
-        MaxButton.ToolTip = max ? "Restaurer" : "Agrandir";
+        MaxButton.ToolTip = Loc.T(max ? "mainwin.restaurer" : "mainwin.agrandir");
     }
 
     private void Mini_Click(object sender, RoutedEventArgs e)

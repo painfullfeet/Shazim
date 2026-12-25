@@ -42,6 +42,8 @@
   <ItemGroup>
     <Resource Include="Fonts\*.ttf" />
     <EmbeddedResource Include="Strings\*.json" />
+    <!-- The radio map: a page shown by MapView, with MapLibre GL JS 6.23.1 -->
+    <EmbeddedResource Include="Map\*" LogicalName="Shazim.Map.%(Filename)%(Extension)" />
   </ItemGroup>
 
   <!-- Brand assets and licences are embedded: Shazim.exe works on its own (single-file install). -->

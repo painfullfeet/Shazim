@@ -107,7 +107,8 @@
                     <TextBlock x:Name="PosText" Style="{StaticResource MutedText}" FontSize="11" TextAlignment="Right" VerticalAlignment="Center" Text="0:00"/>
                     <Slider x:Name="Timeline" Grid.Column="1" Minimum="0" Maximum="1" Margin="10,0" VerticalAlignment="Center" IsMoveToPointEnabled="True"
                             Tag="wheel:custom" PreviewMouseWheel="Timeline_Wheel" ToolTip="{infra:T player.seek_wheel}"
-                            PreviewMouseLeftButtonDown="Timeline_Down" PreviewMouseLeftButtonUp="Timeline_Up" AutomationProperties.Name="{infra:T player.seek}"/>
+                            PreviewMouseLeftButtonDown="Timeline_Down" PreviewMouseMove="Timeline_Move" PreviewMouseLeftButtonUp="Timeline_Up"
+                            LostMouseCapture="Timeline_Lost" PreviewKeyDown="Timeline_Key" AutomationProperties.Name="{infra:T player.seek}"/>
                     <TextBlock x:Name="DurText" Grid.Column="2" Style="{StaticResource MutedText}" FontSize="11" VerticalAlignment="Center" Text="0:00"/>
                 </Grid>
             </StackPanel>

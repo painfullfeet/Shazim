@@ -90,6 +90,7 @@ Zeigt Windows „Der Computer wurde durch Windows geschützt“, klicke auf **We
 - Kein Konto, keine Werbung, keine Nutzungsstatistik, keine Standortdaten.
 - Deine Daten bleiben auf deinem PC, in `%LOCALAPPDATA%\Shazim`.
 - Songtexte ([LRCLIB](https://lrclib.net)) erhalten nur Künstler, Titel, Album und Länge; die Videosuche nur Künstler und Titel; die Suche nur die eingegebenen Wörter. Songtexte und Update-Prüfung lassen sich in den Einstellungen abschalten.
+- Die Radiokarte kommt von [OpenFreeMap](https://openfreemap.org); der Dienst sieht deine IP-Adresse und den angezeigten Kartenausschnitt.
 - yt-dlp wird bei der ersten Nutzung geladen und lässt sich abschalten (Einstellungen, Wiedergabe). Die YouTube-Nutzungsbedingungen erlauben es nicht. Eingeschaltet wird der Ton in Shazim abgespielt, und die nächsten Titel werden vorab in den Datenordner geladen, mit Größenlimit und Leeren-Knopf.
 - [Code signing policy](CODE_SIGNING_POLICY.md) (Richtlinie zur Code-Signierung): wer Shazim baut und signiert, und jeder kontaktierte Onlinedienst.
 - Details in [SECURITY.md](SECURITY.md).
@@ -158,7 +159,7 @@ Erstellt von **Painfullfeet**, mit Hilfe von [Claude](https://claude.ai), dem KI
 | Plattform-Logos | [Simple Icons](https://simpleicons.org) | CC0 1.0 |
 | Synchronisierte Songtexte | [LRCLIB](https://lrclib.net) | |
 | Radiosender | [Radio Browser](https://www.radio-browser.info) | |
-| Karte des Radio-Globus | [Natural Earth](https://www.naturalearthdata.com) über [world-atlas](https://github.com/topojson/world-atlas) | Gemeinfrei, [ISC](assets/licenses/world-atlas-ISC.txt) |
+| Radiokarte | Daten von [OpenStreetMap](https://www.openstreetmap.org/copyright), Kacheln von [OpenFreeMap](https://openfreemap.org) / [OpenMapTiles](https://www.openmaptiles.org), gezeichnet von [MapLibre GL JS](https://maplibre.org) | ODbL, [BSD-3](assets/licenses/MapLibre-BSD.txt) |
 | Credits und Vorschläge | [MusicBrainz](https://musicbrainz.org), [ListenBrainz](https://listenbrainz.org), [Deezer API](https://developers.deezer.com) | |
 | Ganze Titel | [YouTube IFrame Player](https://developers.google.com/youtube/iframe_api_reference) in [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | YouTube-Nutzungsbedingungen |
 | Design-Inspiration | [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | |

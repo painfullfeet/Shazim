@@ -52,6 +52,7 @@ et pourquoi :*
 | YouTube, Shazam video service, yt-dlp | Playing a full song / Écoute en entier | Artist and title, or the video id / Artiste et titre, ou l'identifiant de la vidéo |
 | Ticketmaster (`app.ticketmaster.com`), only with your own key / seulement avec votre clé | Concerts (Search tab, artist page) / Concerts (onglet de Rechercher, page artiste) | Your key, artist names and a country code; never your city / Votre clé, des noms d'artistes et un code pays ; jamais votre ville |
 | Radio Browser | The Radio page / Page Radio | Your country code and searches / Code pays et recherches |
+| OpenFreeMap (`tiles.openfreemap.org`) | The map of the Radio page / Carte de la page Radio | The area of the map you look at / La zone de la carte affichée |
 | GitHub (`api.github.com`) | Update check, once a day (can be turned off) / Mises à jour, une fois par jour (désactivable) | Nothing personal / Rien de personnel |
 
 No account, no advertising, no usage statistics. Your library and settings stay on your PC

@@ -217,6 +217,7 @@ public partial class SearchView : UserControl, IRefreshable
             _items = tracks.Select(t => new TrackItem(t) { IsFavorite = IsLiked(t, favorites) }).ToList();
             foreach (var i in _items) i.SyncWith(_player);
             ResultList.ItemsSource = _items;
+            if (_items.Count > 0) _player.Warm(_items[0].Track); // the most likely click
             if (_items.Count == 0) ShowStatus(ByLyrics ? "IconLyrics" : "IconMagnifyingGlass", Loc.T("home.no_result"),
                 ByLyrics ? Loc.T("search.lyrics_none") : Loc.F("lib.no_match", query));
             else

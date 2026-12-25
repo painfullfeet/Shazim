@@ -1,0 +1,27 @@
+html, body, #map { margin: 0; height: 100%; }
+body { background: var(--ink, #000); color: var(--paper, #fff); font: 13px "Segoe UI Variable Text", "Segoe UI", sans-serif; overflow: hidden; user-select: none; }
+#map .maplibregl-canvas { outline: none; }
+#tools { position: absolute; left: 16px; bottom: 16px; display: flex; flex-direction: column; gap: 8px; }
+.group { background: var(--night); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; box-shadow: 0 4px 14px #0004; }
+button { all: unset; box-sizing: border-box; cursor: pointer; }
+.group button { width: 40px; height: 40px; display: grid; place-items: center; transition: background .12s; }
+.group button + button { border-top: 1px solid var(--line); }
+.group button:hover { background: var(--dusk); }
+.group button:active { background: var(--line); }
+button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.group svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#globe[aria-pressed=true] { color: var(--accent); }
+#tip { position: absolute; left: 0; top: 0; pointer-events: none; background: var(--night); border: 1px solid var(--line); border-radius: 10px; padding: 7px 11px; max-width: 260px; box-shadow: 0 6px 18px #0005; }
+#tip b { display: block; font-size: 14px; font-weight: 600; }
+#tip span { color: var(--mist); font-size: 12px; }
+#down { position: absolute; inset: 0; display: grid; place-content: center; justify-items: center; gap: 12px; text-align: center; background: var(--ink); }
+#down[hidden], #tip[hidden] { display: none; }
+#down p { max-width: 340px; margin: 0; color: var(--mist); }
+#down button { background: var(--accent); color: var(--onAccent); border-radius: 10px; padding: 9px 18px; font-weight: 600; }
+/* The place that plays: a ring that spreads out */
+.live { width: 14px; height: 14px; border-radius: 50%; background: var(--wave); border: 2px solid #fff; box-sizing: border-box; pointer-events: none; }
+.live::after { content: ""; position: absolute; inset: -2px; border-radius: 50%; background: var(--wave); opacity: .5; z-index: -1; animation: spread 1.8s ease-out infinite; }
+@keyframes spread { to { transform: scale(3.6); opacity: 0; } }
+.maplibregl-ctrl-attrib { background: color-mix(in srgb, var(--night) 82%, transparent) !important; color: var(--mist); font-size: 11px; border-radius: 8px 0 0 0; }
+.maplibregl-ctrl-attrib a { color: var(--mist); }
+@media (prefers-reduced-motion: reduce) { .live::after { animation: none; } }
