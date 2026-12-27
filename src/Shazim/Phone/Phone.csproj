@@ -1,0 +1,38 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Kelzik for Android. Not in Shazim.slnx: it needs the "android" workload (see phone.ps1).
+    The code shared with Shazim for Windows is compiled from its own folders, minus what only Windows has.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-android</TargetFramework>
+    <SupportedOSPlatformVersion>26</SupportedOSPlatformVersion>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Kelzik</RootNamespace>
+    <AssemblyName>Kelzik</AssemblyName>
+    <!-- Permanent: Android takes another id for another app, and the data would stay behind. -->
+    <ApplicationId>io.github.painfullfeet.kelzik</ApplicationId>
+    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>0.3.0</ApplicationDisplayVersion>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <EnableDefaultEmbeddedResourceItems>false</EnableDefaultEmbeddedResourceItems>
+    <!-- No folder of the PC that built it inside the APK. -->
+    <PathMap>$([System.IO.Path]::GetFullPath('$(MSBuildThisFileDirectory)..'))=/_</PathMap>
+    <AndroidPackageFormat>apk</AndroidPackageFormat>
+    <RuntimeIdentifiers>android-arm64</RuntimeIdentifiers>
+    <JsonSerializerIsReflectionEnabledByDefault>true</JsonSerializerIsReflectionEnabledByDefault>
+    <NoWarn>$(NoWarn);CA1416;CA1422</NoWarn>
+    <!-- Dev is the PC test host: its native libraries would be taken for Android ones. -->
+    <DefaultItemExcludes>$(DefaultItemExcludes);Dev\**</DefaultItemExcludes>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Android.App, Android.OS… everywhere would clash with the shared code. -->
+    <Using Remove="Android.App" />
+    <Using Remove="Android.Widget" />
+    <Using Remove="Android.OS.Bundle" />
+    <Compile Include="Api.cs;Playback.cs;Downloads.cs;Android\*.cs" />
+    <Compile Include="..\Core\**\*.cs" Exclude="..\Core\bin\**;..\Core\obj\**;..\Core\Services\AudioCaptureService.cs;..\Core\Social\DiscordPresence.cs;..\Core\Video\YtDlpService.cs;..\Core\Video\AudioCacheService.cs;..\Core\Local\**" LinkBase="Shared" />
+    <Compile Include="..\Data\Repositories\*.cs" LinkBase="Shared" />
+    <PackageReference Include="Microsoft.Data.Sqlite" Version="10.0.16" />
+  </ItemGroup>
+  <Import Project="Page.props" />
+</Project>

@@ -13,7 +13,10 @@ using Shazim.Core.Video;
 
 namespace Shazim.App.Views;
 
-/// <summary>The player in big: video (or artwork), title, "not the right video?" and synced lyrics.</summary>
+/// <summary>
+/// The player in big: video (or artwork), title, "not the right video?" and synced lyrics. Podcast episodes have
+/// their own page, in ExpandedPlayerView.Episode.cs.
+/// </summary>
 public partial class ExpandedPlayerView : UserControl
 {
     private readonly PlayerService _player;
@@ -33,6 +36,8 @@ public partial class ExpandedPlayerView : UserControl
     {
         InitializeComponent();
         var services = App.Current.Services;
+        _podcasts = services.GetRequiredService<Core.Podcasts.PodcastService>();
+        _podcasts.EpisodeChanged += id => Dispatcher.BeginInvoke(() => { if (IsVisible && _episode?.Episode.Id == id) _episode.Refresh(); });
         _player = services.GetRequiredService<PlayerService>();
         _lyricsService = services.GetRequiredService<LyricsService>();
         _translator = services.GetRequiredService<LyricsTranslator>();
@@ -58,12 +63,47 @@ public partial class ExpandedPlayerView : UserControl
                 _anchorTicks = System.Diagnostics.Stopwatch.GetTimestamp();
             }
         };
-        VideoPopup.Opened += (_, _) => { VideoChoice.IsHitTestVisible = false; VideoList.ItemsSource = _player.Candidates; };
+        VideoPopup.Opened += (_, _) =>
+        {
+            VideoChoice.IsHitTestVisible = false;
+            VideoList.ItemsSource = _player.Candidates.Select(c => new Choice(c, c.Title, c.ThumbnailUrl, string.Join("   ", new[]
+            {
+                c.Kind == "song" ? Loc.T("player.listen") : c.Kind == "clip" ? Loc.T("player.watch") : "", c.Channel,
+                c.Seconds > 0 ? TimeSpan.FromSeconds(c.Seconds).ToString(c.Seconds >= 3600 ? @"h\:mm\:ss" : @"m\:ss") : "",
+            }.Where(x => x.Length > 0)))).ToList();
+        };
         VideoPopup.Closed += (_, _) => VideoChoice.IsHitTestVisible = true;
         IsVisibleChanged += (_, _) => { if (IsVisible) { UpdateAll(); StartRendering(); } else StopRendering(); };
         // Lyrics beside the video when there is room (from the default window size up).
-        SizeChanged += (_, _) => LyricsColumn.Width = new GridLength(ActualWidth < 760 ? 0 : ActualWidth < 1100 ? 290 : 360);
+        SizeChanged += (_, _) => PlaceLyrics();
+        _clock = services.GetRequiredService<LyricsClock>();
     }
+
+    private sealed record Choice(VideoCandidate Video, string Title, string ThumbnailUrl, string Line);
+
+    private readonly LyricsClock _clock;
+    private bool _fullScreen;
+
+    /// <summary>Set by the window: the lyrics then take two fifths of the screen, in letters read from the sofa.</summary>
+    public bool FullScreen
+    {
+        get => _fullScreen;
+        set
+        {
+            if (_fullScreen == value) return;
+            _fullScreen = value;
+            PlaceLyrics();
+            _lyricsFor = null;
+            if (IsVisible) UpdateAll();
+        }
+    }
+
+    private void PlaceLyrics() =>
+        LyricsColumn.Width = new GridLength(ActualWidth < 760 ? 0 : _fullScreen ? ActualWidth * 0.42 : ActualWidth < 1100 ? 290 : 360);
+
+    private void Full_Click(object sender, RoutedEventArgs e) => (Window.GetWindow(this) as MainWindow)?.SetFullScreen(!_fullScreen);
+    private void Listen_Click(object sender, RoutedEventArgs e) => _player.ShowClip(false);
+    private void Watch_Click(object sender, RoutedEventArgs e) => _player.ShowClip(true);
 
     /// <summary>Where MainWindow lays the video in this view.</summary>
     public FrameworkElement VideoArea => BigArt;
@@ -72,7 +112,7 @@ public partial class ExpandedPlayerView : UserControl
     {
         if (!IsVisible) return;
         if (e.PropertyName is nameof(PlayerService.Position) or nameof(PlayerService.Duration) or nameof(PlayerService.IsLoading)) return;
-        if (e.PropertyName == nameof(PlayerService.IsFavorite)) { LikeButton.IsChecked = _player.IsFavorite; return; }
+        if (e.PropertyName == nameof(PlayerService.IsFavorite)) { LikeButton.IsChecked = FollowToggle.IsChecked = _player.IsFavorite; return; }
         UpdateAll();
     }
 
@@ -80,12 +120,20 @@ public partial class ExpandedPlayerView : UserControl
     {
         var t = _player.Current;
         if (t == null) return;
+        MusicPanel.Visibility = _player.IsPodcast ? Visibility.Collapsed : Visibility.Visible;
+        EpisodePanel.Visibility = _player.IsPodcast ? Visibility.Visible : Visibility.Collapsed;
+        Backdrop.Opacity = _player.IsPodcast ? 0.3 : 0.55; // the episode's stage is what shines
+        if (_player.IsPodcast) { ShowEpisode(t); return; }
         TitleText.Text = t.DisplayTitle;
         MetaText.Text = string.Join("  ·  ", new[] { t.DisplayArtist, t.Album, t.ReleaseYear }.Where(s => !string.IsNullOrWhiteSpace(s)));
         NoticeText.Text = _player.Notice;
         NoticeText.Visibility = string.IsNullOrEmpty(_player.Notice) ? Visibility.Collapsed : Visibility.Visible;
         LikeButton.IsChecked = _player.IsFavorite;
         VideoChoice.Visibility = _player.Candidates.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
+        VersionPanel.Visibility = _player.IsRadio ? Visibility.Collapsed : Visibility.Visible;
+        WatchButton.IsChecked = _player.WantsClip;
+        ListenButton.IsChecked = !_player.WantsClip;
+        KaraokeButton.Visibility = _player.IsClip ? Visibility.Collapsed : Visibility.Visible; // full screen shows the clip with its lyrics
 
         var art = t.HasArtwork
             ? (ImageSource?)new ArtworkConverter().Convert(t.AlbumArtUrl, typeof(ImageSource), "600", System.Globalization.CultureInfo.InvariantCulture)
@@ -105,6 +153,7 @@ public partial class ExpandedPlayerView : UserControl
         _lines.Clear();
         _fills.Clear();
         LyricsPanel.Children.Clear();
+        TapHint.Visibility = Visibility.Collapsed;
         RefreshNudge();
         WrongLyricsButton.Visibility = Visibility.Collapsed;
         LyricsEmpty.Text = Loc.T("player.lyrics_loading");
@@ -126,7 +175,7 @@ public partial class ExpandedPlayerView : UserControl
         RefreshNudge();
         var ls = _settings.GetSettings().Lyrics;
         _look = (ls.Size, ls.Align, ls.Extras);
-        double size = 21 * LyricsLook.Scale(ls.Size);
+        double size = (_fullScreen ? Math.Clamp(ActualWidth / 42, 28, 60) : 21) * LyricsLook.Scale(ls.Size);
         var align = LyricsLook.Alignment(ls.Align);
         var paper = (TryFindResource("PaperBrush") as SolidColorBrush)?.Color ?? Colors.White;
         var rest = Color.FromArgb(0x5A, paper.R, paper.G, paper.B);
@@ -167,7 +216,13 @@ public partial class ExpandedPlayerView : UserControl
                 tb.Text = line.Text.Length == 0 ? " " : line.Text;
                 tb.SetResourceReference(TextBlock.ForegroundProperty, "PaperBrush");
             }
-            if (lyrics.IsSynced) tb.MouseLeftButtonUp += (_, _) => { if (FollowsSong && tb.Tag is TimeSpan ts && _player.Duration > 0) _player.Seek(ts.TotalSeconds / _player.Duration); };
+            if (lyrics.IsSynced) tb.MouseLeftButtonUp += (_, _) =>
+            {
+                if (!FollowsSong || tb.Tag is not TimeSpan ts || _player.Duration <= 0) return;
+                // On a clip with its own timing, the line clicked is the one being heard: the lyrics follow from there.
+                if (!_clock.Fits) _now.AddNudge(ts.TotalSeconds - NowSeconds() - 0.08 is var d && Math.Abs(d) < 0.01 ? 0.01 : d, _player.Current);
+                else _player.Seek((ts.TotalSeconds - _offset) / _player.Duration);
+            };
             _lines.Add(tb);
             _fills.Add(fills);
             LyricsPanel.Children.Add(tb);
@@ -246,6 +301,14 @@ public partial class ExpandedPlayerView : UserControl
     private void FollowLyrics()
     {
         if (_lyrics is not { IsSynced: true } || !FollowsSong || _lines.Count == 0) return;
+        bool fits = _clock.Fits;
+        if ((TapHint.Visibility == Visibility.Visible) == fits)
+        {
+            TapHint.Visibility = fits ? Visibility.Collapsed : Visibility.Visible;
+            _currentLine = -2;
+            if (!fits) for (int i = 0; i < _lines.Count; i++) { _lines[i].BeginAnimation(OpacityProperty, null); _lines[i].Opacity = 0.85; foreach (var f in _fills[i]) SetFill(f, 1); }
+        }
+        if (!fits) return;
         var now = TimeSpan.FromSeconds(Math.Max(0, NowSeconds() + 0.08 + _offset));
         int index = _lyrics.IndexAt(now);
         if (index != _currentLine)
@@ -274,8 +337,8 @@ public partial class ExpandedPlayerView : UserControl
     private async void Like_Click(object sender, RoutedEventArgs e)
     {
         await _player.ToggleFavoriteAsync();
-        LikeButton.IsChecked = _player.IsFavorite;
-        if (_player.IsFavorite && !Shell.ReduceMotion) PlayerBar.Pop(LikeButton);
+        LikeButton.IsChecked = FollowToggle.IsChecked = _player.IsFavorite;
+        if (_player.IsFavorite && !Shell.ReduceMotion) PlayerBar.Pop((FrameworkElement)sender);
     }
 
     /// <summary>Karaoke on the whole screen, following this song.</summary>
@@ -294,7 +357,7 @@ public partial class ExpandedPlayerView : UserControl
 
     private void VideoList_Click(object sender, MouseButtonEventArgs e)
     {
-        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(VideoList, d) is ListBoxItem { DataContext: VideoCandidate v })
+        if (e.OriginalSource is DependencyObject d && ItemsControl.ContainerFromElement(VideoList, d) is ListBoxItem { DataContext: Choice { Video: var v } })
         {
             VideoPopup.IsOpen = false;
             _player.ChooseVideo(v);

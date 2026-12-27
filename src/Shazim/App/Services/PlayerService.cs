@@ -6,12 +6,13 @@ using Shazim.App.Infrastructure;
 using Shazim.App.Views;
 using Shazim.Core.Models;
 using Shazim.Core.Player;
+using Shazim.Core.Podcasts;
 using Shazim.Core.Services;
 using Shazim.Core.Video;
 
 namespace Shazim.App.Services;
 
-public enum PlayerMode { None, Video, Preview, Local, Deezer }
+public enum PlayerMode { None, Video, Preview, Local, Deezer, Podcast }
 
 /// <summary>
 /// The bottom player: a queue of tracks played in full through the official YouTube player,
@@ -82,12 +83,16 @@ public sealed class PlayerService : ObservableObject
 
     public PlayerService(PreviewPlayer preview, YouTubeVideoService videos, LibraryService library, SettingsService settings,
         Core.Catalog.CatalogSearchService catalog, Core.Local.LocalMusicLibrary local, TrackExtrasService deezer,
-        SuggestionService suggestions, YtDlpService ytdlp, AudioCacheService cache, ListeningLog listens)
+        SuggestionService suggestions, YtDlpService ytdlp, AudioCacheService cache, ListeningLog listens, PodcastService podcasts, Core.Catalog.SimilarSongs similar)
     {
+        _similar = similar;
+        _podcasts = podcasts;
+        _podcasts.ShowsChanged += OnShowsChanged;
         _cache = cache;
         _listens = listens;
         _listenClock.Tick += (_, _) =>
         {
+            if (IsPodcast) { KeepPlace(); return; } // the statistics are about music
             if (_isPlaying && !_isLoading && _current != null) _listenedSeconds += 1;
         };
         _listenClock.Start();
@@ -108,6 +113,10 @@ public sealed class PlayerService : ObservableObject
         _engine.Interrupted += OnStreamInterrupted;
         _engine.Ended += () => { if (_mode == PlayerMode.Local) Next(auto: true); };
 
+        _podcast.Loading += waiting => { if (_mode == PlayerMode.Podcast) IsLoading = waiting; };
+        _podcast.Ended += OnEpisodeEnded;
+        _podcast.Failed += OnEpisodeFailed;
+
         _preview.Finished += (_, _) => { if (_ownsPreview && _mode == PlayerMode.Preview) Next(auto: true); };
         _preview.PropertyChanged += OnPreviewChanged;
         _previewClock.Tick += (_, _) =>
@@ -125,6 +134,10 @@ public sealed class PlayerService : ObservableObject
                     Position = _duration > 0 ? Math.Min(_engine.Position, _duration) : _engine.Position;
                     CheckHalfway();
                     MaybeTransitionLocal();
+                    break;
+                case PlayerMode.Podcast:
+                    if (_podcast.Duration > 0) Duration = _podcast.Duration;
+                    if (!_isLoading) Position = _podcast.Position;
                     break;
                 case PlayerMode.Deezer when _isPlaying:
                     // The Deezer widget cannot be driven: follow the clock and move on at the end.
@@ -147,6 +160,7 @@ public sealed class PlayerService : ObservableObject
     public void SaveSession()
     {
         var p = _settings.GetSettings().Player;
+        if (IsPodcast) { KeepPlace(now: true); return; } // each episode keeps its own place
         if (!p.ResumeOnStart || IsRadio) { if (!IsRadio) PlayerSession.Save(null, PlayerSession.DefaultFile); return; }
         // Near the end: next time, start the song again rather than resume its last seconds.
         double pos = _resumeTrackId == _current?.Id && _resumeAt > 0 ? _resumeAt : _position;
@@ -198,7 +212,7 @@ public sealed class PlayerService : ObservableObject
 
     // ===== State =====
 
-    public Track? Current { get => _current; private set { if (!ReferenceEquals(_current, value)) FlushListen(); if (Set(ref _current, value)) { OnPropertyChanged(nameof(HasTrack)); OnPropertyChanged(nameof(IsFavorite)); if (value != null && !Core.Radio.RadioService.IsRadio(value)) _suggestions.NotePlayed(value); } } }
+    public Track? Current { get => _current; private set { if (!ReferenceEquals(_current, value)) FlushListen(); if (Set(ref _current, value)) { OnPropertyChanged(nameof(HasTrack)); OnPropertyChanged(nameof(IsFavorite)); if (value != null && !Core.Radio.RadioService.IsRadio(value) && !IsPodcast) _suggestions.NotePlayed(value); } } }
     public bool HasTrack => _current != null;
     public PlayerMode Mode { get => _mode; private set { if (Set(ref _mode, value)) { OnPropertyChanged(nameof(IsVideo)); OnPropertyChanged(nameof(ShowsWebPlayer)); } } }
     public bool IsVideo => _mode == PlayerMode.Video;
@@ -216,6 +230,8 @@ public sealed class PlayerService : ObservableObject
         _engine.SetVolume(_preview.Gain);
         _engine.SetEq(p.Equalizer, p.EqBands);
         _engine.SetDevice(string.IsNullOrEmpty(p.OutputDevice) ? null : p.OutputDevice);
+        _podcast.SetVolume(_preview.Gain);
+        _podcast.SetDevice(string.IsNullOrEmpty(p.OutputDevice) ? null : p.OutputDevice);
     }
     public bool IsPlaying { get => _isPlaying; private set => Set(ref _isPlaying, value); }
     public bool IsLoading { get => _isLoading; private set => Set(ref _isLoading, value); }
@@ -324,6 +340,7 @@ public sealed class PlayerService : ObservableObject
         if (_mode == PlayerMode.Video) _host?.Pause();
         else if (_mode == PlayerMode.Preview && _ownsPreview) _preview.Pause();
         else if (_mode == PlayerMode.Local) _engine.Pause();
+        else if (_mode == PlayerMode.Podcast) { _podcast.Pause(); KeepPlace(now: true); }
         else if (_mode == PlayerMode.Deezer)
         {
             _deezerElapsed += (DateTime.UtcNow - _deezerStartUtc).TotalSeconds;
@@ -339,6 +356,7 @@ public sealed class PlayerService : ObservableObject
         if (_mode == PlayerMode.Video) { _host?.Play(); IsPlaying = true; }
         else if (_mode == PlayerMode.Preview && _ownsPreview && _preview.TrackId == _current.Id) { _preview.Resume(); IsPlaying = true; }
         else if (_mode == PlayerMode.Local && _engine.IsActive) { _engine.Resume(); IsPlaying = true; }
+        else if (_mode == PlayerMode.Podcast) { _podcast.Resume(); IsPlaying = true; }
         else StartTrack(_current);
     }
 
@@ -346,6 +364,7 @@ public sealed class PlayerService : ObservableObject
 
     private async Task NextAsync(bool auto)
     {
+        if (!auto && IsPodcast) { Skip(PodcastForward); return; }
         var p = _settings.GetSettings().Player;
         if (!auto && p.FadeOnSkip && _mode == PlayerMode.Local && _isPlaying && PeekNext() is { } n && EngineSourceFor(n) is { } src)
         {
@@ -353,7 +372,7 @@ public sealed class PlayerService : ObservableObject
             return;
         }
         // "Fade on skip": the Next button crossfades too, when the next video is already known.
-        if (!auto && p.FadeOnSkip && _mode == PlayerMode.Video && _isPlaying && PrefetchedNext() is { } ready && FindLocal(ready.Track) == null)
+        if (!auto && p.FadeOnSkip && _mode == PlayerMode.Video && !_wantClip && _isPlaying && PrefetchedNext() is { } ready && FindLocal(ready.Track) == null)
         {
             Transition(ready, Math.Min(p.CrossfadeSeconds, 2.5));
             return;
@@ -389,28 +408,35 @@ public sealed class PlayerService : ObservableObject
         }
     }
 
-    public double Speed => _settings.GetSettings().Player.Speed;
+    public double Speed => IsPodcast ? _podcasts.Speed : _settings.GetSettings().Player.Speed;
 
-    /// <summary>Playback speed of full songs (0.5..2).</summary>
+    /// <summary>Playback speed of full songs, or of podcasts while one plays (0.5..2): each keeps its own.</summary>
     public void SetSpeed(double speed)
     {
         speed = Math.Round(Math.Clamp(speed, 0.5, 2), 2);
+        if (IsPodcast)
+        {
+            _podcasts.Speed = speed;
+            _podcast.SetSpeed(speed);
+            OnPropertyChanged(nameof(Speed));
+            return;
+        }
         _settings.GetSettings().Player.Speed = speed;
         _settings.Save();
         _host?.SetRate(speed);
         OnPropertyChanged(nameof(Speed));
     }
 
-    /// <summary>The list is about to end: add tracks of the same artist (iTunes), not already queued.</summary>
+    /// <summary>The list is about to end: adds songs in the same style, of close artists, not already queued.</summary>
     private async Task AddSimilarAsync()
     {
         if (_current is not { } seed) return;
         try
         {
-            var artist = TrackExtrasService.MainArtist(seed.Artist);
-            var found = await _catalog.SearchAsync(artist);
-            var known = new HashSet<string>(_queue.Items.Select(t => Key(t)));
-            var picks = found.Where(t => !known.Contains(Key(t))).OrderBy(_ => Random.Shared.Next()).Take(8).ToList();
+            var known = new HashSet<string>(_queue.Items.Select(Core.Catalog.MusicSearch.Key));
+            var picks = await _similar.AfterAsync(seed, known);
+            // An artist Deezer does not know: at least the same artist's other songs.
+            if (picks.Count == 0) picks = (await _catalog.SearchAsync(TrackExtrasService.MainArtist(seed.Artist))).Where(t => !known.Contains(Core.Catalog.MusicSearch.Key(t))).Take(8).ToList();
             foreach (var t in picks) _queue.Enqueue(t);
             if (picks.Count > 0) { OnPropertyChanged(nameof(Upcoming)); OnPropertyChanged(nameof(HasNext)); }
         }
@@ -418,8 +444,9 @@ public sealed class PlayerService : ObservableObject
         {
             Log.LogInformation("Autoplay: no similar tracks ({Message})", ex.Message);
         }
-        static string Key(Track t) => (t.Artist + "\u0001" + TrackExtrasService.CleanTitle(t.Title)).ToLowerInvariant();
     }
+
+    private readonly Core.Catalog.SimilarSongs _similar;
 
     private Track? PeekNext() => _queue.Upcoming.FirstOrDefault() ?? (_queue.Repeat == RepeatMode.All && _queue.Count > 1 ? _queue.Items[0] : null);
 
@@ -479,7 +506,7 @@ public sealed class PlayerService : ObservableObject
 
     private void MaybeTransition()
     {
-        if (StopAfterCurrent) return;
+        if (StopAfterCurrent || _wantClip) return;
         if (_mode != PlayerMode.Video || !_isPlaying || _queue.Repeat == RepeatMode.One || _duration < 20) return;
         if (PeekNext() is { } local && FindLocal(local) != null) return; // the user's file plays at the end instead
         var p = _settings.GetSettings().Player;
@@ -521,6 +548,7 @@ public sealed class PlayerService : ObservableObject
 
     public void Previous()
     {
+        if (IsPodcast) { Skip(-PodcastBack); return; }
         // Like any player: first go back to the start of the song.
         if (_position > 3 || !_queue.HasPrevious) { SeekSeconds(0); return; }
         StartTrack(_queue.Previous());
@@ -540,7 +568,7 @@ public sealed class PlayerService : ObservableObject
 
     private void SeekSeconds(double seconds)
     {
-        if (_current != null && !IsRadio && (_mode == PlayerMode.None || (_isLoading && _mode != PlayerMode.Video)))
+        if (_current != null && !IsRadio && (_mode == PlayerMode.None || (_isLoading && _mode is not (PlayerMode.Video or PlayerMode.Podcast))))
         {
             // No sound yet: the song will start there.
             _resumeAt = Math.Max(0.01, seconds); // 0 would mean "nothing asked"
@@ -549,6 +577,7 @@ public sealed class PlayerService : ObservableObject
         else if (_mode == PlayerMode.Video) _host?.Seek(seconds);
         else if (_mode == PlayerMode.Preview && _preview.DurationSeconds > 0) _preview.Seek(seconds / _preview.DurationSeconds);
         else if (_mode == PlayerMode.Local) _engine.Seek(seconds);
+        else if (_mode == PlayerMode.Podcast) _podcast.Seek(seconds);
         else if (_mode == PlayerMode.Deezer) return; // the Deezer widget cannot seek from outside
         Position = seconds;
     }
@@ -558,6 +587,7 @@ public sealed class PlayerService : ObservableObject
     {
         _host?.SetVolume(VideoVolume);
         _engine.SetVolume(_preview.Gain);
+        _podcast.SetVolume(_preview.Gain);
     }
     private int VideoVolume => (int)Math.Round(_preview.Gain * 100);
 
@@ -567,6 +597,7 @@ public sealed class PlayerService : ObservableObject
         factor = Math.Clamp(factor, 0, 1);
         _host?.SetVolume((int)Math.Round(VideoVolume * factor));
         _engine.SetVolume(_preview.Gain * factor);
+        _podcast.SetVolume(_preview.Gain * factor);
     }
 
     public void Stop()
@@ -594,6 +625,12 @@ public sealed class PlayerService : ObservableObject
             OnPropertyChanged(nameof(IsFavorite));
             return;
         }
+        if (IsPodcast)
+        {
+            if (_podcasts.Find(t.Id) is not { } e) return;
+            _podcasts.SetFollowed(e.Show, !_podcasts.IsFollowed(e.Show)); // OnShowsChanged updates the heart
+            return;
+        }
         var saved = await _library.LikeAsync(t, !t.IsFavorite);
         if (_current?.Id == t.Id)
         {
@@ -609,6 +646,13 @@ public sealed class PlayerService : ObservableObject
     {
         if (_current == null || _lookup == null) return;
         _videos.Choose(_current, video.Id);
+        if (video.Kind == "clip" || _wantClip)
+        {
+            _wantClip = video.Kind == "clip";
+            OnPropertyChanged(nameof(WantsClip));
+            StartTrack(_current);
+            return;
+        }
         if (_mode == PlayerMode.Local && _streamVideoId != null)
         {
             int g = ++_generation;
@@ -660,6 +704,48 @@ public sealed class PlayerService : ObservableObject
         Notice = Loc.T("player.error");
     }
 
+    // ===== Listen or watch: the song alone, or the artist's clip =====
+
+    private bool _wantClip;
+    /// <summary>The clip is asked for (it stays so from song to song), instead of the song alone.</summary>
+    public bool WantsClip => _wantClip;
+    /// <summary>The clip is what plays now: often longer than the song, with scenes before or inside it.</summary>
+    public bool IsClip => _mode == PlayerMode.Video && CurrentVideoId is { } id && _lookup?.Candidates.Any(c => c.Id == id && c.Kind == "clip") == true;
+
+    /// <summary>What plays is a video that is not the song alone, and does not last as long as it.</summary>
+    public bool HasOwnTiming => _current is { DurationMs: > 0 } t && _duration > 0 && Math.Abs(_duration - t.DurationMs / 1000.0) > Core.Lyrics.LyricsService.SameVersion
+        && CurrentVideoId is { } id && _lookup?.Candidates.FirstOrDefault(c => c.Id == id) is { Kind: not "song" };
+
+    public void ShowClip(bool on)
+    {
+        if (_wantClip == on) return;
+        _wantClip = on;
+        OnPropertyChanged(nameof(WantsClip));
+        if (_current == null || IsRadio || IsPodcast || _mode == PlayerMode.None) return;
+        // Same length: goes on from the same place. Else from the start.
+        if (_lookup is { Clip: { Seconds: > 0 } c, Song: { Seconds: > 0 } s } && Math.Abs(c.Seconds - s.Seconds) <= 3) { _resumeAt = _position; _resumeTrackId = _current.Id; }
+        StartTrack(_current);
+    }
+
+    private async Task<bool> PlayClipAsync(Track track, int generation, double startAt)
+    {
+        if (_host is not { IsAvailable: true }) return false;
+        VideoLookup? lookup = null;
+        try { lookup = await _videos.FindClipsAsync(track); } catch (YouTubeLookupException) { }
+        if (generation != _generation) return true;
+        if (lookup?.Clip is not { } clip) return false;
+        _lookup = lookup;
+        _tries = lookup.Candidates.Where(c => c.Kind == "clip").OrderByDescending(c => c.Id == clip.Id).Concat(lookup.PlayOrder.Where(c => c.Kind != "clip")).ToList();
+        _tryIndex = 0;
+        Mode = PlayerMode.Video;
+        SourceLabel = "YouTube";
+        Duration = clip.Seconds;
+        _host.Load(clip.Id, startAt, VideoVolume);
+        OnPropertyChanged(nameof(Candidates));
+        OnPropertyChanged(nameof(CurrentVideoId));
+        return true;
+    }
+
     // ===== Playback =====
 
     private void StartTrack(Track? track) => Guard(StartTrackAsync(track), nameof(StartTrack));
@@ -670,6 +756,7 @@ public sealed class PlayerService : ObservableObject
         StopOutputs();
         _lookup = null;
         OnPropertyChanged(nameof(Candidates));
+        if (PodcastService.IsPodcast(track)) { StartEpisode(track!); return; }
         Current = track;
         Mode = PlayerMode.None;
         double startAt = track == null ? 0 : TakeStart(track);
@@ -686,6 +773,13 @@ public sealed class PlayerService : ObservableObject
         // Liked state from the library (search results may already be there): the sound does not wait for it.
         Guard(RefreshLikeAsync(track, generation), nameof(RefreshLikeAsync), quiet: true);
         var settings = _settings.GetSettings().Player;
+
+        // 0. The clip, when it is asked for.
+        if (_wantClip)
+        {
+            if (await PlayClipAsync(track, generation, startAt)) return;
+            _ = SayNoClipAsync(track, generation);
+        }
 
         // 1. The user's own file: best quality and every audio option.
         if (settings.UseLocalFiles && FindLocal(track) is { } file && await PlayLocalAsync(track, file, generation, startAt)) return;
@@ -767,6 +861,7 @@ public sealed class PlayerService : ObservableObject
                     YouTubeProblem.BadKey => Loc.T("player.bad_key"),
                     YouTubeProblem.Quota => Loc.T("player.quota"),
                     YouTubeProblem.None => Loc.T("player.no_video"),
+                    YouTubeProblem.Busy => Loc.T("player.busy"),
                     _ => Loc.T("player.offline")
                 });
                 return;
@@ -777,6 +872,12 @@ public sealed class PlayerService : ObservableObject
         if (generation != _generation) return;
         if (await PlayFromAnySourceAsync(track, generation) || generation != _generation) return;
         FallBack(track, Loc.T("player.no_webview"));
+    }
+
+    private async Task SayNoClipAsync(Track track, int generation)
+    {
+        await Task.Delay(1500); // the start of the sound clears the notices
+        if (generation == _generation && _current?.Id == track.Id && Notice.Length == 0) Notice = Loc.T("player.no_clip");
     }
 
     /// <summary>No usable video: play the 30-second preview instead, and say why.</summary>
@@ -804,6 +905,8 @@ public sealed class PlayerService : ObservableObject
     private void StopOutputs()
     {
         _bridge = BridgeState.Off;
+        if (_mode == PlayerMode.Podcast) KeepPlace(now: true);
+        _podcast.Stop();
         _host?.Stop();
         _host?.StopDeezer();
         _engine.Stop();
@@ -954,6 +1057,89 @@ public sealed class PlayerService : ObservableObject
         _previewClock.Start();
         _ = _radios.ReportClickAsync(station);
     }
+
+    // ===== Podcasts =====
+
+    public const int PodcastBack = 15, PodcastForward = 30;
+    private readonly PodcastPlayer _podcast = new();
+    private readonly PodcastService _podcasts;
+    private DateTime _placeKeptUtc;
+    public bool IsPodcast => PodcastService.IsPodcast(_current);
+
+    /// <summary>Plays an episode from where it was left (its file when downloaded). It replaces the queue, like a radio.</summary>
+    public void PlayEpisode(PodcastShow show, PodcastEpisode episode)
+    {
+        var track = _podcasts.Remember(show, episode).ToTrack();
+        if (_current?.Id == track.Id && _mode == PlayerMode.Podcast) { if (!_isPlaying) Resume(); return; }
+        StartTrack(_queue.Set(new[] { track }));
+        OnPropertyChanged(nameof(Upcoming));
+    }
+
+    private void StartEpisode(Track track)
+    {
+        Current = track;
+        Mode = PlayerMode.None;
+        Notice = "";
+        if (_podcasts.Find(track.Id) is not { } state) { IsLoading = IsPlaying = false; Notice = Loc.T("podcast.unavailable"); return; }
+        track.IsFavorite = _podcasts.IsFollowed(state.Show);
+        Duration = track.DurationMs / 1000.0;
+        Position = state.Position;
+        IsLoading = IsPlaying = true;
+        SourceLabel = Loc.T("podcast.badge");
+        Mode = PlayerMode.Podcast;
+        _placeKeptUtc = DateTime.UtcNow;
+        _podcast.SetSpeed(_podcasts.Speed);
+        // A little before the place it was left at: enough to get back into the sentence.
+        _podcast.Start(_podcasts.FileOf(state) ?? state.Episode.AudioUrl, Math.Max(0, state.Position - 3));
+        _previewClock.Start();
+        OnPropertyChanged(nameof(IsFavorite));
+        OnPropertyChanged(nameof(Speed));
+        OnPropertyChanged(nameof(HasNext));
+        OnPropertyChanged(nameof(HasPrevious));
+    }
+
+    /// <summary>Jumps by some seconds (podcasts).</summary>
+    public void Skip(double seconds)
+    {
+        if (_duration > 0) SeekSeconds(Math.Clamp(_position + seconds, 0, Math.Max(0, _duration - 1)));
+    }
+
+    /// <summary>Saves the place in the episode: every 15 seconds, and at once on a pause or a change.</summary>
+    private void KeepPlace(bool now = false)
+    {
+        if (_mode != PlayerMode.Podcast || _current == null || _isLoading || _position <= 0) return;
+        if (!now && (!_isPlaying || (DateTime.UtcNow - _placeKeptUtc).TotalSeconds < 15)) return;
+        _placeKeptUtc = DateTime.UtcNow;
+        _podcasts.SavePosition(_current.Id, _position, _duration);
+    }
+
+    private void OnEpisodeEnded()
+    {
+        if (_mode != PlayerMode.Podcast || _current == null) return;
+        _podcasts.SetDone(_current.Id, true);
+        Mode = PlayerMode.None; // Play then starts it again; and its place must not be saved any more
+        if (_queue.HasNext && !StopAfterCurrent) { Next(auto: true); return; }
+        StopOutputs();
+        IsPlaying = false;
+        Position = 0;
+        if (!StopAfterCurrent) return;
+        StopAfterCurrent = false;
+        StoppedAfterTrack?.Invoke(this, EventArgs.Empty);
+    }
+
+    private void OnEpisodeFailed()
+    {
+        if (_mode != PlayerMode.Podcast) return;
+        RecoverFromError();
+        Notice = Loc.T("podcast.unavailable");
+    }
+
+    private void OnShowsChanged(object? sender, EventArgs e) => Application.Current?.Dispatcher.BeginInvoke(() =>
+    {
+        if (_current is not { } t || !IsPodcast || _podcasts.Find(t.Id) is not { } state) return;
+        t.IsFavorite = _podcasts.IsFollowed(state.Show);
+        OnPropertyChanged(nameof(IsFavorite));
+    });
 
     private void CheckHalfway()
     {
@@ -1111,7 +1297,7 @@ public sealed class PlayerService : ObservableObject
     /// </summary>
     public async void Warm(Track track)
     {
-        if (!UseStreams || Core.Radio.RadioService.IsRadio(track) || track.Id == _current?.Id) return;
+        if (!UseStreams || Core.Radio.RadioService.IsRadio(track) || PodcastService.IsPodcast(track) || track.Id == _current?.Id) return;
         _warmNext = track;
         if (_warming) return;
         _warming = true;
@@ -1232,7 +1418,7 @@ public sealed class PlayerService : ObservableObject
         if (_preview.TrackId != null && (!_ownsPreview || _preview.TrackId != _current?.Id))
         {
             if (_ownsPreview) { _ownsPreview = false; _previewClock.Stop(); }
-            if (_isPlaying) { if (_mode == PlayerMode.Video) _host?.Pause(); IsPlaying = false; }
+            if (_isPlaying) { if (_mode == PlayerMode.Video) _host?.Pause(); else if (_mode == PlayerMode.Podcast) _podcast.Pause(); IsPlaying = false; }
         }
     }
 
@@ -1240,7 +1426,7 @@ public sealed class PlayerService : ObservableObject
 
     private async Task RefreshFavoriteAsync()
     {
-        if (_current is not { } t) return;
+        if (_current is not { } t || IsRadio || IsPodcast) return; // their heart does not come from the library
         var saved = await _library.FindSameAsync(t);
         if (_current?.Id != t.Id) return;
         t.IsFavorite = saved?.IsFavorite == true;

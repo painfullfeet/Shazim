@@ -65,6 +65,16 @@
                                      GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.playlists}"/>
                         <RadioButton x:Name="NavRadio" Style="{StaticResource NavItem}" Tag="{StaticResource IconRadio}" Content="{infra:T mainwin.radio}"
                                      GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.radio}"/>
+                        <Grid>
+                            <RadioButton x:Name="NavPodcasts" Style="{StaticResource NavItem}" Tag="{StaticResource IconPodcast}" Content="{infra:T mainwin.podcasts}"
+                                         GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.podcasts}"/>
+                            <!-- How many podcasts followed have a new episode -->
+                            <Border x:Name="PodcastBadge" Background="{DynamicResource SignalBrush}" CornerRadius="9" MinWidth="18" Height="18" Padding="5,0"
+                                    HorizontalAlignment="Right" VerticalAlignment="Center" Margin="0,0,12,0" IsHitTestVisible="False" Visibility="Collapsed">
+                                <TextBlock x:Name="PodcastBadgeText" Foreground="{DynamicResource OnSignalBrush}" FontFamily="{StaticResource BodyFont}" FontSize="11"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Border>
+                        </Grid>
                         <RadioButton x:Name="NavStats" Style="{StaticResource NavItem}" Tag="{StaticResource IconChartBar}" Content="{infra:T mainwin.statistiques}"
                                      GroupName="nav" Checked="Nav_Checked" AutomationProperties.Name="{infra:T mainwin.statistiques}"/>
                         <RadioButton x:Name="NavSettings" Style="{StaticResource NavItem}" Tag="{StaticResource IconGearSix}" Content="{infra:T mainwin.reglages}"
@@ -137,11 +147,11 @@
             <!-- ===== Contenu ===== -->
             <Grid Grid.Column="1">
                 <Grid.RowDefinitions>
-                    <RowDefinition Height="40"/>
+                    <RowDefinition x:Name="CaptionRow" Height="40"/>
                     <RowDefinition Height="*"/>
                 </Grid.RowDefinitions>
 
-                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
+                <StackPanel x:Name="CaptionPanel" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                     <Button Style="{StaticResource CaptionButton}" Tag="{StaticResource IconPictureInPicture}" ToolTip="{infra:T mainwin.mini_lecteur}"
                             WindowChrome.IsHitTestVisibleInChrome="True" Click="Mini_Click" AutomationProperties.Name="{infra:T mainwin.mini_lecteur}"/>
                     <Button x:Name="FullButton" Style="{StaticResource CaptionButton}" Tag="{StaticResource IconArrowsOut}" ToolTip="{infra:T mainwin.plein_ecran_f11}"

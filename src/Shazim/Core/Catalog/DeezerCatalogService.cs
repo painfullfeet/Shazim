@@ -11,6 +11,9 @@ namespace Shazim.Core.Catalog;
 /// <summary>An artist of Deezer's public catalogue.</summary>
 public sealed record CatalogArtist(long Id, string Name, string PictureUrl, int Fans, string Link);
 
+/// <summary>A playlist made by Deezer's editors.</summary>
+public sealed record CatalogPlaylist(long Id, string Title, string PictureUrl, int Count);
+
 /// <summary>An album, single or EP of Deezer's public catalogue.</summary>
 public sealed record CatalogAlbum(long Id, string Title, string Artist, string CoverUrl, string ReleaseDate, string Kind, string Link)
 {
@@ -50,6 +53,34 @@ public sealed class DeezerCatalogService
         var artists = ParseArtists(json);
         var wanted = Fold(name);
         return artists.FirstOrDefault(a => Fold(a.Name) == wanted);
+    }
+
+    /// <summary>Songs of the whole catalogue, small artists included.</summary>
+    public async Task<List<Track>> SearchTracksAsync(string query, CancellationToken ct = default) =>
+        ParseTracks(await GetAsync("search?limit=40&q=" + Uri.EscapeDataString(query.Length > 100 ? query[..100] : query), ct).ConfigureAwait(false));
+
+    /// <summary>The playlists people listen to the most now.</summary>
+    public async Task<List<CatalogPlaylist>> PopularPlaylistsAsync(CancellationToken ct = default)
+    {
+        using var doc = Parse(await GetAsync("chart/0/playlists?limit=20", ct).ConfigureAwait(false));
+        return Data(doc).Where(e => e.ValueKind == JsonValueKind.Object && Long(e, "id") != null && Str(e, "title").Length > 0)
+            .Select(e => new CatalogPlaylist(Long(e, "id")!.Value, Str(e, "title"), Https(Str(e, "picture_big")), (int)(Long(e, "nb_tracks") ?? 0))).ToList();
+    }
+
+    public async Task<List<Track>> PlaylistTracksAsync(long id, CancellationToken ct = default) =>
+        ParseTracks(await GetAsync($"playlist/{id}/tracks?limit=100", ct).ConfigureAwait(false));
+
+    /// <summary>Artists by name, the exact name first, then the most followed.</summary>
+    public async Task<List<CatalogArtist>> SearchArtistsAsync(string query, int limit = 6, CancellationToken ct = default)
+    {
+        if (query.Length > 100) query = query[..100];
+        var wanted = Fold(query);
+        if (wanted.Length == 0) return new();
+        var found = ParseArtists(await GetAsync("search/artist?limit=25&q=" + Uri.EscapeDataString(query), ct).ConfigureAwait(false));
+        // Homonyms and tribute bands: only names that share the words typed, one per name.
+        return found.Where(a => Fold(a.Name) is { Length: > 0 } n && (n.Contains(wanted) || wanted.Contains(n)))
+            .OrderByDescending(a => Fold(a.Name) == wanted).ThenByDescending(a => a.Fans)
+            .GroupBy(a => Fold(a.Name)).Select(g => g.First()).Take(limit).ToList();
     }
 
     public async Task<CatalogArtist?> GetArtistAsync(long id, CancellationToken ct = default)

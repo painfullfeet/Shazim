@@ -50,8 +50,15 @@ et pourquoi :*
 | Deezer | Artist page / Page artiste | The artist name, then Deezer ids / Le nom de l'artiste, puis des identifiants Deezer |
 | Deezer | New releases, once a day (can be turned off) / Nouveautés, une fois par jour (désactivable) | The names of your 25 most Shazamed artists / Les noms de vos 25 artistes les plus shazimés |
 | YouTube, Shazam video service, yt-dlp | Playing a full song / Écoute en entier | Artist and title, or the video id / Artiste et titre, ou l'identifiant de la vidéo |
+| YouTube Music search (`music.youtube.com`) | Finding the song without its video's extra scenes, or its video / Trouver la chanson sans les scènes du clip, ou son clip | Artist and title, or the words you type / Artiste et titre, ou les mots tapés |
+| Deezer | Search, artists and albums, songs in the same style, popular playlists (phone) / Recherche, artistes et albums, morceaux du même style, playlists populaires (téléphone) | The words you type, artist names / Les mots tapés, des noms d'artistes |
+| Audius, Internet Archive (phone only / téléphone seulement) | Free music / Musique libre | The words you type; they see your IP address when a song plays or downloads / Les mots tapés ; ils voient votre adresse IP quand un morceau joue ou se télécharge |
 | Ticketmaster (`app.ticketmaster.com`), only with your own key / seulement avec votre clé | Concerts (Search tab, artist page) / Concerts (onglet de Rechercher, page artiste) | Your key, artist names and a country code; never your city / Votre clé, des noms d'artistes et un code pays ; jamais votre ville |
 | Radio Browser | The Radio page / Page Radio | Your country code and searches / Code pays et recherches |
+| Apple Podcasts, then each podcast's own host / puis l'hébergeur de chaque podcast | The Podcasts page / Page Podcasts | Your searches and country; hosts see your IP address / Recherches et pays ; les hébergeurs voient votre adresse IP |
+| fyyd (`api.fyyd.de`), gpodder (`gpodder.net`) | A podcast Apple lists without its feed / Podcast dont Apple ne donne pas le flux | The podcast's title / Le titre du podcast |
+| YouTube Data API (`googleapis.com`), only with your own key / seulement avec votre clé | A song not found otherwise / Chanson introuvable autrement | Your key, artist and title / Votre clé, artiste et titre |
+| TheAudioDB | Official video of a song / Clip officiel d'un morceau | Artist, title / Artiste, titre |
 | OpenFreeMap (`tiles.openfreemap.org`) | The map of the Radio page / Carte de la page Radio | The area of the map you look at / La zone de la carte affichée |
 | GitHub (`api.github.com`) | Update check, once a day (can be turned off) / Mises à jour, une fois par jour (désactivable) | Nothing personal / Rien de personnel |
 

@@ -1,0 +1,9 @@
+<Project>
+  <!-- The page, embedded in the app under "www/": the same files for the phone and for the Dev host. -->
+  <ItemGroup>
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)www\*.*" LogicalName="www/%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)phone.json" LogicalName="www/strings/phone.json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\App\Strings\*.json" LogicalName="www/strings/%(Filename).json" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)..\App\Fonts\*.ttf" LogicalName="www/%(Filename).ttf" />
+  </ItemGroup>
+</Project>

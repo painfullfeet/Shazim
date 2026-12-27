@@ -14,6 +14,8 @@ public sealed class CachedAudio
     public string Path { get; set; } = "";
     public double Duration { get; set; }
     public long Size { get; set; }
+    /// <summary>Taken since songs and clips are told apart: the best there is, whatever its length.</summary>
+    public bool Checked { get; set; }
     public DateTime LastUsedUtc { get; set; } = DateTime.UtcNow;
 }
 
@@ -71,6 +73,8 @@ public sealed class AudioCacheService
         {
             if (!_byKey.TryGetValue(KeyOf(t), out var e)) return null;
             if (!File.Exists(e.Path)) { _byKey.Remove(e.Key); return null; }
+            // An older copy much longer or shorter than the song: the clip. Its file goes at the next start.
+            if (!e.Checked && t.DurationMs > 0 && Math.Abs(e.Duration - t.DurationMs / 1000.0) > 5) { _byKey.Remove(e.Key); return null; }
             e.LastUsedUtc = DateTime.UtcNow;
             return e;
         }
@@ -109,7 +113,7 @@ public sealed class AudioCacheService
             Directory.CreateDirectory(_dir);
             var path = System.IO.Path.Combine(_dir, "yt-" + videoId + ".m4a");
             File.WriteAllBytes(path, audio);
-            lock (_lock) _byKey[key] = new CachedAudio { Key = key, Id = videoId, Path = path, Duration = duration, Size = audio.Length };
+            lock (_lock) _byKey[key] = new CachedAudio { Key = key, Id = videoId, Path = path, Duration = duration, Size = audio.Length, Checked = true };
             Evict(keep: key);
             Save();
             Changed?.Invoke(this, EventArgs.Empty);
@@ -144,7 +148,7 @@ public sealed class AudioCacheService
             var entry = new CachedAudio
             {
                 Key = key, Source = source, Id = d.Id, Path = d.Path, Duration = d.Duration,
-                Size = new FileInfo(d.Path).Length, LastUsedUtc = DateTime.UtcNow,
+                Size = new FileInfo(d.Path).Length, LastUsedUtc = DateTime.UtcNow, Checked = true,
             };
             lock (_lock) _byKey[key] = entry;
             Evict(keep: key);

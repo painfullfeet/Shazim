@@ -169,10 +169,16 @@ public static class DevSnapshot
                 {
                     case "expand": player.IsExpanded = true; break;
                     case "collapse": player.IsExpanded = false; break;
+                    case "about": main?.Expanded.ToggleAbout(); break;
                     case "next": player.Next(); break;
+                    case "clip": player.ShowClip(true); break;
+                    case "audio": player.ShowClip(false); break;
+                    case "full": main?.SetFullScreen(!main.Expanded.FullScreen); break;
                     case "pause": player.Pause(); break;
                     case "resume": player.Resume(); break;
                     case "stop": player.Stop(); break;
+                    case var s when s.StartsWith("speed:"): player.SetSpeed(double.Parse(s[6..], System.Globalization.CultureInfo.InvariantCulture)); break;
+                    case var s when s.StartsWith("skip:"): player.Skip(double.Parse(s[5..], System.Globalization.CultureInfo.InvariantCulture)); break;
                     case var s when s.StartsWith("seek:"): player.Seek(double.Parse(s[5..], System.Globalization.CultureInfo.InvariantCulture)); break;
                 }
                 break;
@@ -183,7 +189,7 @@ public static class DevSnapshot
                 var dir = Environment.GetEnvironmentVariable("SHAZIM_SNAPSHOT_DIR")!;
                 File.WriteAllText(Path.Combine(dir, "playerstate.txt"),
                     $"track={player.Current?.Artist} - {player.Current?.Title}\nmode={player.Mode}\nplaying={player.IsPlaying}\nloading={player.IsLoading}\n" +
-                    $"pos={player.Position:0.0}/{player.Duration:0.0}\nvideo={player.CurrentVideoId}\nnotice={player.Notice}\nupcoming={player.Upcoming.Count}\nexpanded={player.IsExpanded}");
+                    $"pos={player.Position:0.0}/{player.Duration:0.0}\nvideo={player.CurrentVideoId}\nnotice={player.Notice}\nupcoming={player.Upcoming.Count}\nclip={player.IsClip}\nexpanded={player.IsExpanded}");
                 if (main != null && FindChild<Views.YouTubeHost>(main) is { } host)
                 {
                     try
@@ -234,6 +240,11 @@ public static class DevSnapshot
             case "mapsearch":
                 if (main != null && FindChild<Views.RadioView>(main) is { } found)
                     File.WriteAllText(Path.Combine(Environment.GetEnvironmentVariable("SHAZIM_SNAPSHOT_DIR")!, "mapsearch.txt"), await found.DevSearch(arg));
+                break;
+            case "podcast":
+                main?.Navigate("podcasts");
+                main?.UpdateLayout();
+                if (main != null && FindChild<Views.PodcastsView>(main) is { } pv) await pv.DevAsync(arg);
                 break;
             case "playsettings": main?.ShowPlaybackSettings(); break;
             case "radioplay":

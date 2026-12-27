@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.RECORD_AUDIO" />
+  <uses-permission android:name="android.permission.WAKE_LOCK" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+  <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+  <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+  <!-- The user's own songs, asked when they open "On this phone". -->
+  <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+  <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+  <!-- Cleartext: many radios and podcasts still have no https. The page itself and all its services use https.
+       No backup: the library stays on the phone, as SECURITY.md says of the PC. -->
+  <application android:label="Kelzik" android:icon="@mipmap/icon" android:theme="@style/Kelzik"
+               android:allowBackup="false" android:usesCleartextTraffic="true" android:enableOnBackInvokedCallback="false" />
+</manifest>

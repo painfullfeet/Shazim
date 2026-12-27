@@ -17,6 +17,7 @@ namespace Shazim.App.Views;
 public partial class SearchView : UserControl, IRefreshable
 {
     private readonly CatalogSearchService _catalog;
+    private readonly MusicSearch _search;
     private readonly LibraryService _library;
     private readonly PlayerService _player;
     private readonly SettingsService _settings;
@@ -28,6 +29,7 @@ public partial class SearchView : UserControl, IRefreshable
     public SearchView(IServiceProvider services)
     {
         _catalog = services.GetRequiredService<CatalogSearchService>();
+        _search = services.GetRequiredService<MusicSearch>();
         _library = services.GetRequiredService<LibraryService>();
         _player = services.GetRequiredService<PlayerService>();
         _settings = services.GetRequiredService<SettingsService>();
@@ -66,6 +68,7 @@ public partial class SearchView : UserControl, IRefreshable
     /// <summary>Empty search: "For you", picked from recent listens.</summary>
     private async Task ShowSuggestionsAsync()
     {
+        ArtistsPanel.Visibility = Visibility.Collapsed;
         DiscoverBar.Visibility = Visibility.Visible;
         DiscoveryRow.Visibility = Visibility.Collapsed;
         ChartCountryCombo.Visibility = TabTop.IsChecked == true ? Visibility.Visible : Visibility.Collapsed;
@@ -208,16 +211,18 @@ public partial class SearchView : UserControl, IRefreshable
         _cts?.Cancel();
         var cts = _cts = new CancellationTokenSource();
         _lastQuery = query;
+        if (ByLyrics) ArtistsPanel.Visibility = Visibility.Collapsed;
         if (_items.Count == 0 || ByLyrics) ShowStatus(ByLyrics ? "IconLyrics" : "IconMagnifyingGlass", Loc.T(ByLyrics ? "search.lyrics_searching" : "search.searching"), "");
         try
         {
-            var tracks = ByLyrics ? await SearchByLyricsAsync(query, cts.Token) : await _catalog.SearchAsync(query, cts.Token);
+            var (artists, tracks) = ByLyrics ? new MusicSearch.Found(new(), await SearchByLyricsAsync(query, cts.Token)) : await _search.SearchAsync(query, cts.Token);
             if (cts.IsCancellationRequested) return;
+            ArtistsList.ItemsSource = artists;
+            ArtistsPanel.Visibility = artists.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
             var favorites = await _library.GetFavoritesAsync();
             _items = tracks.Select(t => new TrackItem(t) { IsFavorite = IsLiked(t, favorites) }).ToList();
             foreach (var i in _items) i.SyncWith(_player);
             ResultList.ItemsSource = _items;
-            if (_items.Count > 0) _player.Warm(_items[0].Track); // the most likely click
             if (_items.Count == 0) ShowStatus(ByLyrics ? "IconLyrics" : "IconMagnifyingGlass", Loc.T("home.no_result"),
                 ByLyrics ? Loc.T("search.lyrics_none") : Loc.F("lib.no_match", query));
             else
@@ -232,8 +237,16 @@ public partial class SearchView : UserControl, IRefreshable
         {
             if (cts.IsCancellationRequested) return;
             _lastQuery = "";
+            ArtistsPanel.Visibility = Visibility.Collapsed;
             ShowStatus("IconGlobe", Loc.T("search.offline_title"), Loc.T("search.offline_text"));
         }
+    }
+
+    private void FoundArtist_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is not CatalogArtist a) return;
+        Remember(a.Name);
+        App.Current.ShowArtist(a.Name);
     }
 
     private bool ByLyrics => ModeLyrics.IsChecked == true;

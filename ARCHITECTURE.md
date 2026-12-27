@@ -186,3 +186,13 @@ Auto Shazim se met en pause tant que le lecteur joue, pour ne pas reconnaître l
 | `PlayerService` (pont) | Clic : la vidéo part tout de suite, puis le moteur audio prend la suite au même endroit quand il a le morceau complet |
 | `YtDlpService.StandBy` | Un yt-dlp déjà démarré attend l'adresse (2 s de gagnées) ; `WarmOnHover` prépare le morceau survolé |
 | `Views/MapView` + `Map/` | Carte du monde des radios : MapLibre GL JS dans une WebView2, tuiles OpenFreeMap (OpenStreetMap). La page est dans l'exécutable ; seules les tuiles viennent du réseau. Fenêtre native : masquée quand quelque chose passe par-dessus (`RadioView.CoverMap`) |
+| `Core/Podcasts` | Annuaire et classements d'Apple (sans clé) ; quand Apple ne donne pas le flux (Radio France), les annuaires ouverts fyyd puis gpodder ; flux RSS lus épisode par épisode, OPML. Abonnements, places et téléchargements dans `podcasts.json` et `podcasts\` |
+| `Services/PodcastPlayer` | Lecteur de Windows (`MediaPlayer`) : des heures d'audio sans tout garder en mémoire, vitesse sans changer la voix |
+| `Views/ExpandedPlayerView.Episode` | Grand lecteur d'un épisode : image entière, résumé sans les lignes de liens (`EpisodeText`), titre |
+| `Phone/` (Kelzik, Android) | Hors de `Shazim.slnx` (il faut le module Android de .NET). Compile `Core` et `Data` tels quels ; `Api.cs` répond à la page `www/` ; `Android/` ajoute micro, lecture écran éteint et fichiers. `Dev/` sert la même page sur le PC (http://localhost:8787) ; `phone.ps1` construit l'APK signé |
+| `Phone/Playback`, `Phone/Downloads` | File d'attente native (musique libre, téléchargements, fichiers du téléphone) qui continue écran éteint, minuterie avec fondu, MP3 gardés dans `Android/media/io.github.painfullfeet.kelzik` |
+| `Phone/Android/Widgets` | Quatre widgets : lecteur, trouver la musique, reprendre un podcast, mes radios. Les boutons parlent à `PlaybackService` sans ouvrir l'application |
+| `Core/Video/YouTubeMusicSearch` | Version audio d'un morceau et clip, séparés, avec leur durée. Service non officiel qui peut refuser : une recherche par morceau, clips à la demande, une pause de 2, 10 puis 60 minutes après un refus, puis les autres sources |
+| `Core/Catalog/MusicSearch`, `SimilarSongs` | Recherche artistes et morceaux (Apple et Deezer, YouTube Music si presque rien) ; suite « dans le même style » avec des artistes proches, dont les moins connus |
+| `Core/Catalog/FreeMusicService` | Musique que ses auteurs laissent écouter en entier : Audius et les netlabels d'Internet Archive ; téléchargement seulement quand c'est permis |
+| `Core/Player/Commute` | Mode Trajet : les morceaux dont le total approche le plus de la durée, sans la dépasser |

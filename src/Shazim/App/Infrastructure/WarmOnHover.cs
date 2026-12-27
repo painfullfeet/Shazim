@@ -11,7 +11,7 @@ namespace Shazim.App.Infrastructure;
 /// <summary>In every list of songs: resting the mouse on a song prepares it (<see cref="PlayerService.Warm"/>), so the click plays it at once.</summary>
 public static class WarmOnHover
 {
-    private static readonly DispatcherTimer Rest = new() { Interval = TimeSpan.FromMilliseconds(120) };
+    private static readonly DispatcherTimer Rest = new() { Interval = TimeSpan.FromMilliseconds(400) }; // long enough not to look up every song the mouse passes over
     private static Track? _under;
 
     public static void Register()

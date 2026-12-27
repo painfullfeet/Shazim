@@ -30,12 +30,7 @@ public sealed class CatalogSearchService
         if (query.Length == 0) return new();
         if (query.Length > 120) query = query[..120];
 
-        string country;
-        try { country = RegionInfo.CurrentRegion.TwoLetterISORegionName; }
-        catch (ArgumentException) { country = "FR"; }
-        if (country.Length != 2 || !country.All(char.IsLetter)) country = "FR";
-
-        var url = $"https://itunes.apple.com/search?media=music&entity=song&limit=40&country={country}&term={Uri.EscapeDataString(query)}";
+        var url = $"https://itunes.apple.com/search?media=music&entity=song&limit=40&country={Country()}&term={Uri.EscapeDataString(query)}";
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(TimeSpan.FromSeconds(12));
         using var r = await _http.CreateClient().GetAsync(url, timeout.Token).ConfigureAwait(false);
@@ -44,6 +39,15 @@ public sealed class CatalogSearchService
         var tracks = Parse(text);
         _logger.LogDebug("Catalogue search: {Count} results", tracks.Count);
         return tracks;
+    }
+
+    /// <summary>The user's country, for catalogues that differ by country.</summary>
+    public static string Country()
+    {
+        string country;
+        try { country = RegionInfo.CurrentRegion.TwoLetterISORegionName; }
+        catch (ArgumentException) { country = "FR"; }
+        return country.Length == 2 && country.All(char.IsLetter) ? country : "FR";
     }
 
     /// <summary>Reads an iTunes Search API answer. Untrusted: only https links are kept.</summary>

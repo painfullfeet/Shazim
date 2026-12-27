@@ -38,3 +38,23 @@ jobs:
           name: Shazim-Setup
           path: dist/*
           retention-days: 14
+
+  # Kelzik for Android compiles Shazim's own code: a change for Windows must not break it.
+  # Not signed with the real key, which stays off GitHub: this APK is never the one to publish.
+  phone:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+      - name: Build the Android app
+        shell: pwsh
+        run: |
+          dotnet workload install android
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet build src/Shazim/Phone/Phone.csproj -c Release -nologo -v q "-p:JavaSdkDirectory=$env:JAVA_HOME_17_X64" "-p:AndroidSdkDirectory=$env:ANDROID_HOME"
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $out = dotnet list src/Shazim/Phone/Phone.csproj package --vulnerable --include-transitive 2>&1 | Out-String
+          Write-Host $out
+          if ($out -match '(?m)^\s+>\s') { Write-Error "Vulnerable NuGet packages found."; exit 1 }

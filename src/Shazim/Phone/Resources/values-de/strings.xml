@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="widget_player">Player</string>
+  <string name="widget_find">Musik finden</string>
+  <string name="widget_podcast">Podcast fortsetzen</string>
+  <string name="widget_radios">Meine Radios</string>
+  <string name="find">Musik finden</string>
+  <string name="play">Wiedergabe oder Pause</string>
+  <string name="back">Zurück</string>
+  <string name="forward">Vor</string>
+</resources>

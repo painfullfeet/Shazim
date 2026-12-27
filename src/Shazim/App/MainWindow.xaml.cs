@@ -55,18 +55,21 @@ public partial class MainWindow : Window
         _navKeys[NavSearch] = "mainwin.rechercher";
         _navKeys[NavPlaylists] = "mainwin.playlists";
         _navKeys[NavRadio] = "mainwin.radio";
+        _navKeys[NavPodcasts] = "mainwin.podcasts";
         _navKeys[NavStats] = "mainwin.statistiques";
         _navKeys[NavSettings] = "mainwin.reglages";
         // On the artist page no menu item changes state: a click on any item (even the checked one) leaves it.
         foreach (var nav in _navKeys.Keys) nav.Click += (s, _) => { if (Host.Content is ArtistView) Navigate(KeyOf((RadioButton)s)); };
 
         BrandLogo.Source = Brand.Logo;
+        _podcasts = services.GetRequiredService<Core.Podcasts.PodcastService>();
+        _podcasts.ShowsChanged += (_, _) => Dispatcher.BeginInvoke(UpdatePodcastBadge);
         _auto.StatusChanged += (_, _) => Dispatcher.BeginInvoke(UpdateAutoStatus);
         UpdateAutoStatus();
         StateChanged += (_, _) => UpdateMaximizeState();
         // Small window with the player open: the menu and Auto Shazim come first, so these two step aside.
-        // ponytail: fixed height for 7 menu items; raise it when the menu grows.
-        Rail.SizeChanged += (_, _) => SupportPanel.Visibility = Rail.ActualHeight >= 565 ? Visibility.Visible : Visibility.Collapsed;
+        // ponytail: fixed height for 8 menu items; raise it when the menu grows.
+        Rail.SizeChanged += (_, _) => SupportPanel.Visibility = Rail.ActualHeight >= 611 ? Visibility.Visible : Visibility.Collapsed;
 
         // The big player covers the page only: any menu item brings the page back.
         NavPanel.PreviewMouseLeftButtonDown += (_, _) => _player.IsExpanded = false;
@@ -89,6 +92,7 @@ public partial class MainWindow : Window
                 "search" => new SearchView(_services),
                 "playlists" => new PlaylistsView(_services),
                 "radio" => new RadioView(_services),
+                "podcasts" => new PodcastsView(_services),
                 "stats" => new StatsView(_services),
                 "settings" => new SettingsView(_services),
                 _ => new HomeView(_services)
@@ -114,6 +118,7 @@ public partial class MainWindow : Window
             "search" => NavSearch,
             "playlists" => NavPlaylists,
             "radio" => NavRadio,
+            "podcasts" => NavPodcasts,
             "stats" => NavStats,
             "settings" => NavSettings,
             _ => NavHome
@@ -122,7 +127,7 @@ public partial class MainWindow : Window
     }
 
     private string KeyOf(RadioButton nav) =>
-        nav == NavLibrary ? "library" : nav == NavSearch ? "search" : nav == NavPlaylists ? "playlists" : nav == NavRadio ? "radio" : nav == NavStats ? "stats" : nav == NavSettings ? "settings" : "home";
+        nav == NavLibrary ? "library" : nav == NavSearch ? "search" : nav == NavPlaylists ? "playlists" : nav == NavRadio ? "radio" : nav == NavPodcasts ? "podcasts" : nav == NavStats ? "stats" : nav == NavSettings ? "settings" : "home";
 
     private void Nav_Checked(object sender, RoutedEventArgs e)
     {
@@ -134,6 +139,12 @@ public partial class MainWindow : Window
 
     private void OnPreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (e.Key == Key.Escape && _fullScreen)
+        {
+            SetFullScreen(false);
+            e.Handled = true;
+            return;
+        }
         if (e.Key == Key.Escape && DialogLayer.Visibility != Visibility.Visible && _player.IsExpanded)
         {
             _player.IsExpanded = false;
@@ -180,8 +191,9 @@ public partial class MainWindow : Window
             Key.D3 or Key.NumPad3 => "library",
             Key.D4 or Key.NumPad4 => "playlists",
             Key.D5 or Key.NumPad5 => "radio",
-            Key.D6 or Key.NumPad6 => "stats",
-            Key.D7 or Key.NumPad7 => "settings",
+            Key.D6 or Key.NumPad6 => "podcasts",
+            Key.D7 or Key.NumPad7 => "stats",
+            Key.D8 or Key.NumPad8 => "settings",
             _ => null
         };
         if (key != null)
@@ -224,6 +236,7 @@ public partial class MainWindow : Window
     {
         Bar.Visibility = _player.HasTrack ? Visibility.Visible : Visibility.Collapsed;
         bool expanded = _player.IsExpanded;
+        if (!expanded && _fullScreen) SetFullScreen(false);
         if (expanded != (Expanded.Visibility == Visibility.Visible))
         {
             Expanded.Visibility = expanded ? Visibility.Visible : Visibility.Collapsed;
@@ -309,6 +322,7 @@ public partial class MainWindow : Window
             nav.Content = collapsed ? null : label;
             nav.ToolTip = collapsed ? label : null;
         }
+        UpdatePodcastBadge();
 
         var s = _settings.GetSettings();
         if (s.General.SidebarCollapsed != collapsed)
@@ -316,6 +330,28 @@ public partial class MainWindow : Window
             s.General.SidebarCollapsed = collapsed;
             _settings.Save();
         }
+    }
+
+    private readonly Core.Podcasts.PodcastService _podcasts;
+
+    /// <summary>The number beside "Podcasts": on the icon's corner when the menu only shows icons.</summary>
+    private void UpdatePodcastBadge()
+    {
+        int n = _podcasts.NewCount;
+        PodcastBadgeText.Text = n > 99 ? "99+" : n.ToString();
+        PodcastBadge.Visibility = n > 0 ? Visibility.Visible : Visibility.Collapsed;
+        PodcastBadge.VerticalAlignment = _collapsed ? VerticalAlignment.Top : VerticalAlignment.Center;
+        PodcastBadge.Margin = _collapsed ? new Thickness(0, 3, 0, 0) : new Thickness(0, 0, 12, 0);
+        System.Windows.Automation.AutomationProperties.SetHelpText(NavPodcasts, n > 0 ? Loc.F("podcast.new_count", n) : "");
+    }
+
+    /// <summary>Opens a podcast's page (from the player).</summary>
+    public void ShowPodcast(Core.Podcasts.PodcastShow show)
+    {
+        _player.IsExpanded = false;
+        CloseTrack();
+        Navigate("podcasts");
+        if (Host.Content is PodcastsView view) view.Open(show);
     }
 
     private void Donate_Click(object sender, RoutedEventArgs e) => Shell.Open(Shell.DonateUrl);
@@ -334,6 +370,7 @@ public partial class MainWindow : Window
     /// <summary>F11: maximised window with the rail tucked away, or back to normal.</summary>
     private void ToggleFullView()
     {
+        if (_player.IsExpanded) { SetFullScreen(!_fullScreen); return; }
         bool full = WindowState == WindowState.Maximized && _collapsed;
         if (full)
         {
@@ -345,6 +382,24 @@ public partial class MainWindow : Window
             WindowState = WindowState.Maximized;
             SetSidebar(true, animate: true);
         }
+    }
+
+    private bool _fullScreen;
+    private WindowState _stateBefore;
+
+    /// <summary>The big player on the whole screen: only the picture, the lyrics and the playback bar are left.</summary>
+    public void SetFullScreen(bool on)
+    {
+        if (on == _fullScreen) return;
+        _fullScreen = on;
+        Rail.Visibility = CaptionPanel.Visibility = on ? Visibility.Collapsed : Visibility.Visible;
+        CaptionRow.Height = new GridLength(on ? 12 : 40);
+        if (on) _stateBefore = WindowState;
+        WindowState = WindowState.Normal; // a window already maximised would keep clear of the taskbar
+        WindowStyle = on ? WindowStyle.None : WindowStyle.SingleBorderWindow;
+        ResizeMode = on ? ResizeMode.NoResize : ResizeMode.CanResize;
+        WindowState = on ? WindowState.Maximized : _stateBefore;
+        Expanded.FullScreen = on;
     }
 
     private void Full_Click(object sender, RoutedEventArgs e) => ToggleFullView();

@@ -58,7 +58,7 @@
                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                     <ToggleButton x:Name="LikeButton" Style="{StaticResource FavoriteToggle}" VerticalAlignment="Center"
                                   Click="Like_Click" AutomationProperties.Name="{infra:T player.like}" ToolTip="{infra:T player.like}"/>
-                    <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconListPlus}" Width="34" Height="34" FontSize="16" VerticalAlignment="Center"
+                    <Button x:Name="PlaylistButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconListPlus}" Width="34" Height="34" FontSize="16" VerticalAlignment="Center"
                             Click="AddToPlaylist_Click" ToolTip="{infra:T playlist.add_to}" AutomationProperties.Name="{infra:T playlist.add_to}"/>
                 </StackPanel>
             </Grid>
@@ -70,6 +70,8 @@
                                   Click="Shuffle_Click" ToolTip="{infra:T player.shuffle}" AutomationProperties.Name="{infra:T player.shuffle}"/>
                     <Button x:Name="PrevButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconSkipBackFill}" Width="38" Height="38" FontSize="17"
                             Margin="6,0,0,0" Click="Prev_Click" ToolTip="{infra:T player.previous}" AutomationProperties.Name="{infra:T player.previous}"/>
+                    <!-- Podcasts: jumps instead of previous / next -->
+                    <Button x:Name="BackButton" Style="{StaticResource PillButton}" Content="−15 s" FontSize="12" Height="32" MinWidth="58" Padding="8,0" Click="Prev_Click" Visibility="Collapsed"/>
                     <Button x:Name="PlayButton" Width="44" Height="44" Margin="8,0" Click="Play_Click" Cursor="Hand"
                             AutomationProperties.Name="{infra:T player.play_pause}" ToolTip="{infra:T player.play_pause}">
                         <Button.Template>
@@ -90,6 +92,7 @@
                         </Button.Template>
                         <infra:IconView x:Name="PlayGlyph" Data="{StaticResource IconPlayFill}" Width="17" Height="17" Foreground="{DynamicResource InkBrush}"/>
                     </Button>
+                    <Button x:Name="ForwardButton" Style="{StaticResource PillButton}" Content="+30 s" FontSize="12" Height="32" MinWidth="58" Padding="8,0" Click="Next_Click" Visibility="Collapsed"/>
                     <Button x:Name="NextButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconSkipForwardFill}" Width="38" Height="38" FontSize="17"
                             Click="Next_Click" ToolTip="{infra:T player.next}" AutomationProperties.Name="{infra:T player.next}"/>
                     <Button x:Name="RepeatButton" Style="{StaticResource IconButton}" Tag="{StaticResource IconRepeat}" Width="34" Height="34" FontSize="16"

@@ -36,7 +36,10 @@ public sealed class NowPlayingService
     public double Nudge => _offsets.Get(Track);
 
     /// <summary>Correction remembered for any song (the player's, a track page's).</summary>
-    public double NudgeFor(Track? track) => _offsets.Get(track);
+    public double NudgeFor(Track? track) => _offsets.Get(track, OnClip(track));
+
+    /// <summary>Whether the player shows this song's clip, whose timing is its own (set by <see cref="LyricsClock"/>).</summary>
+    public Func<Track?, bool> OnClip { get; set; } = _ => false;
 
     /// <summary>Raised when the track, its lyrics or the nudge changed.</summary>
     public event EventHandler? Changed;
@@ -124,7 +127,7 @@ public sealed class NowPlayingService
     public void AddNudge(double seconds, Track? track = null)
     {
         if ((track ?? Track) is not { } t) return;
-        _offsets.Add(t, seconds);
+        _offsets.Add(t, seconds, track != null && OnClip(t));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
@@ -132,7 +135,7 @@ public sealed class NowPlayingService
     public void ResetNudge(Track? track = null)
     {
         if ((track ?? Track) is not { } t) return;
-        _offsets.Reset(t);
+        _offsets.Reset(t, track != null && OnClip(t));
         Changed?.Invoke(this, EventArgs.Empty);
     }
 }
