@@ -73,7 +73,7 @@ migration des anciennes bases, requêtes jointes (compteur d'écoutes, première
 | `ToastWindow` | Pop-up « morceau trouvé » façon Shazim (sans focus, sans bouton dans la barre des tâches, masqué après 6 s) |
 | `Themes/Theme.xaml`, `Icons.xaml` | Palette (valeurs du thème Nuit), police Outfit intégrée, icônes Phosphor vectorielles, styles de tous les contrôles |
 | `Infrastructure/Loc` | Langues (fr, en, es, de) : fichiers `Strings/*.json` intégrés, `{infra:T clé}` en XAML, changement à chaud |
-| `Setup/Installer`, `SetupWindow` | Le même `Shazim.exe` sert d'installateur (`Shazim-Setup*.exe` ou `--setup`) et de désinstalleur (`--uninstall`), par utilisateur, sans droits administrateur |
+| `Setup/Installer`, `SetupWindow` | Le même `Shazim.exe` sert d'installateur (`Shazim-Setup*.exe` ou `--setup`) et de désinstalleur (`--uninstall`), par utilisateur, sans droits administrateur ; avec `--silent`, aucune fenêtre et un code de sortie (pour winget, voir `winget.ps1`) |
 | `Infrastructure/DevSnapshot` | Outil de développement (inactif sans `SHAZIM_SNAPSHOT_DIR`) : captures d'écran hors écran pour le README |
 
 ## Choix
