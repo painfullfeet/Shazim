@@ -61,6 +61,8 @@ public sealed class LocalAudioEngine : IDisposable
 
     /// <summary>Raised on the UI thread when the current file has played to its end.</summary>
     public event Action? Ended;
+    /// <summary>Raised on the UI thread when the source failed mid-song, with the place reached (seconds).</summary>
+    public event Action<double>? Interrupted;
 
     public LocalAudioEngine()
     {
@@ -147,31 +149,29 @@ public sealed class LocalAudioEngine : IDisposable
         public void OnPropertyValueChanged(string pwstrDeviceId, PropertyKey key) { }
     }
 
-    /// <summary>Plays a file now (whatever was playing stops).</summary>
-    public void Play(string path, double gainDb)
-    {
-        RemoveAll();
-        var v = Open(path, gainDb, fadeSeconds: 0.05);
-        _current = v;
-        _mixer.AddMixerInput(v);
-        StartOutput();
-    }
-
     /// <summary>
-    /// Same as <see cref="Play"/> / <see cref="Crossfade"/>, but opens the source (a file or a web
-    /// stream address) off the UI thread. Returns false when <paramref name="stillWanted"/> says the
-    /// user moved on meanwhile (nothing changes then).
+    /// Plays a file or a web stream address from <paramref name="startAt"/> seconds, once its first sound is there
+    /// (whatever plays stops then, or fades out over <paramref name="crossfadeSeconds"/>). Returns false when
+    /// <paramref name="stillWanted"/> says the user moved on meanwhile (nothing changes then).
+    /// <paramref name="takeOver"/> holds the start back once the song is ready (to follow the video player): it receives the
+    /// complete file to come and a way to jump, and answers whether to start.
+    /// <paramref name="whole"/>: for a song on the web, receives the complete file once fetched (any thread).
     /// </summary>
-    public async Task<bool> StartAsync(string source, double gainDb, double crossfadeSeconds, Func<bool> stillWanted)
+    public async Task<bool> StartAsync(string source, double gainDb, double crossfadeSeconds, Func<bool> stillWanted, double startAt = 0, Func<Task<byte[]?>, Action<double>, Task<bool>>? takeOver = null, Action<byte[]>? whole = null)
     {
-        double fade = crossfadeSeconds > 0 && _current != null ? crossfadeSeconds : 0.05;
-        var v = await Task.Run(() => Open(source, gainDb, fade));
+        var v = Open(source, gainDb, startAt, whole != null);
+        if (whole != null) _ = v.Whole.ContinueWith(t => { if (t.Result is { } bytes) whole(bytes); }, TaskScheduler.Default);
+        try { await v.Ready.WaitAsync(TimeSpan.FromSeconds(20)); }
+        catch { v.Dispose(); throw; }
+        if (takeOver != null && !await takeOver(v.Whole, v.Seek)) { v.Dispose(); return false; }
         if (!stillWanted()) { v.Dispose(); return false; }
-        if (crossfadeSeconds > 0 && _current != null)
+        bool crossfade = crossfadeSeconds > 0 && _current != null;
+        v.FadeIn(crossfade ? crossfadeSeconds : 0.05);
+        if (crossfade)
         {
             if (_leaving != null) { _mixer.RemoveMixerInput(_leaving); _leaving.Dispose(); }
             _leaving = _current;
-            _leaving.FadeOut(crossfadeSeconds);
+            _leaving!.FadeOut(crossfadeSeconds);
         }
         else RemoveAll();
         _current = v;
@@ -208,15 +208,9 @@ public sealed class LocalAudioEngine : IDisposable
         _current = _leaving = null;
     }
 
-    private Voice Open(string path, double gainDb, double fadeSeconds)
+    private Voice Open(string source, double gainDb, double startAt, bool song)
     {
-        var reader = new MediaFoundationReader(path);
-        ISampleProvider s = reader.ToSampleProvider();
-        if (s.WaveFormat.Channels == 1) s = new MonoToStereoSampleProvider(s);
-        else if (s.WaveFormat.Channels > 2) s = new MultiplexingSampleProvider(new[] { s }, 2);
-        if (s.WaveFormat.SampleRate != Format.SampleRate) s = new WdlResamplingSampleProvider(s, Format.SampleRate);
-        var v = new Voice(reader, s, path, (float)Math.Pow(10, Math.Clamp(gainDb, -15, 9) / 20));
-        v.FadeIn(fadeSeconds);
+        var v = new Voice(source, (float)Math.Pow(10, Math.Clamp(gainDb, -15, 9) / 20), startAt, song);
         v.Finished += voice =>
         {
             Application.Current?.Dispatcher.BeginInvoke(() =>
@@ -224,8 +218,10 @@ public sealed class LocalAudioEngine : IDisposable
                 if (voice == _leaving) { _leaving = null; voice.Dispose(); return; }
                 if (voice != _current) { voice.Dispose(); return; }
                 _current = null;
+                bool failed = voice.Failed;
+                double at = voice.Position;
                 voice.Dispose();
-                Ended?.Invoke();
+                if (failed) Interrupted?.Invoke(at); else Ended?.Invoke();
             });
         };
         return v;
@@ -312,29 +308,45 @@ public sealed class LocalAudioEngine : IDisposable
 
     // ===== Building blocks =====
 
-    /// <summary>One file in the mix: gain, fade in/out, end detection, seeking.</summary>
+    /// <summary>
+    /// One song in the mix: gain, fade in/out, end detection, seeking. Its own thread reads and decodes a few
+    /// seconds ahead, so a slow network never blocks the sound output nor the interface.
+    /// </summary>
     private sealed class Voice : ISampleProvider, IDisposable
     {
-        private readonly MediaFoundationReader _reader;
-        private readonly ISampleProvider _source;
+        private const int BufferSeconds = 8;
+        /// <summary>Sound ready before the song starts: enough to not run dry at once.</summary>
+        private const double ReadySeconds = 0.25;
         private readonly object _lock = new();
-        private readonly string _path;
+        private readonly float[] _ring = new float[Format.SampleRate * 2 * BufferSeconds];
         private readonly float _gain;
+        private readonly TaskCompletionSource<byte[]?> _whole = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private readonly TaskCompletionSource _ready = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        private int _head, _count;
+        private double? _seek;
+        /// <summary>Where the sound in the buffer starts in the song, and frames played since.</summary>
+        private double _origin;
+        private long _played;
         private float _level, _target = 1, _step;
-        private bool _ended, _disposed;
+        private bool _drained, _failed, _ended, _disposed;
 
-        public Voice(MediaFoundationReader reader, ISampleProvider source, string path, float gain)
+        public Voice(string source, float gain, double startAt, bool song)
         {
-            _path = path;
-            _reader = reader;
-            _source = source;
             _gain = gain;
+            if (startAt > 0) { _seek = startAt; _origin = startAt; }
+            new Thread(() => Decode(source, song)) { IsBackground = true, Name = "Song decoder" }.Start(); // MTA, as Media Foundation wants
         }
 
         public event Action<Voice>? Finished;
-        public WaveFormat WaveFormat => _source.WaveFormat;
-        public double Position { get { lock (_lock) return _disposed ? 0 : _reader.CurrentTime.TotalSeconds; } }
-        public double Duration { get { lock (_lock) return _disposed ? 0 : _reader.TotalTime.TotalSeconds; } }
+        public WaveFormat WaveFormat => Format;
+        /// <summary>Done when the first sound is there; fails when the source cannot be read.</summary>
+        public Task Ready => _ready.Task;
+        /// <summary>The complete file of a song on the web; null when it could not be had (or is not one).</summary>
+        public Task<byte[]?> Whole => _whole.Task;
+        /// <summary>Ended because the source failed, not because the song was over.</summary>
+        public bool Failed { get { lock (_lock) return _failed; } }
+        public double Position { get { lock (_lock) return _origin + (double)_played / Format.SampleRate; } }
+        public double Duration { get; private set; }
 
         public void FadeIn(double seconds) { lock (_lock) { _level = 0; Ramp(1, seconds); } }
         public void FadeOut(double seconds) { lock (_lock) Ramp(0, seconds); }
@@ -346,61 +358,114 @@ public sealed class LocalAudioEngine : IDisposable
             _step = (float)((to - _level) / frames);
         }
 
-        /// <summary>On the thread pool (MTA), like every other use of the reader: it may be opened for real here.</summary>
-        public void Seek(double seconds) => Task.Run(() => SeekCore(seconds)).GetAwaiter().GetResult();
-
-        private void SeekCore(double seconds)
+        /// <summary>Jumps at once (nothing to wait for: the decoder thread does the work).</summary>
+        public void Seek(double seconds)
         {
             lock (_lock)
             {
-                if (_disposed) return;
-                try { ExactSeek.Seek(_reader, _path, seconds); }
-                catch (Exception ex) { Log.LogError(ex, "Seek failed"); }
+                if (_disposed || _ended || _failed) return;
+                if (Duration > 0) seconds = Math.Min(seconds, Duration - 0.5);
+                _seek = _origin = Math.Max(0, seconds);
+                _played = 0;
+                _head = _count = 0;
+                _drained = false;
+                Monitor.PulseAll(_lock);
             }
+        }
+
+        private void Decode(string source, bool song)
+        {
+            PreciseReader? reader = null;
+            try
+            {
+                var web = song ? WebAudioStream.OpenAsync(source).GetAwaiter().GetResult() : null;
+                if (web != null) _ = web.Whole.ContinueWith(t => _whole.TrySetResult(t.Result), TaskScheduler.Default);
+                else _whole.TrySetResult(null);
+                reader = new PreciseReader(source, web);
+                Duration = reader.TotalTime.TotalSeconds;
+                var samples = Convert(reader);
+                int format = reader.FormatVersion;
+                var chunk = new float[Format.SampleRate / 10 * 2];
+                while (true)
+                {
+                    double? seek;
+                    lock (_lock)
+                    {
+                        while (!_disposed && _seek == null && (_drained || _ring.Length - _count < chunk.Length)) Monitor.Wait(_lock);
+                        if (_disposed) return;
+                        seek = _seek;
+                        _seek = null;
+                    }
+                    if (seek is { } to) { reader.SeekTo(to); samples = Convert(reader); } // a new resampler: no sound left from before the jump
+                    int n = samples.Read(chunk, 0, chunk.Length);
+                    if (reader.FormatVersion != format) { format = reader.FormatVersion; samples = Convert(reader); }
+                    lock (_lock)
+                    {
+                        if (_disposed) return;
+                        if (_seek != null) continue; // jumped again meanwhile
+                        for (int i = 0, at = (_head + _count) % _ring.Length; i < n; i++) { _ring[at] = chunk[i]; if (++at == _ring.Length) at = 0; }
+                        _count += n;
+                        if (n == 0) _drained = true;
+                        if (_drained || _count >= ReadySeconds * Format.SampleRate * 2) _ready.TrySetResult();
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                // A web stream dropped, expired or refused: what is decoded still plays, then the player is told.
+                if (!_ready.TrySetException(ex)) Log.LogError(ex, "Audio source failed");
+                lock (_lock) _drained = _failed = true;
+            }
+            finally
+            {
+                _ready.TrySetCanceled(); // disposed before it was ready
+                _whole.TrySetResult(null);
+                try { reader?.Dispose(); } catch { }
+            }
+        }
+
+        private static ISampleProvider Convert(PreciseReader reader)
+        {
+            ISampleProvider s = reader.ToSampleProvider();
+            if (s.WaveFormat.Channels == 1) s = new MonoToStereoSampleProvider(s);
+            else if (s.WaveFormat.Channels > 2) s = new MultiplexingSampleProvider(new[] { s }, 2);
+            return s.WaveFormat.SampleRate != Format.SampleRate ? new WdlResamplingSampleProvider(s, Format.SampleRate) : s;
         }
 
         public int Read(float[] buffer, int offset, int count)
         {
-            int n;
             bool finish = false;
+            int n;
             lock (_lock)
             {
                 if (_disposed || _ended) return 0;
-                try { n = _source.Read(buffer, offset, count); }
-                catch (Exception ex)
+                n = Math.Min(count, _count) & ~1;
+                for (int i = 0; i < n; i++)
                 {
-                    // A web stream dropped or expired: end this song (the player moves on) instead of breaking the output.
-                    Log.LogError(ex, "Audio source failed");
-                    n = 0;
-                }
-                for (int i = 0; i < n; i += 2)
-                {
-                    if (_step != 0)
+                    if (_step != 0 && (i & 1) == 0)
                     {
                         _level += _step;
                         if ((_step > 0 && _level >= _target) || (_step < 0 && _level <= _target)) { _level = _target; _step = 0; }
                     }
-                    float g = _level * _gain;
-                    buffer[offset + i] *= g;
-                    if (i + 1 < n) buffer[offset + i + 1] *= g;
+                    buffer[offset + i] = _ring[_head] * _level * _gain;
+                    if (++_head == _ring.Length) _head = 0;
                 }
-                if (n == 0 || (_target == 0 && _level <= 0 && _step == 0))
-                {
-                    _ended = true;
-                    finish = true;
-                }
+                _count -= n;
+                _played += n / 2;
+                if ((n == 0 && _drained) || (_target == 0 && _level <= 0 && _step == 0)) _ended = finish = true;
+                else if (n < count) { Array.Clear(buffer, offset + n, count - n); n = count; } // not decoded yet (slow network, jump): silence
+                Monitor.PulseAll(_lock);
             }
             if (finish) Finished?.Invoke(this);
-            return n;
+            return finish ? 0 : n;
         }
 
         public void Dispose()
         {
             lock (_lock)
             {
-                if (_disposed) return;
-                _disposed = true;
-                try { _reader.Dispose(); } catch { }
+                _disposed = true; // the decoder thread closes the source
+                Monitor.PulseAll(_lock);
             }
         }
     }

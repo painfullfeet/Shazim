@@ -40,12 +40,17 @@ public sealed class EqBars : StackPanel
     {
         for (int i = 0; i < 3; i++)
         {
+            // Endless animations run at 30 images a second here and elsewhere, not at the 144 or 240 of a fast screen.
             if (IsActive && !Shell.ReduceMotion && IsLoaded)
-                _scales[i].BeginAnimation(ScaleTransform.ScaleYProperty, new DoubleAnimation(0.25, 1, TimeSpan.FromSeconds(Periods[i]))
+            {
+                var dance = new DoubleAnimation(0.25, 1, TimeSpan.FromSeconds(Periods[i]))
                 {
                     AutoReverse = true, RepeatBehavior = RepeatBehavior.Forever,
                     EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
-                });
+                };
+                Timeline.SetDesiredFrameRate(dance, 30);
+                _scales[i].BeginAnimation(ScaleTransform.ScaleYProperty, dance);
+            }
             else
             {
                 _scales[i].BeginAnimation(ScaleTransform.ScaleYProperty, null);

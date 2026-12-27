@@ -42,6 +42,7 @@ It can also use your microphone for the music in the room, or both sources at on
 - **Library**: search, favourites, playlists, listening stats, CSV or JSON export.
 - **Synced lyrics**: karaoke-style lyrics that follow the song.
 - **Radio**: more than 50,000 internet stations; with Auto Shazim, every song they play lands in your library.
+- **Podcasts**: search, charts by genre, follow, resume where you stopped, speed, listen offline, OPML import and export.
 - **Always there**: compact always-on-top widget, pop-up when a song is found, global shortcuts.
 - **Your style**: 5 themes (ASCII included), 5 accent colours or your own, 4 languages (English, French, Spanish, German).
 - **Built-in updates**: checked once a day, verified (signature and SHA-256) before they install.
@@ -68,6 +69,8 @@ If Windows shows "Windows protected your PC", click **More info** then **Run any
 **Update**: Shazim tells you when a new version is out and installs it in one click. Your library and settings are kept.<br>
 **Uninstall**: Windows Settings, Apps, Installed apps, Shazim, Uninstall. You choose whether to keep your library.
 
+**Android**: Shazim's phone app is called Kelzik (Android 8 or later, test version). Download `Kelzik-x.y.z.apk` from [its releases](https://github.com/painfullfeet/Shazim/releases?q=Kelzik), open it on the phone and allow the installation. A newer version installs over the old one and keeps your data.
+
 ## How to use
 
 1. Play some music: a video, a game, a stream, Spotify.
@@ -78,7 +81,7 @@ If Windows shows "Windows protected your PC", click **More info** then **Run any
 |---|---|
 | `Ctrl+Shift+S` | Identify a song, from anywhere in Windows |
 | `Ctrl+Shift+A` | Turn Auto Shazim on or off, from anywhere in Windows |
-| `Ctrl+1` to `Ctrl+7` | Search, Listen, Library, Playlists, Radio, Statistics, Settings |
+| `Ctrl+1` to `Ctrl+8` | Search, Listen, Library, Playlists, Radio, Podcasts, Statistics, Settings |
 | `Ctrl+B` | Collapse or expand the sidebar |
 | `F11` | Full screen |
 
@@ -90,6 +93,8 @@ If Windows shows "Windows protected your PC", click **More info** then **Run any
 - No account, no ads, no usage statistics, no geolocation.
 - Your data stays on your PC, in `%LOCALAPPDATA%\Shazim`.
 - Lyrics ([LRCLIB](https://lrclib.net)) only receive the artist, title, album and length; video lookup only the artist and title; Search only the words you type. Lyrics and the update check can be turned off in Settings.
+- The radio map comes from [OpenFreeMap](https://openfreemap.org), which sees your IP address and the area you look at.
+- Podcasts: Apple receives the words you search and the country of the charts; each podcast's host sees your IP address, as in any podcast app.
 - yt-dlp is downloaded on first use and can be turned off (Settings, Playback). It is not allowed by YouTube's terms. When on, audio plays inside Shazim and upcoming songs are downloaded ahead into the data folder, with a size limit and a clear button.
 - [Code signing policy](CODE_SIGNING_POLICY.md): who builds and signs Shazim, and every online service it contacts.
 - Details in [SECURITY.md](SECURITY.md).
@@ -157,8 +162,11 @@ Made by **Painfullfeet**, with the help of [Claude](https://claude.ai), Anthropi
 | Icons | [Phosphor Icons](https://phosphoricons.com) | [MIT](assets/licenses/Phosphor-MIT.txt) |
 | Platform logos | [Simple Icons](https://simpleicons.org) | CC0 1.0 |
 | Synced lyrics | [LRCLIB](https://lrclib.net) | |
+| Official videos | [TheAudioDB](https://www.theaudiodb.com) | |
+| Free music (phone) | [Audius](https://audius.co), [Internet Archive](https://archive.org/details/netlabels) | songs under their makers' terms |
+| Podcast search and charts | Apple Podcasts, then each podcast's RSS feed | |
 | Radio stations | [Radio Browser](https://www.radio-browser.info) | |
-| Radio globe map | [Natural Earth](https://www.naturalearthdata.com) via [world-atlas](https://github.com/topojson/world-atlas) | Public domain, [ISC](assets/licenses/world-atlas-ISC.txt) |
+| Radio map | [OpenStreetMap](https://www.openstreetmap.org/copyright) data, tiles by [OpenFreeMap](https://openfreemap.org) / [OpenMapTiles](https://www.openmaptiles.org), drawn by [MapLibre GL JS](https://maplibre.org) | ODbL, [BSD-3](assets/licenses/MapLibre-BSD.txt) |
 | Credits and suggestions | [MusicBrainz](https://musicbrainz.org), [ListenBrainz](https://listenbrainz.org), [Deezer API](https://developers.deezer.com) | |
 | Full songs | [YouTube IFrame Player](https://developers.google.com/youtube/iframe_api_reference) in [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | YouTube Terms of Service |
 | Design inspiration | [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | |

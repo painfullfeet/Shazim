@@ -85,10 +85,16 @@ public static class ThemeService
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
+    /// <summary>Raised at each step of the rainbow (the colours are already changed).</summary>
+    public static event Action? RainbowTicked;
+
     private static void OnRainbowTick(object? sender, EventArgs e)
     {
         RainbowHue = (RainbowHue + 2.4) % 360;
+        // Nobody sees it (tray, minimised): no work.
+        if (!Application.Current.Windows.OfType<Window>().Any(w => w.IsVisible && w.WindowState != WindowState.Minimized)) return;
         ApplyAccentColors(FromColor(FromHsl(RainbowHue, 0.9, 0.6)));
+        RainbowTicked?.Invoke();
     }
 
     /// <summary>Raised after the theme or the accent changed (code-built visuals can refresh).</summary>

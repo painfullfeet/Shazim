@@ -122,6 +122,7 @@ public sealed class YtDlpService
             ZipFile.ExtractToDirectory(zip, fresh);
             if (!File.Exists(Path.Combine(fresh, "yt-dlp.exe"))) throw new InvalidDataException("yt-dlp.exe missing from the archive");
 
+            DropStandby(); // it runs from the folder about to move
             var old = Path.Combine(_root, "app.old");
             if (Directory.Exists(old)) Directory.Delete(old, true);
             if (Directory.Exists(AppDir)) Directory.Move(AppDir, old);
@@ -236,13 +237,60 @@ public sealed class YtDlpService
 
     private async Task<AudioStream?> RunAsync(string target)
     {
-        var (stdout, stderr) = await RunRawAsync(Args(target), TimeSpan.FromSeconds(30), CancellationToken.None).ConfigureAwait(false);
+        // yt-dlp's own start takes half of the wait: a copy already started only has to be told the address.
+        // ponytail: plain ASCII only (a pipe's encoding is Windows' code page); searches with accents start cold.
+        var watch = Stopwatch.StartNew();
+        var ready = target.All(c => c is >= ' ' and <= '~') ? TakeStandby() : null;
+        var (stdout, stderr) = ready != null
+            ? await FinishAsync(ready, target, TimeSpan.FromSeconds(30), CancellationToken.None).ConfigureAwait(false)
+            : await RunRawAsync(Args(target), TimeSpan.FromSeconds(30), CancellationToken.None).ConfigureAwait(false);
+        StandBy();
         var s = Parse(stdout);
+        _logger.LogDebug("yt-dlp answered in {Ms} ms ({Start})", watch.ElapsedMilliseconds, ready != null ? "started ahead" : "cold");
         if (s == null) _logger.LogInformation("yt-dlp {Target}: {Error}", target, Trim(stderr));
         return s;
     }
 
-    private async Task<(string Out, string Err)> RunRawAsync(IEnumerable<string> args, TimeSpan limit, CancellationToken ct)
+    // ===== A copy of yt-dlp started ahead =====
+
+    private static readonly TimeSpan StandbyLife = TimeSpan.FromMinutes(10);
+    private readonly object _standbyLock = new();
+    private Process? _standby;
+    private Timer? _standbyTimer;
+
+    /// <summary>Starts yt-dlp ahead of the next song; it waits for an address, and leaves after ten idle minutes (or with Shazim).</summary>
+    public void StandBy()
+    {
+        lock (_standbyLock)
+        {
+            _standbyTimer ??= new Timer(_ => DropStandby());
+            _standbyTimer.Change(StandbyLife, Timeout.InfiniteTimeSpan);
+            if (_standby is { HasExited: false } || !IsInstalled) return;
+            try { _standby = Start(Args("-").SkipLast(2).Concat(new[] { "-a", "-" }), lowPriority: false, input: true); }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException or IOException) { _standby = null; }
+        }
+    }
+
+    private Process? TakeStandby()
+    {
+        lock (_standbyLock)
+        {
+            var p = _standby;
+            _standby = null;
+            if (p is not { HasExited: true }) return p;
+            p.Dispose();
+            return null;
+        }
+    }
+
+    private void DropStandby()
+    {
+        if (TakeStandby() is not { } p) return;
+        try { p.Kill(entireProcessTree: true); p.WaitForExit(2000); } catch (Exception ex) when (ex is InvalidOperationException or System.ComponentModel.Win32Exception) { }
+        p.Dispose();
+    }
+
+    private Process Start(IEnumerable<string> args, bool lowPriority, bool input)
     {
         var psi = new ProcessStartInfo(Exe)
         {
@@ -250,15 +298,31 @@ public sealed class YtDlpService
             CreateNoWindow = true,
             RedirectStandardOutput = true,
             RedirectStandardError = true,
+            RedirectStandardInput = input,
             WorkingDirectory = AppDir,
         };
         foreach (var a in args) psi.ArgumentList.Add(a);
-        using var p = Process.Start(psi) ?? throw new InvalidOperationException("yt-dlp did not start");
-        try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+        var p = Process.Start(psi) ?? throw new InvalidOperationException("yt-dlp did not start");
+        if (lowPriority) try { p.PriorityClass = ProcessPriorityClass.BelowNormal; } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+        return p;
+    }
+
+    /// <summary>Runs yt-dlp to its end. Downloads are done at low priority; an address someone waits for is not.</summary>
+    private Task<(string Out, string Err)> RunRawAsync(IEnumerable<string> args, TimeSpan limit, CancellationToken ct, bool lowPriority = false) =>
+        FinishAsync(Start(args, lowPriority, input: false), null, limit, ct);
+
+    private static async Task<(string Out, string Err)> FinishAsync(Process p, string? target, TimeSpan limit, CancellationToken ct)
+    {
+        using var _ = p;
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
         timeout.CancelAfter(limit);
         try
         {
+            if (target != null)
+            {
+                await p.StandardInput.WriteLineAsync(target).ConfigureAwait(false);
+                p.StandardInput.Close();
+            }
             var stdout = p.StandardOutput.ReadToEndAsync(timeout.Token);
             var stderr = p.StandardError.ReadToEndAsync(timeout.Token);
             await p.WaitForExitAsync(timeout.Token).ConfigureAwait(false);
@@ -285,7 +349,7 @@ public sealed class YtDlpService
         await _downloadGate.WaitAsync(ct).ConfigureAwait(false);
         try
         {
-            var (stdout, stderr) = await RunRawAsync(DownloadArgs(target, folder, soundCloud), TimeSpan.FromMinutes(3), ct).ConfigureAwait(false);
+            var (stdout, stderr) = await RunRawAsync(DownloadArgs(target, folder, soundCloud), TimeSpan.FromMinutes(3), ct, lowPriority: true).ConfigureAwait(false);
             var d = ParseDownload(stdout);
             if (d == null) _logger.LogInformation("yt-dlp download {Target}: {Error}", target, Trim(stderr));
             return d;

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:padding="10dp" android:background="@drawable/widget_back">
+  <ImageView android:id="@+id/art" android:layout_width="56dp" android:layout_height="56dp" android:background="@drawable/widget_art" android:clipToOutline="true" android:scaleType="centerCrop" android:contentDescription="@null" />
+  <LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:layout_marginStart="12dp" android:layout_marginEnd="4dp" android:orientation="vertical">
+    <TextView android:id="@+id/title" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#f4f0ff" android:textSize="15sp" android:textStyle="bold" />
+    <TextView android:id="@+id/line" android:layout_width="match_parent" android:layout_height="wrap_content" android:maxLines="1" android:ellipsize="end" android:textColor="#aaa3cf" android:textSize="13sp" />
+    <ProgressBar android:id="@+id/bar" style="@android:style/Widget.Material.ProgressBar.Horizontal" android:layout_width="match_parent" android:layout_height="6dp" android:layout_marginTop="4dp" android:progressTint="#ff4f7e" />
+  </LinearLayout>
+  <ImageButton android:id="@+id/play" android:layout_width="48dp" android:layout_height="48dp" android:background="@drawable/widget_round" android:src="@android:drawable/ic_media_play" android:contentDescription="@string/play" />
+</LinearLayout>

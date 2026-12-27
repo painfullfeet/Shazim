@@ -18,7 +18,7 @@ public partial class PlayerBar : UserControl
     private readonly PlayerService _player;
     private readonly SleepTimerService _sleep;
     private bool _dragging;
-    private Storyboard? _loadingPulse;
+    private bool _pulsing;
 
     public PlayerBar()
     {
@@ -77,6 +77,17 @@ public partial class PlayerBar : UserControl
         };
         ShuffleButton.IsChecked = _player.Shuffle;
         TimelineRow.Visibility = _player.IsRadio ? Visibility.Collapsed : Visibility.Visible;
+        bool podcast = _player.IsPodcast;
+        foreach (var b in new UIElement[] { ShuffleButton, PrevButton, NextButton, RepeatButton, AutoplayButton, PlaylistButton, QueueButton })
+            b.Visibility = podcast ? Visibility.Collapsed : Visibility.Visible;
+        BackButton.Visibility = ForwardButton.Visibility = podcast ? Visibility.Visible : Visibility.Collapsed;
+        if (podcast)
+        {
+            Name(BackButton, Loc.F("podcast.back", PlayerService.PodcastBack));
+            Name(ForwardButton, Loc.F("podcast.forward", PlayerService.PodcastForward));
+        }
+        Name(LikeButton, Loc.T(!podcast ? "player.like" : _player.IsFavorite ? "podcast.unfollow" : "podcast.follow"));
+        static void Name(Control c, string text) { c.ToolTip = text; System.Windows.Automation.AutomationProperties.SetName(c, text); }
         UpdateModes();
         ExpandButton.Tag = IconView.Get(_player.IsExpanded ? "IconCornersIn" : "IconCornersOut");
         ExpandButton.ToolTip = Loc.T(_player.IsExpanded ? "player.collapse" : "player.expand");
@@ -103,10 +114,10 @@ public partial class PlayerBar : UserControl
         RepeatButton.Tag = QRepeat.Tag = repeatIcon;
 
         var p = App.Current.Services.GetRequiredService<SettingsService>().GetSettings().Player;
-        SpeedButton.Visibility = p.SpeedControl ? Visibility.Visible : Visibility.Collapsed;
+        SpeedButton.Visibility = p.SpeedControl || _player.IsPodcast ? Visibility.Visible : Visibility.Collapsed;
         SpeedButton.Content = _player.Speed.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) + "×";
-        SpeedButton.ToolTip = Loc.T(_player.IsVideo ? "player.speed_tip" : "player.speed_video_only");
-        SpeedButton.IsEnabled = _player.IsVideo;
+        SpeedButton.ToolTip = Loc.T(_player.IsPodcast ? "podcast.speed" : _player.IsVideo ? "player.speed_tip" : "player.speed_video_only");
+        SpeedButton.IsEnabled = _player.IsVideo || _player.IsPodcast;
     }
 
     private void UpdateButtons()
@@ -119,27 +130,17 @@ public partial class PlayerBar : UserControl
     {
         PlayGlyph.Data = IconView.Get(_player.IsPlaying ? "IconPauseFill" : "IconPlayFill");
         bool pulse = _player.IsLoading && !Shell.ReduceMotion;
-        if (pulse && _loadingPulse == null)
-        {
-            _loadingPulse = new Storyboard { RepeatBehavior = RepeatBehavior.Forever, AutoReverse = true };
-            var a = new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(600));
-            Storyboard.SetTarget(a, PlayGlyph);
-            Storyboard.SetTargetProperty(a, new PropertyPath(OpacityProperty));
-            _loadingPulse.Children.Add(a);
-            _loadingPulse.Begin(this, true);
-        }
-        else if (!pulse && _loadingPulse != null)
-        {
-            _loadingPulse.Stop(this);
-            _loadingPulse = null;
-            PlayGlyph.Opacity = 1;
-        }
+        if (pulse == _pulsing) return;
+        _pulsing = pulse;
+        var a = new DoubleAnimation(1, 0.35, TimeSpan.FromMilliseconds(600)) { RepeatBehavior = RepeatBehavior.Forever, AutoReverse = true };
+        System.Windows.Media.Animation.Timeline.SetDesiredFrameRate(a, 30);
+        PlayGlyph.BeginAnimation(OpacityProperty, pulse ? a : null); // null: back to full opacity, at once
     }
 
     private void UpdateTime()
     {
         double d = _player.Duration, p = Math.Min(_player.Position, d > 0 ? d : _player.Position);
-        PosText.Text = Clock(p);
+        if (!_dragging) PosText.Text = Clock(p);
         DurText.Text = Clock(d);
         double f = d > 0 ? Math.Clamp(p / d, 0, 1) : 0;
         if (!_dragging) Timeline.Value = f;
@@ -199,12 +200,25 @@ public partial class PlayerBar : UserControl
     }
 
     /// <summary>Click: back to normal speed (or to 1.25× from normal). Wheel: step by step.</summary>
-    private void Speed_Click(object sender, RoutedEventArgs e) { _player.SetSpeed(Math.Abs(_player.Speed - 1) < 0.01 ? 1.25 : 1); UpdateModes(); }
+    private void Speed_Click(object sender, RoutedEventArgs e)
+    {
+        if (!_player.IsPodcast) { ToggleSpeed(); return; }
+        var menu = new ContextMenu { PlacementTarget = SpeedButton, Placement = System.Windows.Controls.Primitives.PlacementMode.Top };
+        foreach (var s in Core.Podcasts.PodcastService.Speeds)
+        {
+            var item = new MenuItem { Header = s.ToString("0.##", System.Globalization.CultureInfo.CurrentCulture) + "×", IsChecked = Math.Abs(s - _player.Speed) < 0.01 };
+            item.Click += (_, _) => { _player.SetSpeed(s); UpdateModes(); };
+            menu.Items.Add(item);
+        }
+        menu.IsOpen = true;
+    }
+
+    private void ToggleSpeed() { _player.SetSpeed(Math.Abs(_player.Speed - 1) < 0.01 ? 1.25 : 1); UpdateModes(); }
 
     private void Speed_Wheel(object sender, MouseWheelEventArgs e)
     {
         e.Handled = true;
-        if (_player.IsVideo) StepSpeed(Math.Sign(e.Delta));
+        if (_player.IsVideo || _player.IsPodcast) StepSpeed(Math.Sign(e.Delta));
     }
 
     /// <summary>Wheel over the timeline: 5 seconds forward or back.</summary>
@@ -220,7 +234,12 @@ public partial class PlayerBar : UserControl
     /// <summary>The artist's page (not for a radio station, whose "artist" is its country or style).</summary>
     private void Artist_Click(object sender, MouseButtonEventArgs e)
     {
-        if (_player.Current is { Artist.Length: > 0 } t && !_player.IsRadio) App.Current.ShowArtist(t.Artist);
+        if (_player.IsPodcast)
+        {
+            if (App.Current.Services.GetRequiredService<Core.Podcasts.PodcastService>().Find(_player.Current!.Id) is { } episode)
+                (Window.GetWindow(this) as MainWindow)?.ShowPodcast(episode.Show);
+        }
+        else if (_player.Current is { Artist.Length: > 0 } t && !_player.IsRadio) App.Current.ShowArtist(t.Artist);
     }
     private void Close_Click(object sender, RoutedEventArgs e) => _player.Stop();
 
@@ -253,13 +272,46 @@ public partial class PlayerBar : UserControl
         if (TopLine.ActualWidth > 0) _player.Seek(e.GetPosition(TopLine).X / TopLine.ActualWidth);
     }
 
-    private void Timeline_Down(object sender, MouseButtonEventArgs e) => _dragging = true;
+    // The whole press is followed here, from anywhere on the line: the slider alone loses the mouse when it is
+    // released outside, and the line then stayed frozen.
+    private void Timeline_Down(object sender, MouseButtonEventArgs e)
+    {
+        if (_player.Duration <= 0) return;
+        Timeline.Focus();
+        _dragging = Timeline.CaptureMouse();
+        MoveTimeline(e);
+        e.Handled = true;
+    }
+
+    private void Timeline_Move(object sender, MouseEventArgs e) { if (_dragging) MoveTimeline(e); }
+
+    private void MoveTimeline(MouseEventArgs e)
+    {
+        if (Timeline.Template.FindName("PART_Track", Timeline) is not System.Windows.Controls.Primitives.Track track) return;
+        double at = track.ValueFromPoint(e.GetPosition(track));
+        if (!double.IsFinite(at)) return;
+        Timeline.Value = Math.Clamp(at, 0, 1);
+        PosText.Text = Clock(Timeline.Value * _player.Duration);
+    }
+
+    private void Timeline_Lost(object sender, MouseEventArgs e) => _dragging = false;
+
+    /// <summary>Left and right arrows: 5 seconds back or forward.</summary>
+    private void Timeline_Key(object sender, KeyEventArgs e)
+    {
+        int step = e.Key switch { Key.Left or Key.Down => -5, Key.Right or Key.Up => 5, _ => 0 };
+        if (step == 0) return;
+        e.Handled = true;
+        if (_player.Duration > 0) _player.Seek((_player.Position + step) / _player.Duration);
+    }
 
     private void Timeline_Up(object sender, MouseButtonEventArgs e)
     {
-        _dragging = false;
-        // Let the slider move to the click point first.
-        Dispatcher.BeginInvoke(() => _player.Seek(Timeline.Value), System.Windows.Threading.DispatcherPriority.Input);
+        if (!_dragging) return;
+        double at = Timeline.Value;
+        Timeline.ReleaseMouseCapture();
+        _player.Seek(at);
+        e.Handled = true;
     }
 
     private void QueueList_Click(object sender, MouseButtonEventArgs e)

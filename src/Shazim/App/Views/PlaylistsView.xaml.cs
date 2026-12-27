@@ -27,7 +27,7 @@ public partial class PlaylistsView : UserControl, IRefreshable
     private sealed record Entry(string Id, string Name, string CountText, string ArtUrl, bool Pinned);
 
     /// <summary>A track row: its place in the playlist and the shared row model.</summary>
-    private sealed record Row(int Index, TrackItem Item) { public string Number => (Index + 1).ToString(); }
+    internal sealed record Row(int Index, TrackItem Item) { public string Number => (Index + 1).ToString(); }
 
     public PlaylistsView(IServiceProvider services)
     {

@@ -198,6 +198,15 @@ public class YouTubeVideoTests
         """;
 
     [Fact]
+    public void ParseAudioDb_TakesOnlyARealYouTubeVideo()
+    {
+        var v = YouTubeVideoService.ParseAudioDb("""{"track":[{"strTrack":"A","strArtist":"B","strMusicVid":""},{"strTrack":"A","strArtist":"B","strMusicVid":"http://www.youtube.com/watch?v=FGBhQbmPwH8"}]}""");
+        Assert.Equal(("FGBhQbmPwH8", "B - A"), (v!.Id, v.Title));
+        Assert.Null(YouTubeVideoService.ParseAudioDb("""{"track":null}"""));
+        Assert.Null(YouTubeVideoService.ParseAudioDb("""{"track":[{"strMusicVid":"http://evil.com/watch?v=FGBhQbmPwH8"}]}"""));
+    }
+
+    [Fact]
     public void ParseShazam_ReadsTheVideoId_AndRejectsOtherLinks()
     {
         var v = YouTubeVideoService.ParseShazam(ShazamAnswer)!;
@@ -217,7 +226,7 @@ public class YouTubeVideoTests
             var service = new YouTubeVideoService(new FakeHttpFactory(handler), new NullLogger<YouTubeVideoService>(), () => "", dir);
             var lookup = await service.FindAsync(TestDb.Track("x:1", "Alors on danse", "Stromae"));
             Assert.Equal("VHoT4N43jK8", Assert.Single(lookup.Candidates).Id);
-            Assert.All(handler.Requests, r => Assert.Equal("cdn.shazam.com", r.RequestUri!.Host)); // no key: Google is never called
+            Assert.DoesNotContain(handler.Requests, r => r.RequestUri!.Host.EndsWith("googleapis.com")); // no key: Google's API is never called
         }
         finally { try { Directory.Delete(dir, true); } catch { } }
     }

@@ -169,10 +169,16 @@ public static class DevSnapshot
                 {
                     case "expand": player.IsExpanded = true; break;
                     case "collapse": player.IsExpanded = false; break;
+                    case "about": main?.Expanded.ToggleAbout(); break;
                     case "next": player.Next(); break;
+                    case "clip": player.ShowClip(true); break;
+                    case "audio": player.ShowClip(false); break;
+                    case "full": main?.SetFullScreen(!main.Expanded.FullScreen); break;
                     case "pause": player.Pause(); break;
                     case "resume": player.Resume(); break;
                     case "stop": player.Stop(); break;
+                    case var s when s.StartsWith("speed:"): player.SetSpeed(double.Parse(s[6..], System.Globalization.CultureInfo.InvariantCulture)); break;
+                    case var s when s.StartsWith("skip:"): player.Skip(double.Parse(s[5..], System.Globalization.CultureInfo.InvariantCulture)); break;
                     case var s when s.StartsWith("seek:"): player.Seek(double.Parse(s[5..], System.Globalization.CultureInfo.InvariantCulture)); break;
                 }
                 break;
@@ -183,7 +189,7 @@ public static class DevSnapshot
                 var dir = Environment.GetEnvironmentVariable("SHAZIM_SNAPSHOT_DIR")!;
                 File.WriteAllText(Path.Combine(dir, "playerstate.txt"),
                     $"track={player.Current?.Artist} - {player.Current?.Title}\nmode={player.Mode}\nplaying={player.IsPlaying}\nloading={player.IsLoading}\n" +
-                    $"pos={player.Position:0.0}/{player.Duration:0.0}\nvideo={player.CurrentVideoId}\nnotice={player.Notice}\nupcoming={player.Upcoming.Count}\nexpanded={player.IsExpanded}");
+                    $"pos={player.Position:0.0}/{player.Duration:0.0}\nvideo={player.CurrentVideoId}\nnotice={player.Notice}\nupcoming={player.Upcoming.Count}\nclip={player.IsClip}\nexpanded={player.IsExpanded}");
                 if (main != null && FindChild<Views.YouTubeHost>(main) is { } host)
                 {
                     try
@@ -195,6 +201,51 @@ public static class DevSnapshot
                 }
                 break;
             }
+            case "trace":
+            {
+                // "trace <seconds>": what the player shows, every 50 ms (to measure how long a click takes to be heard).
+                var player = (Services.PlayerService)App.Current.Services.GetService(typeof(Services.PlayerService))!;
+                var lines = new List<string>();
+                var watch = System.Diagnostics.Stopwatch.StartNew();
+                string last = "";
+                while (watch.Elapsed.TotalSeconds < (int.TryParse(arg, out int secs) ? secs : 10))
+                {
+                    var state = $"{player.Mode} playing={player.IsPlaying} loading={player.IsLoading} pos={player.Position:0.0}/{player.Duration:0.0} {player.Current?.Title} {player.Notice}";
+                    if (state != last) lines.Add($"{watch.ElapsedMilliseconds,6} {last = state}");
+                    await Task.Delay(50);
+                }
+                File.WriteAllLines(Path.Combine(Environment.GetEnvironmentVariable("SHAZIM_SNAPSHOT_DIR")!, "trace.txt"), lines);
+                break;
+            }
+            case "warm":
+            {
+                var lib = (Core.Services.LibraryService)App.Current.Services.GetService(typeof(Core.Services.LibraryService))!;
+                var player = (Services.PlayerService)App.Current.Services.GetService(typeof(Services.PlayerService))!;
+                var all = await lib.SearchAsync(null);
+                if (int.TryParse(arg, out int w) && w < all.Count) player.Warm(all[w]);
+                break;
+            }
+            case "map":
+            {
+                // "map <name> [script]": the picture of the radio map in <name>.png, after running a script in its page.
+                var a = arg.Split(' ', 2);
+                if (main == null || FindChild<Views.MapView>(main) is not { } map) break;
+                var dir = Environment.GetEnvironmentVariable("SHAZIM_SNAPSHOT_DIR")!;
+                using var ms = new MemoryStream();
+                var result = await map.DevAsync(a.Length > 1 ? a[1] : "", ms);
+                File.WriteAllText(Path.Combine(dir, a[0] + ".txt"), result);
+                File.WriteAllBytes(Path.Combine(dir, a[0] + ".png"), ms.ToArray());
+                break;
+            }
+            case "mapsearch":
+                if (main != null && FindChild<Views.RadioView>(main) is { } found)
+                    File.WriteAllText(Path.Combine(Environment.GetEnvironmentVariable("SHAZIM_SNAPSHOT_DIR")!, "mapsearch.txt"), await found.DevSearch(arg));
+                break;
+            case "podcast":
+                main?.Navigate("podcasts");
+                main?.UpdateLayout();
+                if (main != null && FindChild<Views.PodcastsView>(main) is { } pv) await pv.DevAsync(arg);
+                break;
             case "playsettings": main?.ShowPlaybackSettings(); break;
             case "radioplay":
                 main?.Navigate("radio");

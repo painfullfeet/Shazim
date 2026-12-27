@@ -95,6 +95,32 @@
             </StackPanel>
         </StackPanel>
 
+        <!-- Artists found: a click opens their page, with all their albums -->
+        <StackPanel x:Name="ArtistsPanel" Grid.Row="3" Margin="0,0,0,10" Visibility="Collapsed">
+            <TextBlock Text="{infra:T search.artists}" Style="{StaticResource SectionTitle}" Margin="0,0,0,6"/>
+            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False" Margin="-8,0,0,0">
+                <ItemsControl x:Name="ArtistsList" AutomationProperties.Name="{infra:T search.artists}">
+                    <ItemsControl.ItemsPanel><ItemsPanelTemplate><StackPanel Orientation="Horizontal"/></ItemsPanelTemplate></ItemsControl.ItemsPanel>
+                    <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                            <Button Style="{StaticResource ClickCard}" Width="116" Click="FoundArtist_Click" AutomationProperties.Name="{Binding Name}" ToolTip="{Binding Name}">
+                                <StackPanel>
+                                    <Grid Width="84" Height="84">
+                                        <Ellipse Fill="{DynamicResource ArtPlaceholderBrush}"/>
+                                        <infra:IconView Data="{StaticResource IconMusicNotes}" Width="30" Height="30" Foreground="{DynamicResource MistBrush}"/>
+                                        <Ellipse><Ellipse.Fill><ImageBrush ImageSource="{Binding PictureUrl, Converter={StaticResource Artwork}, ConverterParameter=84}" Stretch="UniformToFill"/></Ellipse.Fill></Ellipse>
+                                    </Grid>
+                                    <TextBlock Text="{Binding Name}" Style="{StaticResource BodyText}" FontWeight="SemiBold" FontSize="13" Margin="0,6,0,0"
+                                               HorizontalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+                                </StackPanel>
+                            </Button>
+                        </DataTemplate>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
+            </ScrollViewer>
+            <TextBlock Text="{infra:T search.songs}" Style="{StaticResource SectionTitle}" Margin="0,8,0,0"/>
+        </StackPanel>
+
         <!-- Results -->
         <ListBox x:Name="ResultList" Grid.Row="4" Style="{StaticResource RowList}" AutomationProperties.Name="{infra:T search.results}"
                  PreviewMouseLeftButtonUp="ResultList_Click" KeyDown="ResultList_KeyDown" ContextMenuOpening="ResultList_ContextMenuOpening">

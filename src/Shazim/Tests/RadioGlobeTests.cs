@@ -154,102 +154,6 @@ public class RadioGlobeTests : IDisposable
     // ===== Projection =====
 
     [Fact]
-    public void Project_CenterIsMiddleAndFarSideIsHidden()
-    {
-        var view = new GlobeView(46, 2);
-        Assert.True(view.Project(46, 2, out var x, out var y));
-        Assert.Equal(0, x, 9);
-        Assert.Equal(0, y, 9);
-        Assert.False(view.Project(-46, -178, out _, out _)); // the antipode
-    }
-
-    [Fact]
-    public void Project_EastIsRightNorthIsUp()
-    {
-        var view = new GlobeView(0, 0);
-        Assert.True(view.Project(0, 90, out var x, out var y));
-        Assert.Equal(1, x, 9);
-        Assert.Equal(0, y, 9);
-        Assert.True(view.Project(60, 0, out x, out y));
-        Assert.Equal(0, x, 9);
-        Assert.Equal(Math.Sin(Math.PI / 3), y, 9);
-    }
-
-    [Theory]
-    [InlineData(46, 2, 48.85, 2.35)]
-    [InlineData(-30, 150, -33.87, 151.21)]
-    [InlineData(10, 179, 12, -178)]      // across the date line
-    [InlineData(80, 0, 85, 120)]
-    public void Unproject_IsTheInverseOfProject(double viewLat, double viewLon, double lat, double lon)
-    {
-        var view = new GlobeView(viewLat, viewLon);
-        Assert.True(view.Project(lat, lon, out var x, out var y));
-        var back = view.Unproject(x, y)!.Value;
-        Assert.Equal(lat, back.Lat, 6);
-        Assert.Equal(lon, back.Lon, 6);
-    }
-
-    [Fact]
-    public void Unproject_OutsideTheDiscIsNull() => Assert.Null(new GlobeView(0, 0).Unproject(0.8, 0.8));
-
-    [Theory]
-    [InlineData(190, -170)]
-    [InlineData(-190, 170)]
-    [InlineData(540, 180)]
-    [InlineData(-180, 180)]
-    [InlineData(45, 45)]
-    public void NormalizeLon_StaysWithinPlusMinus180(double lon, double expected) =>
-        Assert.Equal(expected, GlobeView.NormalizeLon(lon), 9);
-
-    [Fact]
-    public void View_LatitudeIsClampedSoThePolesNeverFlip()
-    {
-        Assert.Equal(GlobeView.MaxLat, new GlobeView(120, 0).Lat);
-        Assert.Equal(-GlobeView.MaxLat, new GlobeView(-95, 0).Lat);
-    }
-
-    // ===== Map =====
-
-    [Fact]
-    public void WorldMap_IsEmbeddedAndOnTheUnitSphere()
-    {
-        var map = GlobeMap.World;
-        Assert.InRange(map.Rings.Count, 300, 5000);
-        Assert.InRange(map.PointCount, 10_000, 80_000);
-        foreach (var ring in map.Rings.Take(50))
-            for (int k = 0; k < ring.Length; k += 3)
-                Assert.Equal(1, Math.Sqrt(ring[k] * ring[k] + ring[k + 1] * ring[k + 1] + ring[k + 2] * ring[k + 2]), 6);
-    }
-
-    [Fact]
-    public void WorldMap_HasLandNearParisAndNotInTheMiddleOfThePacific()
-    {
-        // Points of the outlines within 300 km.
-        static int Near(double lat, double lon) => GlobeMap.World.Rings.Sum(r =>
-        {
-            int n = 0;
-            var (a, b, z) = GlobeView.Vector(lat, lon);
-            for (int k = 0; k < r.Length; k += 3)
-                if (r[k] * a + r[k + 1] * b + r[k + 2] * z > Math.Cos(300 / 6371.0)) n++;
-            return n;
-        });
-        Assert.True(Near(48.85, 2.35) > 0);
-        Assert.Equal(0, Near(-30, -140));
-    }
-
-    [Fact]
-    public void Read_RejectsSomethingElse()
-    {
-        using var ms = new MemoryStream();
-        using (var gz = new System.IO.Compression.GZipStream(ms, System.IO.Compression.CompressionLevel.Fastest, leaveOpen: true))
-            gz.Write("NOPE\u0001\0\0\0"u8);
-        ms.Position = 0;
-        Assert.Throws<InvalidDataException>(() => GlobeMap.Read(ms));
-    }
-
-    // ===== Countries =====
-
-    [Fact]
     public void Countries_MergedByCodeMostStationsFirst()
     {
         var merged = RadioCountry.Merge(new[]
@@ -425,17 +329,18 @@ public class RadioGlobeTests : IDisposable
         Assert.Equal(expected, new RadioStation { Tags = tags }.HasStyle(style));
 
     [Fact]
-    public void Framing_a_country_goes_closer_for_a_small_one()
+    public void Bounds_of_a_country_hold_its_places_even_across_the_date_line()
     {
         var places = RadioPlace.Group(new[]
         {
             At("a", "", "US", 40, -74), At("b", "", "US", 34, -118), At("c", "", "US", 39, -95),
-            At("d", "", "BE", 50.8, 4.3), At("e", "", "BE", 51.2, 3.2), At("f", "", "BE", 50.4, 5.6),
+            At("d", "", "FJ", -17, 179), At("e", "", "FJ", -16, -179), At("f", "", "FJ", -18, 178),
         });
-        var us = RadioPlace.FrameOf(places, "US")!.Value;
-        var be = RadioPlace.FrameOf(places, "BE")!.Value;
-        Assert.InRange(us.Zoom, 1, 4);
-        Assert.True(be.Zoom > us.Zoom);
-        Assert.Null(RadioPlace.FrameOf(places, "FR"));
+        var us = RadioPlace.BoundsOf(places, "US")!.Value;
+        Assert.InRange(us.South, 33, 39);
+        Assert.InRange(us.East - us.West, 20, 45);
+        var fiji = RadioPlace.BoundsOf(places, "fj")!.Value;
+        Assert.InRange(fiji.East - fiji.West, 1, 5);
+        Assert.Null(RadioPlace.BoundsOf(places, "FR"));
     }
 }

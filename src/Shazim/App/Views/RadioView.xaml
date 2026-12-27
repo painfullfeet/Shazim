@@ -1,9 +1,10 @@
 <UserControl x:Class="Shazim.App.Views.RadioView"
              xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-             xmlns:infra="clr-namespace:Shazim.App.Infrastructure">
+             xmlns:infra="clr-namespace:Shazim.App.Infrastructure"
+             xmlns:views="clr-namespace:Shazim.App.Views">
     <UserControl.Resources>
-        <!-- A station row, shared by the list and the globe's side panel -->
+        <!-- A station row, shared by the list and the map's side panel -->
         <DataTemplate x:Key="StationRow">
             <Grid Height="60" Background="Transparent" Cursor="Hand" ToolTip="{infra:T radio.play}">
                 <Grid.ColumnDefinitions>
@@ -40,14 +41,14 @@
         </DataTemplate>
     </UserControl.Resources>
 
-    <!-- The header stands on the window's caption line, so the globe gets all the rest of the page. -->
+    <!-- The header stands on the window's caption line, so the map gets all the rest of the page. -->
     <Grid Margin="0,-38,0,0">
         <Grid.RowDefinitions>
             <RowDefinition Height="38"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <!-- Title, list/globe switch, Auto Shazim tip. On the right: room for the window's buttons. -->
+        <!-- Title, list/map switch, Auto Shazim tip. On the right: room for the window's buttons. -->
         <DockPanel x:Name="Header" Margin="24,0,240,0" LastChildFill="True" SizeChanged="Header_SizeChanged">
             <TextBlock Text="{infra:T mainwin.radio}" Style="{StaticResource PageTitle}" FontSize="22" VerticalAlignment="Center" Margin="0,0,16,0"/>
             <Border Background="{DynamicResource NightBrush}" CornerRadius="8" Padding="2" Height="34" VerticalAlignment="Center" WindowChrome.IsHitTestVisibleInChrome="True">
@@ -111,85 +112,75 @@
             </StackPanel>
         </Grid>
 
-        <!-- ===== Globe: the world's radios, a dot per place ===== -->
-        <Grid x:Name="GlobePanel" Grid.Row="1" Margin="0,6,0,0" Background="{DynamicResource InkBrush}" ClipToBounds="True" Visibility="Collapsed">
-            <infra:GlobeCanvas x:Name="Globe" PlaceClicked="Globe_PlaceClicked" AutomationProperties.Name="{infra:T radio.globe_name}"
-                               ToolTip="{infra:T radio.globe_hint}" ToolTipService.InitialShowDelay="1500"/>
+        <!-- ===== Map: the world's radios, a dot per place. The map is a native window: nothing of WPF can stand on it. ===== -->
+        <Grid x:Name="GlobePanel" Grid.Row="1" Margin="0,8,0,0" Visibility="Collapsed">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
 
-            <!-- Search on the globe, and the style shown -->
-            <StackPanel Width="260" Margin="16,14" HorizontalAlignment="Left" VerticalAlignment="Top">
-                <Grid>
-                    <TextBox x:Name="GlobeSearch" Height="40" Padding="17,0,5,0" TextChanged="GlobeSearch_TextChanged" PreviewKeyDown="GlobeSearch_KeyDown"
+            <!-- Search on the map, the style shown, how many radios -->
+            <DockPanel Grid.ColumnSpan="2" Margin="24,0,24,10">
+                <Grid Width="280">
+                    <TextBox x:Name="GlobeSearch" Height="38" Padding="17,0,5,0" TextChanged="GlobeSearch_TextChanged" PreviewKeyDown="GlobeSearch_KeyDown"
+                             GotKeyboardFocus="GlobeSearch_GotFocus" LostKeyboardFocus="GlobeSearch_LostFocus"
                              AutomationProperties.Name="{infra:T radio.globe_search}"/>
                     <infra:IconView Data="{StaticResource IconMagnifyingGlass}" Width="16" Height="16" Foreground="{DynamicResource MistBrush}" VerticalAlignment="Center"
                                     HorizontalAlignment="Left" Margin="13,0,0,0" IsHitTestVisible="False"/>
                     <TextBlock Text="{infra:T radio.globe_search}" Style="{StaticResource MutedText}" Margin="38,0,8,0" VerticalAlignment="Center" IsHitTestVisible="False"
                                Visibility="{Binding Text, ElementName=GlobeSearch, Converter={StaticResource VisibleWhen}, ConverterParameter=invert}"/>
+                    <Popup x:Name="GlobeHits" PlacementTarget="{Binding ElementName=GlobeSearch}" Placement="Bottom" VerticalOffset="6" AllowsTransparency="True">
+                        <!-- Closed by hand (GlobeSearch_LostFocus): a click on the map, another native window, would not close it -->
+                        <Border Width="320" Background="{DynamicResource NightBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="12" Padding="4">
+                            <StackPanel>
+                                <TextBlock x:Name="GlobeNoHit" Text="{infra:T radio.globe_search_none}" Style="{StaticResource MutedText}" Margin="10,8"/>
+                                <ItemsControl x:Name="GlobeHitList" Focusable="False">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Button Style="{StaticResource GhostButton}" Click="GlobeHit_Click" Padding="10,6" HorizontalContentAlignment="Left"
+                                                    HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
+                                                <StackPanel Width="282">
+                                                    <TextBlock Text="{Binding Title}" Style="{StaticResource BodyText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" FontSize="12"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
+                        </Border>
+                    </Popup>
                 </Grid>
-                <Border x:Name="GlobeHits" Background="{DynamicResource NightBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" CornerRadius="12"
-                        Padding="4" Margin="0,6,0,0" Visibility="Collapsed">
-                    <StackPanel>
-                        <TextBlock x:Name="GlobeNoHit" Text="{infra:T radio.globe_search_none}" Style="{StaticResource MutedText}" Margin="10,8"/>
-                        <ItemsControl x:Name="GlobeHitList" Focusable="False">
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Button Style="{StaticResource GhostButton}" Click="GlobeHit_Click" Padding="10,6" HorizontalContentAlignment="Left"
-                                            HorizontalAlignment="Stretch" AutomationProperties.Name="{Binding Title}">
-                                        <StackPanel Width="218">
-                                            <TextBlock Text="{Binding Title}" Style="{StaticResource BodyText}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"/>
-                                            <TextBlock Text="{Binding Detail}" Style="{StaticResource MutedText}" FontSize="12"/>
-                                        </StackPanel>
-                                    </Button>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </StackPanel>
-                </Border>
-                <ComboBox x:Name="StyleBox" Height="36" Margin="0,6,0,0" DisplayMemberPath="Label" SelectionChanged="Style_Changed"
+                <ComboBox x:Name="StyleBox" Width="170" Height="38" Margin="10,0,0,0" DisplayMemberPath="Label" SelectionChanged="Style_Changed"
                           AutomationProperties.Name="{infra:T radio.globe_all_styles}"/>
-                <TextBlock x:Name="GlobeCount" Style="{StaticResource MutedText}" FontSize="12" Margin="4,8,0,0" IsHitTestVisible="False"/>
-            </StackPanel>
+                <TextBlock x:Name="GlobeCount" Style="{StaticResource MutedText}" FontSize="12" Margin="16,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+            </DockPanel>
 
-            <StackPanel Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Bottom" Margin="16">
-                <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconPlus}" FontSize="16" Click="ZoomIn_Click"
-                        Background="{DynamicResource NightBrush}" Margin="0,0,6,0"
-                        ToolTip="{infra:T radio.zoom_in}" AutomationProperties.Name="{infra:T radio.zoom_in}"/>
-                <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconMinus}" FontSize="16" Click="ZoomOut_Click"
-                        Background="{DynamicResource NightBrush}" Margin="0,0,6,0"
-                        ToolTip="{infra:T radio.zoom_out}" AutomationProperties.Name="{infra:T radio.zoom_out}"/>
-                <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconHouse}" FontSize="16" Click="Recenter_Click"
-                        Background="{DynamicResource NightBrush}" Margin="0,0,6,0"
-                        ToolTip="{infra:T radio.recenter}" AutomationProperties.Name="{infra:T radio.recenter}"/>
-                <Button Style="{StaticResource IconButton}" Tag="{StaticResource IconShuffle}" FontSize="16" Click="Random_Click"
-                        Background="{DynamicResource NightBrush}"
-                        ToolTip="{infra:T radio.random}" AutomationProperties.Name="{infra:T radio.random}"/>
-            </StackPanel>
+            <views:MapView x:Name="Globe" Grid.Row="1" AutomationProperties.Name="{infra:T radio.globe_name}"/>
 
-            <TextBlock Text="{infra:T radio.credit}" Style="{StaticResource MutedText}" FontSize="11" Opacity="0.8" IsHitTestVisible="False"
-                       HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,8"/>
-
-            <StackPanel x:Name="GlobeStatus" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420" Visibility="Collapsed" IsHitTestVisible="False">
+            <StackPanel x:Name="GlobeStatus" Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" MaxWidth="420" Visibility="Collapsed">
                 <infra:IconView Data="{StaticResource IconGlobe}" Width="44" Height="44" Foreground="{DynamicResource LineBrush}"/>
-                <TextBlock x:Name="GlobeStatusTitle" Style="{StaticResource SectionTitle}" FontSize="19" HorizontalAlignment="Center" Margin="0,14,0,6" TextAlignment="Center"/>
-                <TextBlock x:Name="GlobeStatusText" Style="{StaticResource MutedText}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None"/>
+                <TextBlock Text="{infra:T radio.map_failed_title}" Style="{StaticResource SectionTitle}" FontSize="19" HorizontalAlignment="Center" Margin="0,14,0,6" TextAlignment="Center"/>
+                <TextBlock Text="{infra:T radio.map_failed_text}" Style="{StaticResource MutedText}" TextAlignment="Center" TextWrapping="Wrap" TextTrimming="None"/>
             </StackPanel>
 
-            <!-- The stations of the place chosen: a card over the globe, only when there is one -->
-            <Border x:Name="PlaceCard" Width="300" HorizontalAlignment="Right" Margin="0,14,14,30" Padding="6,12,4,6" CornerRadius="16"
-                    Background="{DynamicResource NightBrush}" BorderBrush="{DynamicResource LineBrush}" BorderThickness="1" Visibility="Collapsed">
-                <DockPanel>
-                    <DockPanel DockPanel.Dock="Top" Margin="10,0,4,8">
-                        <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="{StaticResource IconX}" FontSize="14" VerticalAlignment="Top"
-                                Click="ClosePlace_Click" ToolTip="{infra:T radio.close_place}" AutomationProperties.Name="{infra:T radio.close_place}"/>
-                        <StackPanel>
-                            <TextBlock x:Name="PlaceTitle" Style="{StaticResource SectionTitle}" FontSize="19" TextTrimming="CharacterEllipsis"/>
-                            <TextBlock x:Name="PlaceText" Style="{StaticResource MutedText}" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None"/>
-                        </StackPanel>
-                    </DockPanel>
-                    <ListBox x:Name="PlaceList" Style="{StaticResource RowList}" ItemTemplate="{StaticResource StationRow}"
-                             PreviewMouseLeftButtonUp="StationList_Click" KeyDown="StationList_KeyDown" AutomationProperties.Name="{infra:T radio.globe_place_list}"/>
+            <!-- The stations of the place chosen, beside the map -->
+            <DockPanel x:Name="PlaceCard" Grid.Row="1" Grid.Column="1" Width="310" Margin="10,4,8,0" Visibility="Collapsed">
+                <DockPanel DockPanel.Dock="Top" Margin="8,0,4,8">
+                    <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Tag="{StaticResource IconX}" FontSize="14" VerticalAlignment="Top"
+                            Click="ClosePlace_Click" ToolTip="{infra:T radio.close_place}" AutomationProperties.Name="{infra:T radio.close_place}"/>
+                    <StackPanel>
+                        <TextBlock x:Name="PlaceTitle" Style="{StaticResource SectionTitle}" FontSize="19" TextTrimming="CharacterEllipsis"/>
+                        <TextBlock x:Name="PlaceText" Style="{StaticResource MutedText}" Margin="0,4,0,0" TextWrapping="Wrap" TextTrimming="None"/>
+                    </StackPanel>
                 </DockPanel>
-            </Border>
+                <ListBox x:Name="PlaceList" Style="{StaticResource RowList}" ItemTemplate="{StaticResource StationRow}"
+                         PreviewMouseLeftButtonUp="StationList_Click" KeyDown="StationList_KeyDown" AutomationProperties.Name="{infra:T radio.globe_place_list}"/>
+            </DockPanel>
         </Grid>
     </Grid>
 </UserControl>

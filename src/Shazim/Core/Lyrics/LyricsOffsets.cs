@@ -13,6 +13,8 @@ public sealed class LyricsOffsets
 {
     public const double Step = 0.5;
     public const double Max = 30;
+    /// <summary>A clip may start minutes before its song.</summary>
+    public const double MaxClip = 1800;
 
     private readonly string _file;
     private readonly object _lock = new();
@@ -29,23 +31,26 @@ public sealed class LyricsOffsets
     public static string Key(Track track) =>
         (TrackExtrasService.MainArtist(track.Artist) + "\u0001" + TrackExtrasService.CleanTitle(track.Title)).ToLowerInvariant();
 
+    /// <summary>The clip of a song has its own timing.</summary>
+    private static string Key(Track track, bool clip) => clip ? Key(track) + "\u0001clip" : Key(track);
+
     /// <summary>Offset of this song in seconds (0 when never set).</summary>
-    public double Get(Track? track)
+    public double Get(Track? track, bool clip = false)
     {
         if (track == null) return 0;
-        lock (_lock) return Load().TryGetValue(Key(track), out var v) ? v : 0;
+        lock (_lock) return Load().TryGetValue(Key(track, clip), out var v) ? v : 0;
     }
 
     /// <summary>Moves the lyrics of this song by <paramref name="delta"/> seconds; returns the new offset.</summary>
-    public double Add(Track track, double delta)
+    public double Add(Track track, double delta, bool clip = false)
     {
         double value;
         lock (_lock)
         {
             var map = Load();
-            var key = Key(track);
+            var key = Key(track, clip);
             map.TryGetValue(key, out var old);
-            value = Math.Round(Math.Clamp(old + delta, -Max, Max), 1);
+            value = Math.Round(Math.Clamp(old + delta, clip ? -MaxClip : -Max, clip ? MaxClip : Max), 1);
             if (Math.Abs(value) < 0.05) { value = 0; map.Remove(key); }
             else map[key] = value;
             Save(map);
@@ -55,12 +60,12 @@ public sealed class LyricsOffsets
     }
 
     /// <summary>Back to the timing of the lyrics source.</summary>
-    public void Reset(Track track)
+    public void Reset(Track track, bool clip = false)
     {
         lock (_lock)
         {
             var map = Load();
-            if (!map.Remove(Key(track))) return;
+            if (!map.Remove(Key(track, clip))) return;
             Save(map);
         }
         Changed?.Invoke(this, EventArgs.Empty);

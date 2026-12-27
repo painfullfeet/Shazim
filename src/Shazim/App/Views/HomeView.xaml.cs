@@ -237,6 +237,7 @@ public partial class HomeView : UserControl, IRefreshable
         var period = TimeSpan.FromSeconds(listening ? 0.9 : 2.6);
         var sine = new SineEase { EasingMode = EasingMode.EaseInOut };
         _idle = new Storyboard { RepeatBehavior = RepeatBehavior.Forever, AutoReverse = true };
+        Timeline.SetDesiredFrameRate(_idle, 30); // a slow breath
 
         void Add(DependencyObject target, string path, double from, double to)
         {
@@ -286,6 +287,7 @@ public partial class HomeView : UserControl, IRefreshable
         if (Shell.ReduceMotion) return;
 
         _ripples = new Storyboard { RepeatBehavior = RepeatBehavior.Forever };
+        Timeline.SetDesiredFrameRate(_ripples, 60);
         var ellipses = new[] { Ripple1, Ripple2, Ripple3 };
         var cycle = TimeSpan.FromSeconds(2.4);
         for (int i = 0; i < ellipses.Length; i++)
@@ -359,6 +361,9 @@ public partial class HomeView : UserControl, IRefreshable
     /// </summary>
     private void OnRendering(object? sender, EventArgs e)
     {
+        // About 60 images a second are enough, and the smoothing below counts in images: a 144 Hz or 240 Hz
+        // screen would do two to four times the work, with jumpier effects.
+        if (_lastFrame != 0 && System.Diagnostics.Stopwatch.GetElapsedTime(_lastFrame).TotalMilliseconds < 12) return;
         _frames++;
         if (Window.GetWindow(this)?.WindowState == WindowState.Minimized) return;
 

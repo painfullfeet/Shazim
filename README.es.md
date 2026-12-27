@@ -42,6 +42,7 @@ También puede usar tu micrófono para la música de la habitación, o las dos f
 - **Biblioteca**: búsqueda, favoritos, listas, estadísticas de escucha, exportación CSV o JSON.
 - **Letras sincronizadas**: estilo karaoke, siguen la canción.
 - **Radio**: más de 50 000 emisoras en línea; con Auto Shazim, cada canción que suena llega a tu biblioteca.
+- **Podcasts**: búsqueda, listas por género, seguimiento, continuar donde lo dejaste, velocidad, escucha sin conexión, importación y exportación OPML.
 - **Siempre a mano**: widget compacto siempre visible, aviso cuando se encuentra una canción, atajos globales.
 - **A tu gusto**: 5 temas (incluido ASCII), 5 colores de acento o el tuyo, 4 idiomas (español, inglés, francés, alemán).
 - **Actualizaciones integradas**: se comprueban una vez al día y se verifican (firma y SHA-256) antes de instalarse.
@@ -68,6 +69,8 @@ Si Windows muestra «Windows protegió su PC», pulsa **Más información** y lu
 **Actualizar**: Shazim te avisa cuando sale una nueva versión y la instala con un clic. Tu biblioteca y tus ajustes se conservan.<br>
 **Desinstalar**: Configuración de Windows, Aplicaciones, Aplicaciones instaladas, Shazim, Desinstalar. Eliges si conservas tu biblioteca.
 
+**Android**: la aplicación de Shazim para el teléfono se llama Kelzik (Android 8 o posterior, versión de prueba). Descarga `Kelzik-x.y.z.apk` de [sus versiones](https://github.com/painfullfeet/Shazim/releases?q=Kelzik), ábrelo en el teléfono y permite la instalación. Una versión nueva se instala encima de la anterior y conserva tus datos.
+
 ## Uso
 
 1. Pon música: un vídeo, un juego, un stream, Spotify.
@@ -78,7 +81,7 @@ Si Windows muestra «Windows protegió su PC», pulsa **Más información** y lu
 |---|---|
 | `Ctrl+Mayús+S` | Identificar una canción, desde cualquier parte de Windows |
 | `Ctrl+Mayús+A` | Activar o desactivar Auto Shazim, desde cualquier parte de Windows |
-| `Ctrl+1` a `Ctrl+7` | Buscar, Escuchar, Biblioteca, Listas, Radio, Estadísticas, Ajustes |
+| `Ctrl+1` a `Ctrl+8` | Buscar, Escuchar, Biblioteca, Listas, Radio, Podcasts, Estadísticas, Ajustes |
 | `Ctrl+B` | Contraer o expandir la barra lateral |
 | `F11` | Pantalla completa |
 
@@ -90,6 +93,8 @@ Si Windows muestra «Windows protegió su PC», pulsa **Más información** y lu
 - Sin cuenta, sin anuncios, sin estadísticas de uso, sin geolocalización.
 - Tus datos se quedan en tu PC, en `%LOCALAPPDATA%\Shazim`.
 - Las letras ([LRCLIB](https://lrclib.net)) solo reciben el artista, el título, el álbum y la duración; la búsqueda de vídeos, solo el artista y el título; la pestaña Buscar, solo las palabras que escribes. Las letras y la búsqueda de actualizaciones se pueden desactivar en Ajustes.
+- El mapa de radios viene de [OpenFreeMap](https://openfreemap.org), que ve tu dirección IP y la zona que miras.
+- Podcasts: Apple recibe las palabras que buscas y el país de las listas; el servidor de cada podcast ve tu dirección IP, como en cualquier aplicación de podcasts.
 - yt-dlp se descarga en el primer uso y se puede desactivar (Ajustes, Reproducción). No lo permiten las condiciones de YouTube. Activado, el audio se reproduce en Shazim y las próximas canciones se descargan por adelantado en la carpeta de datos, con un límite de tamaño y un botón para vaciarla.
 - [Code signing policy](CODE_SIGNING_POLICY.md) (política de firma del código): quién compila y firma Shazim, y cada servicio en línea que contacta.
 - Detalles en [SECURITY.md](SECURITY.md).
@@ -157,8 +162,11 @@ Creado por **Painfullfeet**, con la ayuda de [Claude](https://claude.ai), el asi
 | Iconos | [Phosphor Icons](https://phosphoricons.com) | [MIT](assets/licenses/Phosphor-MIT.txt) |
 | Logos de plataformas | [Simple Icons](https://simpleicons.org) | CC0 1.0 |
 | Letras sincronizadas | [LRCLIB](https://lrclib.net) | |
+| Vídeos oficiales | [TheAudioDB](https://www.theaudiodb.com) | |
+| Música libre (teléfono) | [Audius](https://audius.co), [Internet Archive](https://archive.org/details/netlabels) | cada canción conserva la licencia de su autor |
+| Búsqueda y listas de podcasts | Apple Podcasts y después el canal RSS de cada podcast | |
 | Emisoras de radio | [Radio Browser](https://www.radio-browser.info) | |
-| Mapa del globo de radios | [Natural Earth](https://www.naturalearthdata.com) vía [world-atlas](https://github.com/topojson/world-atlas) | Dominio público, [ISC](assets/licenses/world-atlas-ISC.txt) |
+| Mapa de radios | Datos de [OpenStreetMap](https://www.openstreetmap.org/copyright), teselas de [OpenFreeMap](https://openfreemap.org) / [OpenMapTiles](https://www.openmaptiles.org), dibujadas por [MapLibre GL JS](https://maplibre.org) | ODbL, [BSD-3](assets/licenses/MapLibre-BSD.txt) |
 | Créditos y sugerencias | [MusicBrainz](https://musicbrainz.org), [ListenBrainz](https://listenbrainz.org), [API de Deezer](https://developers.deezer.com) | |
 | Canciones enteras | [Reproductor YouTube IFrame](https://developers.google.com/youtube/iframe_api_reference) en [WebView2](https://developer.microsoft.com/microsoft-edge/webview2/) | Condiciones de servicio de YouTube |
 | Inspiración de diseño | [ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) | |

@@ -37,6 +37,7 @@ public partial class App : Application
         base.OnStartup(e);
         Infrastructure.DevSnapshot.Start(Dispatcher);
         Infrastructure.WheelSliders.Register();
+        Infrastructure.WarmOnHover.Register();
 
         // The same exe is also the installer (Shazim-Setup*.exe / --setup) and the uninstaller (--uninstall).
         var setupMode = Setup.Installer.ModeFor(e.Args);
@@ -201,6 +202,7 @@ public partial class App : Application
         Services.GetRequiredService<IdentificationService>().ServiceChanged += (_, _) => Dispatcher.BeginInvoke(() => _ = LookForFixAsync());
         _ = ScanMusicAsync(TimeSpan.FromSeconds(12));
         _ = WatchNewReleasesAsync();
+        _ = WatchPodcastsAsync();
         _ = RetryOfflineShazamsAsync();
         _ = PrepareYtDlpAsync();
     }
@@ -229,6 +231,19 @@ public partial class App : Application
             }
             catch (Exception ex) { _logger.LogInformation("New releases not checked: {Message}", ex.Message); }
             await Task.Delay(TimeSpan.FromHours(6));
+        }
+    }
+
+    /// <summary>Every 3 hours: did the podcasts followed publish something? Only the number in the menu tells.</summary>
+    private async Task WatchPodcastsAsync()
+    {
+        await Task.Delay(TimeSpan.FromSeconds(15));
+        var podcasts = Services.GetRequiredService<Core.Podcasts.PodcastService>();
+        while (!_exiting)
+        {
+            try { if (podcasts.Followed().Count > 0) await podcasts.CheckNewAsync(); }
+            catch (Exception ex) { _logger.LogInformation("Podcasts not checked: {Message}", ex.Message); }
+            await Task.Delay(TimeSpan.FromHours(3));
         }
     }
 
@@ -295,7 +310,8 @@ public partial class App : Application
         {
             if (!Services.GetRequiredService<SettingsService>().GetSettings().Player.UseYtDlp) return;
             await Task.Delay(TimeSpan.FromSeconds(15));
-            await Services.GetRequiredService<Core.Video.YtDlpService>().EnsureAsync();
+            var ytdlp = Services.GetRequiredService<Core.Video.YtDlpService>();
+            if (await ytdlp.EnsureAsync()) ytdlp.StandBy();
             await PrecacheRecentAsync();
             // Each new Shazam is downloaded too (a little later, once the library has it).
             var library = Services.GetRequiredService<LibraryService>();
@@ -466,7 +482,8 @@ public partial class App : Application
                 services.AddSingleton(sp => new Core.Lyrics.LyricsService(sp.GetRequiredService<IAppHttpClientFactory>(),
                     sp.GetRequiredService<ILogger<Core.Lyrics.LyricsService>>(), System.IO.Path.Combine(Core.AppPaths.DataDirectory, "lyrics"),
                     () => sp.GetRequiredService<SettingsService>().GetSettings().Lyrics.Provider,
-                    () => sp.GetRequiredService<SettingsService>().GetSettings().Lyrics.WordByWord));
+                    () => sp.GetRequiredService<SettingsService>().GetSettings().Lyrics.WordByWord,
+                    (t, ct) => sp.GetRequiredService<Core.Video.YouTubeVideoService>().SongSecondsAsync(t, ct)));
                 services.AddSingleton<Core.Services.TrackExtrasService>();
                 services.AddSingleton<Core.Lyrics.LyricsOffsets>();
                 services.AddSingleton<Core.Lyrics.LyricsTranslator>();
@@ -479,12 +496,15 @@ public partial class App : Application
                 services.AddSingleton<DesktopLyricsService>();
                 services.AddSingleton<Core.Catalog.CatalogSearchService>();
                 services.AddSingleton<Core.Catalog.DeezerCatalogService>();
+                services.AddSingleton<Core.Catalog.MusicSearch>();
+                services.AddSingleton<Core.Catalog.SimilarSongs>();
                 services.AddSingleton<Core.Catalog.NewReleasesService>();
                 services.AddSingleton<Core.Catalog.ChartsService>();
                 services.AddSingleton(sp => new Core.Catalog.ConcertService(sp.GetRequiredService<IAppHttpClientFactory>(),
                     sp.GetRequiredService<ILogger<Core.Catalog.ConcertService>>(), () => sp.GetRequiredService<SettingsService>().GetSettings().Concerts.TicketmasterKey));
                 services.AddSingleton<Core.Services.MusicBrainzService>();
                 services.AddSingleton<Core.Radio.RadioService>();
+                services.AddSingleton<Core.Podcasts.PodcastService>();
                 services.AddSingleton(sp =>
                 {
                     var s = ActivatorUtilities.CreateInstance<SuggestionService>(sp);

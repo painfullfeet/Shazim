@@ -23,6 +23,7 @@ public sealed class LyricsClock
         _player = player;
         _now = now;
         _lyrics = lyrics;
+        _now.OnClip = t => t != null && t.Id == _player.Current?.Id && _player.HasOwnTiming;
         _player.PropertyChanged += (_, e) =>
         {
             if (e.PropertyName is nameof(PlayerService.Position) or nameof(PlayerService.IsPlaying))
@@ -39,6 +40,12 @@ public sealed class LyricsClock
 
     public readonly record struct Moment(Track Track, TrackLyrics Lyrics, TimeSpan Position, bool FromPlayer);
 
+    /// <summary>
+    /// Whether the song's lyrics can follow what plays: not on a clip longer than its song, until the user has set
+    /// them on a line.
+    /// </summary>
+    public bool Fits => !_player.HasOwnTiming || _now.NudgeFor(_player.Current) != 0;
+
     private bool PlayerFollows => _player.Current != null && _player.Mode is PlayerMode.Video or PlayerMode.Local or PlayerMode.Deezer && !_player.IsRadio;
 
     /// <summary>The synced lyrics being sung and the position in the song (offset included), or null.</summary>
@@ -47,7 +54,7 @@ public sealed class LyricsClock
         if (PlayerFollows && _player.Current is { } track)
         {
             if (_lyricsFor != track.Id && Environment.TickCount64 >= _retryAt) _ = LoadAsync(track);
-            if (_playerLyrics is not { IsSynced: true } l) return null;
+            if (_playerLyrics is not { IsSynced: true } l || !Fits) return null;
             double pos = _anchorPos;
             if (_player.IsPlaying && !_player.IsLoading)
                 pos += Math.Min(1.0, (System.Diagnostics.Stopwatch.GetTimestamp() - _anchorTicks) / (double)System.Diagnostics.Stopwatch.Frequency);

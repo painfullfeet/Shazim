@@ -168,14 +168,22 @@ public sealed class LyricsService
     public LyricsService(IAppHttpClientFactory http, ILogger<LyricsService> logger)
         : this(http, logger, Path.Combine(AppPaths.DataDirectory, "lyrics")) { }
 
-    public LyricsService(IAppHttpClientFactory http, ILogger<LyricsService> logger, string cacheDir, Func<string>? provider = null, Func<bool>? wordByWord = null)
+    public LyricsService(IAppHttpClientFactory http, ILogger<LyricsService> logger, string cacheDir, Func<string>? provider = null, Func<bool>? wordByWord = null,
+        Func<Track, CancellationToken, Task<double>>? songSeconds = null)
     {
         _http = http;
         _logger = logger;
         _cacheDir = cacheDir;
         _provider = provider ?? (() => Providers.Auto);
         _wordByWord = wordByWord ?? (() => false);
+        _songSeconds = songSeconds;
     }
+
+    /// <summary>Asks how long the song is when its track does not say: the length is what tells its versions apart.</summary>
+    private readonly Func<Track, CancellationToken, Task<double>>? _songSeconds;
+
+    /// <summary>Lyrics timed for a version more than this many seconds longer or shorter are out of step.</summary>
+    public const double SameVersion = 4;
 
     private readonly Func<string> _provider;
     /// <summary>Look for word-by-word timings first (NetEase), the real karaoke.</summary>
@@ -201,7 +209,13 @@ public sealed class LyricsService
         var provider = _provider();
         if (Array.IndexOf(Providers.All, provider) < 0) provider = Providers.Auto;
         bool words = _wordByWord() && provider != Providers.Lrclib;
-        var key = (provider == Providers.Auto ? track.Id : track.Id + "|" + provider) + (words ? "|w" : "");
+        // "v2": before, lyrics of another version of the song could be kept.
+        var key = (provider == Providers.Auto ? track.Id : track.Id + "|" + provider) + (words ? "|w" : "") + "|v2";
+        if (_songSeconds != null)
+        {
+            var seconds = await _songSeconds(track, ct).ConfigureAwait(false);
+            if (Math.Abs(seconds * 1000 - track.DurationMs) > 500) { track = track.Clone(); track.DurationMs = (long)(seconds * 1000); key += "|" + (int)seconds; }
+        }
         // Lyrics the user picked with "Wrong lyrics?" win over the usual order.
         if (ReadChoice(track) is { } chosen) return chosen;
         lock (_memory) if (_memory.TryGetValue(key, out var known)) return known;
@@ -237,6 +251,7 @@ public sealed class LyricsService
     public async Task<TrackLyrics?> TryAnotherSourceAsync(Track track, string? currentSource, CancellationToken ct = default)
     {
         if (string.IsNullOrWhiteSpace(track.Title) || string.IsNullOrWhiteSpace(track.Artist)) return null;
+        if (track.DurationMs == 0 && _songSeconds != null) { track = track.Clone(); track.DurationMs = (long)(await _songSeconds(track, ct).ConfigureAwait(false) * 1000); }
         int start = Math.Max(0, Array.IndexOf(Rotation, currentSource));
         await _gate.WaitAsync(ct).ConfigureAwait(false);
         try
@@ -356,6 +371,8 @@ public sealed class LyricsService
                 arts.EnumerateArray().Any(a => a.TryGetProperty("name", out var an) && an.ValueKind == JsonValueKind.String && Fold(an.GetString()) is { Length: > 0 } f &&
                                                (f == artist || f.Contains(artist) || artist.Contains(f)));
             var t = Fold(name);
+            double seconds = s.TryGetProperty("duration", out var d) && d.ValueKind == JsonValueKind.Number ? d.GetDouble() / 1000 : 0;
+            if (!FitsLength(seconds, track)) continue;
             if (sameArtist && t.Length > 0 && (t == title || t.StartsWith(title) || title.StartsWith(t))) return idEl.GetInt64();
         }
         return null;
@@ -418,7 +435,7 @@ public sealed class LyricsService
                 var url = Api + "get?" + Query(("artist_name", track.Artist), ("track_name", track.Title),
                     ("album_name", track.Album), ("duration", Math.Round(track.DurationMs / 1000.0).ToString(CultureInfo.InvariantCulture)));
                 var (status, body) = await GetAsync(client, url, ct).ConfigureAwait(false);
-                if (status == 200 && Parse<LrclibItem>(body) is { } exact) return CacheEntry.From(exact);
+                if (status == 200 && Parse<LrclibItem>(body) is { } exact && (exact.Instrumental || !string.IsNullOrWhiteSpace(exact.SyncedLyrics))) return CacheEntry.From(exact);
                 if (status is not (200 or 404)) return null;
             }
 
@@ -428,7 +445,15 @@ public sealed class LyricsService
             if (code != 200) return code == 404 ? CacheEntry.Missing() : null;
             var items = Parse<List<LrclibItem>>(json) ?? new();
             var best = Pick(items, track);
-            return best != null ? CacheEntry.From(best) : CacheEntry.Missing();
+            if (best == null) return CacheEntry.Missing();
+            var entry = CacheEntry.From(best);
+            // Timed for another version: the words are right, the times are not.
+            if (!FitsLength(best.Duration, track) && !string.IsNullOrWhiteSpace(best.SyncedLyrics))
+            {
+                if (string.IsNullOrWhiteSpace(entry.Plain)) entry.Plain = string.Join("\n", LrcParser.Parse(best.SyncedLyrics).Select(l => l.Text));
+                entry.Synced = null;
+            }
+            return entry;
         }
         catch (HttpRequestException ex)
         {
@@ -441,6 +466,10 @@ public sealed class LyricsService
         }
     }
 
+    /// <summary>Whether something this long is the same version of the song (true when one length is not known).</summary>
+    private static bool FitsLength(double seconds, Track track) =>
+        seconds <= 0 || track.DurationMs <= 0 || Math.Abs(seconds - track.DurationMs / 1000.0) <= SameVersion;
+
     /// <summary>Best search result for a track. Public for tests.</summary>
     public static LrclibItem? Pick(IEnumerable<LrclibItem> items, Track track)
     {
@@ -452,10 +481,11 @@ public sealed class LyricsService
             .Select(i => (Item: i,
                 Score: (Fold(i.TrackName) == title ? 4 : Fold(i.TrackName).Contains(title) || title.Contains(Fold(i.TrackName)) ? 2 : 0)
                      + (Fold(i.ArtistName) == artist ? 3 : Fold(i.ArtistName).Contains(artist) || artist.Contains(Fold(i.ArtistName)) ? 1 : 0)
-                     + (!string.IsNullOrWhiteSpace(i.SyncedLyrics) ? 2 : 0)
-                     - (track.DurationMs > 0 && i.Duration > 0 && Math.Abs(i.Duration - track.DurationMs / 1000.0) > 8 ? 2 : 0)))
+                     + (!string.IsNullOrWhiteSpace(i.SyncedLyrics) && FitsLength(i.Duration, track) ? 2 : 0)))
             .Where(x => x.Score >= 4)
             .OrderByDescending(x => x.Score)
+            // Among equals, the closest length: half a second counts in lyrics.
+            .ThenBy(x => track.DurationMs > 0 && x.Item.Duration > 0 ? Math.Abs(x.Item.Duration - track.DurationMs / 1000.0) : 0)
             .Select(x => x.Item)
             .FirstOrDefault();
     }
@@ -493,7 +523,8 @@ public sealed class LyricsService
         try
         {
             Directory.CreateDirectory(_cacheDir);
-            var tmp = file + ".tmp";
+            // Two parts of the app may look up the same song at once: a name of its own for each write.
+            var tmp = $"{file}.{Guid.NewGuid():N}.tmp";
             File.WriteAllText(tmp, JsonSerializer.Serialize(entry));
             File.Move(tmp, file, overwrite: true);
         }
